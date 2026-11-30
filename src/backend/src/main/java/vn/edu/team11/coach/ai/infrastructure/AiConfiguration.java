@@ -25,7 +25,7 @@ public class AiConfiguration {
     @Bean
     AiProperties aiProperties(
             @Value("${ai.gemini.api-key:}") String apiKey,
-            @Value("${ai.gemini.model:gemini-2.5-flash}") String model,
+            @Value("${ai.gemini.model:gemini-flash-lite-latest}") String model,
             @Value("${ai.gemini.base-url:https://generativelanguage.googleapis.com}") String baseUrl,
             @Value("${ai.gemini.timeout:PT10S}") String timeout,
             @Value("${ai.quota.per-minute:5}") int quotaPerMinute,

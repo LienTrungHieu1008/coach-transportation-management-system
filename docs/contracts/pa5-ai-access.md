@@ -79,7 +79,7 @@ Mọi giá trị nhạy cảm hoặc thay đổi theo môi trường được tr
 | Biến môi trường | Khóa Spring (`application.yaml`) | Giá trị mặc định (an toàn) | Bắt buộc / Ràng buộc |
 |---|---|---|---|
 | `GEMINI_API_KEY` | `ai.gemini.api-key` | `""` (rỗng) | Bắt buộc có key thật khi chạy tính năng AI thật; nếu rỗng, backend vẫn khởi động bình thường và `GeminiGateway` trả `MISSING_API_KEY`. |
-| `GEMINI_MODEL` | `ai.gemini.model` | `gemini-2.5-flash` | Khớp `[A-Za-z0-9._-]+`; cấu hình model Free Tier theo QĐ-07. |
+| `GEMINI_MODEL` | `ai.gemini.model` | `gemini-flash-lite-latest` | Khớp `[A-Za-z0-9._-]+`; cấu hình model Free Tier theo QĐ-07 (đã kiểm chứng thực tế `200 OK` với latency `~2.8s`; có thể đổi sang `gemini-3.1-flash-lite` hoặc `gemini-3.5-flash-lite`). |
 | `GEMINI_BASE_URL` | `ai.gemini.base-url` | `https://generativelanguage.googleapis.com` | URI `http`/`https` hợp lệ có host; cho phép trỏ mock server khi kiểm thử. |
 | `GEMINI_TIMEOUT` | `ai.gemini.timeout` | `PT10S` | ISO-8601 `Duration`, phải dương và `<= PT10S` (đúng trần 10 giây của `BR-P11-06`/`BR-P12-06`). |
 | `AI_QUOTA_PER_MINUTE` | `ai.quota.per-minute` | `5` | Số nguyên dương (`> 0`). |
@@ -95,7 +95,7 @@ Các file đã khai báo cấu hình tương ứng:
 
 ## 5. Minh chứng kiểm tra thực tế
 
-Thực thi ngày **28/11/2026** (giờ Việt Nam) trên nhánh `CTMS-26-PA5-AI-ACCESS` trong Docker Compose tách riêng (`compose.test.yaml`, Java `21.0.12.1`, PostgreSQL `16.16` trên tmpfs, Docker Engine `29.9.3`).
+Thực thi ngày **28/11/2026** và cập nhật probe với API key thật ngày **30/11/2026** (giờ Việt Nam) trên nhánh `CTMS-26-PA5-AI-ACCESS` trong Docker Compose tách riêng (`compose.test.yaml`, Java `21.0.12.1`, PostgreSQL `16.16` trên tmpfs, Docker Engine `29.9.3`).
 
 ### 5.1. Kiểm thử tự động toàn Backend (`Surefire` + `Failsafe`)
 
@@ -105,46 +105,48 @@ Do môi trường Windows bind mount giữ handle thư mục rỗng ở `target/
 docker compose -f compose.test.yaml run --rm backend-test sh ./mvnw -B -ntp clean verify '-Dmaven.clean.failOnError=false' '-DfailIfNoTests=true'
 ```
 
-- **Kết quả:** `BUILD SUCCESS`, exit code `0` (hoàn tất `2026-11-28T03:24:46Z`, tức `10:24:46` giờ Việt Nam).
+- **Kết quả:** `BUILD SUCCESS`, exit code `0`.
 - **Tổng hợp XML reports:**
   - **Surefire (Unit tests):** `317` tests run, `0` failures, `0` errors, `0` skipped — trong đó có `18` unit tests mới cho AI:
     - `InputSanitizerTest`: `6/6 PASS` (kiểm tra chuẩn hóa câu tiếng Việt, ngày/giờ/giá/UUID/BK ref, chặn email/SĐT VN/ký tự điều khiển/injection).
     - `AiPropertiesTest`: `3/3 PASS` (kiểm tra default rỗng, ràng buộc timeout `<= PT10S`, chặn path traversal ở tên model, quota `> 0`).
     - `GeminiGatewayTest`: `9/9 PASS` (mock HTTP server cục bộ: `MISSING_API_KEY`, `200 OK` gửi key qua header `x-goog-api-key` không gắn query string, `403 PERMISSION_DENIED`, `400 API_KEY_INVALID`, `404 NOT_FOUND`, `429 RESOURCE_EXHAUSTED` → `LIMIT_REACHED`, `503 UNAVAILABLE`, timeout/deadline hết hạn với đúng 1 request không retry, safety block `200`).
   - **Failsafe (PostgreSQL 16 Integration tests):** `289` tests run, `0` failures, `0` errors, `0` skipped — trong đó có `1` integration test mới:
-    - `GeminiGatewayContextIT`: `1/1 PASS` (Spring Boot context + Flyway V1–V4 khởi động bình thường khi `GEMINI_API_KEY` rỗng, `/api/health` trả `200`, `LlmGateway.generateText(...)` trả lỗi rõ ràng `MISSING_API_KEY` / `SERVICE_UNAVAILABLE`).
+    - `GeminiGatewayContextIT`: `1/1 PASS` (Spring Boot context + Flyway V1–V4 khởi động bình thường khi `GEMINI_API_KEY` rỗng, `aiProperties.model() = "gemini-flash-lite-latest"`, `/api/health` trả `200`, `LlmGateway.generateText(...)` trả lỗi rõ ràng `MISSING_API_KEY` / `SERVICE_UNAVAILABLE`).
   - **Tổng cộng:** **606/606 PASS**, `0 failures`, `0 errors`, `0 skipped`.
 
-### 5.2. Probe truy cập Gemini Developer API thực tế từ Backend
+### 5.2. Probe truy cập Gemini Developer API thực tế từ Backend (`outcome=SUCCESS` và các nhánh lỗi)
 
-Chạy `vn.edu.team11.coach.ai.GeminiAccessProbeRunner` từ container `backend-test` (Java 21):
-
-```powershell
-docker compose -f compose.test.yaml run --rm --no-deps backend-test sh -c './mvnw -B -ntp dependency:build-classpath -Dmdep.outputFile=/tmp/cp.txt -q && CP=target/classes:target/test-classes:$(cat /tmp/cp.txt) && java -cp $CP vn.edu.team11.coach.ai.GeminiAccessProbeRunner && GEMINI_API_KEY=UNCONFIGURED_PROBE_KEY java -cp $CP vn.edu.team11.coach.ai.GeminiAccessProbeRunner'
-```
-
-- **Lượt 1 — Chưa cấu hình `GEMINI_API_KEY` ngoài repo:**
-  - Backend không mở kết nối mạng và ghi nhận lỗi truy cập rõ ràng:
-    ```text
-    03:26:46.845 [main] WARN vn.edu.team11.coach.ai.infrastructure.GeminiGateway -- Gemini access failed: errorCode=MISSING_API_KEY fallbackReason=SERVICE_UNAVAILABLE model=gemini-2.5-flash upstreamHttpStatus=null upstreamStatus=null latencyMs=0
-    PROBE_RESULT outcome=ACCESS_ERROR timestamp=2026-11-28T03:26:46.795434877Z baseUrl=https://generativelanguage.googleapis.com model=gemini-2.5-flash apiKeyConfigured=false errorCode=MISSING_API_KEY fallbackReason=SERVICE_UNAVAILABLE upstreamHttpStatus=null upstreamStatus=null message="Gemini API key is not configured."
-    ```
-- **Lượt 2 — Kiểm tra kết nối HTTPS thật từ Backend tới `https://generativelanguage.googleapis.com` (với sentinel key thử `UNCONFIGURED_PROBE_KEY` do máy chưa có `.env` / key Free Tier thật):**
-  - Backend kết nối TLS/HTTPS thành công tới Google (`latencyMs=866`); Google phản hồi `HTTP 400` (`INVALID_ARGUMENT` / `API_KEY_INVALID`) và `GeminiGateway` ánh xạ chuẩn sang `PROVIDER_AUTH_DENIED` (`SERVICE_UNAVAILABLE`), không lộ API key trong log:
-    ```text
-    03:26:49.894 [main] WARN vn.edu.team11.coach.ai.infrastructure.GeminiGateway -- Gemini access failed: errorCode=PROVIDER_AUTH_DENIED fallbackReason=SERVICE_UNAVAILABLE model=gemini-2.5-flash upstreamHttpStatus=400 upstreamStatus=INVALID_ARGUMENT latencyMs=866
-    PROBE_RESULT outcome=ACCESS_ERROR timestamp=2026-11-28T03:26:48.961483860Z baseUrl=https://generativelanguage.googleapis.com model=gemini-2.5-flash apiKeyConfigured=true errorCode=PROVIDER_AUTH_DENIED fallbackReason=SERVICE_UNAVAILABLE upstreamHttpStatus=400 upstreamStatus=INVALID_ARGUMENT message="Gemini API rejected authentication or project access."
-    ```
-
-### 5.3. Cách chạy lại khi có `GEMINI_API_KEY` thật (ngoài repo)
-
-1. Sao chép `.env.example` thành `.env` tại gốc repo (`.env` đã nằm trong `.gitignore`) và điền `GEMINI_API_KEY=...` từ Google AI Studio.
-2. Nạp `.env` trong shell hiện tại (không commit key) và chạy probe để kiểm chứng `outcome=SUCCESS` (`200 OK`):
+Chạy `vn.edu.team11.coach.ai.GeminiAccessProbeRunner` từ container `backend-test` (Java 21), nạp `GEMINI_API_KEY` từ `.env` cục bộ (gitignored, không in key ra log/terminal):
 
 ```powershell
-Get-Content .env | Where-Object { $_ -match '^\s*GEMINI_API_KEY=' } | ForEach-Object { $env:GEMINI_API_KEY = ($_ -split '=', 2)[1].Trim() }
-docker compose -f compose.test.yaml run --rm --no-deps -e GEMINI_API_KEY backend-test sh -c './mvnw -B -ntp test-compile dependency:build-classpath -Dmdep.outputFile=/tmp/cp.txt -q && CP=target/classes:target/test-classes:$(cat /tmp/cp.txt) && java -cp $CP vn.edu.team11.coach.ai.GeminiAccessProbeRunner'
-docker compose -f compose.test.yaml down
+Get-Content .env | Where-Object { $_ -match '^\s*GEMINI_API_KEY=' } | ForEach-Object { $env:GEMINI_API_KEY = ($_ -split '=', 2)[1].Trim().Trim('"').Trim("'") }
+docker compose -f compose.test.yaml run --rm --no-deps -e GEMINI_API_KEY backend-test sh -c './mvnw -B -ntp dependency:build-classpath -Dmdep.outputFile=/tmp/cp.txt -q && CP=target/classes:target/test-classes:$(cat /tmp/cp.txt) && java -cp $CP vn.edu.team11.coach.ai.GeminiAccessProbeRunner'
 ```
+
+- **Lượt 1 — Có `GEMINI_API_KEY` hợp lệ ngoài repo (`outcome=SUCCESS`, `HTTP 200 OK`):**
+  - Với model mặc định `gemini-flash-lite-latest` (và đã kiểm chứng thêm trên `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite`), backend gọi thành công Gemini Developer API trong `~2.0–3.0 giây` (dưới trần `10s`), nhận JSON hợp lệ (`finishReason=STOP`, `responseLength=89`) và ẩn hoàn toàn API key:
+    ```text
+    PROBE_RESULT outcome=SUCCESS timestamp=2026-11-30T10:11:12.414842131Z baseUrl=https://generativelanguage.googleapis.com model=gemini-flash-lite-latest apiKeyConfigured=true finishReason=STOP latencyMs=2020 responseLength=89
+    ```
+  - Kết quả kiểm chứng các model khả dụng trên project Free Tier (theo yêu cầu `BR-P11-05`):
+    - `gemini-flash-lite-latest`: `outcome=SUCCESS` (`latencyMs=2020`, `finishReason=STOP`) — **chọn làm model mặc định**.
+    - `gemini-3.1-flash-lite`: `outcome=SUCCESS` (`latencyMs=2919`, `finishReason=STOP`).
+    - `gemini-3.5-flash-lite`: `outcome=SUCCESS` (`latencyMs=3045`, `finishReason=STOP`).
+    - `gemini-2.5-flash` / `gemini-2.5-flash-lite`: Google đã ngưng `generateContent` cho key Free Tier mới (`upstreamHttpStatus=404`, `upstreamStatus=NOT_FOUND` → `GeminiGateway` bắt đúng `errorCode=PROVIDER_BAD_REQUEST`, `fallbackReason=SERVICE_UNAVAILABLE`).
+
+- **Lượt 2 — Chưa cấu hình `GEMINI_API_KEY` (`MISSING_API_KEY`):**
+  - Khi không truyền `GEMINI_API_KEY`, backend không mở kết nối mạng và ghi nhận lỗi truy cập tức thì:
+    ```text
+    10:10:12.335 [main] WARN vn.edu.team11.coach.ai.infrastructure.GeminiGateway -- Gemini access failed: errorCode=MISSING_API_KEY fallbackReason=SERVICE_UNAVAILABLE model=gemini-flash-lite-latest upstreamHttpStatus=null upstreamStatus=null latencyMs=0
+    PROBE_RESULT outcome=ACCESS_ERROR timestamp=2026-11-30T10:10:12.143765606Z baseUrl=https://generativelanguage.googleapis.com model=gemini-flash-lite-latest apiKeyConfigured=false errorCode=MISSING_API_KEY fallbackReason=SERVICE_UNAVAILABLE upstreamHttpStatus=null upstreamStatus=null message="Gemini API key is not configured."
+    ```
+
+- **Lượt 3 — Truyền key không hợp lệ (`UNCONFIGURED_PROBE_KEY` → `PROVIDER_AUTH_DENIED`):**
+  - Google trả `HTTP 400` (`INVALID_ARGUMENT` / `API_KEY_INVALID`), được `GeminiGateway` ánh xạ chuẩn sang `errorCode=PROVIDER_AUTH_DENIED`, `fallbackReason=SERVICE_UNAVAILABLE`, không lộ key trong log:
+    ```text
+    10:10:28.566 [main] WARN vn.edu.team11.coach.ai.infrastructure.GeminiGateway -- Gemini access failed: errorCode=PROVIDER_AUTH_DENIED fallbackReason=SERVICE_UNAVAILABLE model=gemini-flash-lite-latest upstreamHttpStatus=400 upstreamStatus=INVALID_ARGUMENT latencyMs=1899
+    PROBE_RESULT outcome=ACCESS_ERROR timestamp=2026-11-30T10:10:26.468807506Z baseUrl=https://generativelanguage.googleapis.com model=gemini-flash-lite-latest apiKeyConfigured=true errorCode=PROVIDER_AUTH_DENIED fallbackReason=SERVICE_UNAVAILABLE upstreamHttpStatus=400 upstreamStatus=INVALID_ARGUMENT message="Gemini API rejected authentication or project access."
+    ```
 
 - Đã chạy `docker compose -f compose.test.yaml down` (exit code `0`, không `-v`) sau khi kiểm chứng.

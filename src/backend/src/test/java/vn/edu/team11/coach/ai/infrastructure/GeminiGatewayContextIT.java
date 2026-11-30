@@ -40,7 +40,7 @@ class GeminiGatewayContextIT {
     @Test
     void contextStartsWithoutApiKeyAndFailsExplicitlyWithMissingApiKey() throws Exception {
         assertThat(aiProperties.apiKey()).isEmpty();
-        assertThat(aiProperties.model()).isEqualTo("gemini-2.5-flash");
+        assertThat(aiProperties.model()).isEqualTo("gemini-flash-lite-latest");
         assertThat(aiProperties.timeout()).isEqualTo(Duration.ofSeconds(10));
         assertThat(aiProperties.quotaPerMinute()).isEqualTo(5);
         assertThat(aiProperties.quotaDailyDemo()).isEqualTo(200);

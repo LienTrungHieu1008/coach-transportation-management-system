@@ -25,7 +25,7 @@ public final class GeminiAccessProbeRunner {
 
     public static void main(String[] args) {
         String apiKey = envOrDefault("GEMINI_API_KEY", "");
-        String model = envOrDefault("GEMINI_MODEL", "gemini-2.5-flash");
+        String model = envOrDefault("GEMINI_MODEL", "gemini-flash-lite-latest");
         String baseUrl = envOrDefault("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com");
         Duration timeout = Duration.parse(envOrDefault("GEMINI_TIMEOUT", "PT10S"));
         int quotaPerMinute = Integer.parseInt(envOrDefault("AI_QUOTA_PER_MINUTE", "5"));
