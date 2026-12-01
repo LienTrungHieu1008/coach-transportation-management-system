@@ -1,0 +1,10 @@
+# Katalon generated output
+Reports/
+bin/
+Libs/
+Drivers/
+.classpath
+.project
+.settings/
+settings/internal/
+.cache/
