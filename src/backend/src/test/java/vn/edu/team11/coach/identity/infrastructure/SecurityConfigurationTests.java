@@ -8,9 +8,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import vn.edu.team11.coach.identity.api.CsrfController;
@@ -51,6 +53,19 @@ class SecurityConfigurationTests {
         mvc.perform(post("/api/private/security-probe").with(user("passenger")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+    }
+
+    @Test
+    void loginWithoutCsrfIsRejected() throws Exception {
+        mvc.perform(post("/api/v1/auth/login"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+    }
+
+    @Test
+    void anonymousLoginWithValidCsrfReachesController() throws Exception {
+        mvc.perform(post("/api/v1/auth/login").with(csrf().asHeader()))
+                .andExpect(status().isNoContent());
     }
 
     @Test
@@ -99,6 +114,10 @@ class SecurityConfigurationTests {
     // This route exists only in the test slice; production exposes no test account/write API.
     @RestController
     static class SecurityProbeController {
+        @PostMapping("/api/v1/auth/login")
+        @ResponseStatus(HttpStatus.NO_CONTENT)
+        void login() {}
+
         @GetMapping("/api/private/security-probe")
         String read() {
             return "read";
