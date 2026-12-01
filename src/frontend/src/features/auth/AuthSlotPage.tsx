@@ -1,0 +1,157 @@
+import { useState, type FormEvent } from 'react'
+import { ApiClientError } from '../../shared/api/httpClient'
+import { useNavigation } from '../../shared/navigation/navigationContext'
+import { APP_ROUTES } from '../../shared/navigation/navigationTypes'
+import { useSession } from '../../shared/session/sessionContext'
+import { formatRoleLabel } from '../../shared/session/sessionTypes'
+
+export function AuthSlotPage() {
+  const session = useSession()
+  const navigation = useNavigation()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!email.trim() || !password) {
+      setErrorMessage('Vui lòng nhập đầy đủ email và mật khẩu.')
+      return
+    }
+    setSubmitting(true)
+    setErrorMessage(null)
+    try {
+      await session.login({ email, password })
+      const destination = navigation.returnTo ?? 'home'
+      navigation.clearReturnTo()
+      navigation.navigate(destination, { replace: true })
+    } catch (error) {
+      if (error instanceof ApiClientError) {
+        if (error.status === 401) {
+          setErrorMessage('Email hoặc mật khẩu chưa đúng, hoặc tài khoản đã bị vô hiệu hóa.')
+        } else if (error.status === 403) {
+          setErrorMessage('Yêu cầu đăng nhập bị từ chối (lỗi quyền hoặc mã bảo vệ phiên CSRF).')
+        } else {
+          setErrorMessage(error.message)
+        }
+      } else {
+        setErrorMessage('Không thể đăng nhập lúc này. Vui lòng thử lại.')
+      }
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleLogout() {
+    setSubmitting(true)
+    setErrorMessage(null)
+    try {
+      await session.logout()
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error && error.message
+          ? `Đăng xuất thất bại: ${error.message}`
+          : 'Không thể đăng xuất lúc này. Vui lòng thử lại.',
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  if (session.user) {
+    return (
+      <section className="page-section">
+        <div className="panel handoff-card">
+          <span className="section-kicker">PHIÊN ĐĂNG NHẬP HIỆN TẠI</span>
+          <h1>Xin chào, {session.user.fullName}</h1>
+          <p>
+            Vai trò: <b>{formatRoleLabel(session.user.role)}</b> ({session.user.role})
+          </p>
+          {errorMessage && (
+            <p className="form-notice" role="alert">
+              {errorMessage}
+            </p>
+          )}
+          <div className="error-actions">
+            <button
+              type="button"
+              className="primary-button"
+              disabled={submitting}
+              onClick={() => navigation.navigate(navigation.returnTo ?? 'home')}
+            >
+              Tiếp tục
+            </button>
+            <button
+              type="button"
+              className="outline-button"
+              disabled={submitting}
+              onClick={() => {
+                void handleLogout()
+              }}
+            >
+              {submitting ? 'Đang đăng xuất…' : 'Đăng xuất'}
+            </button>
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  return (
+    <section className="page-section">
+      <button type="button" className="back-link" onClick={() => navigation.navigate('home')}>
+        ← Quay lại tìm chuyến
+      </button>
+      <div className="panel handoff-card">
+        <span className="section-kicker">ĐĂNG NHẬP · P02</span>
+        <h1>Đăng nhập tài khoản</h1>
+        {navigation.returnTo && (
+          <p className="state-message" role="status">
+            Sau khi đăng nhập, bạn sẽ quay lại màn hình <b>{APP_ROUTES[navigation.returnTo].label}</b>.
+          </p>
+        )}
+        <form className="handoff-form" onSubmit={handleSubmit}>
+          <div className="field">
+            <label htmlFor="auth-email">Email</label>
+            <input
+              id="auth-email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              disabled={submitting}
+              placeholder="passenger@example.com"
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="auth-password">Mật khẩu</label>
+            <input
+              id="auth-password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              disabled={submitting}
+              placeholder="Nhập mật khẩu"
+            />
+          </div>
+          {errorMessage && (
+            <p className="form-notice" role="alert">
+              {errorMessage}
+            </p>
+          )}
+          <div className="error-actions">
+            <button type="submit" className="primary-button" disabled={submitting}>
+              {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
+            </button>
+          </div>
+        </form>
+        <p className="read-only-note">
+          Khung đăng nhập nối sẵn POST /api/v1/auth/login và tự làm mới X-CSRF-TOKEN. Trung Hiếu
+          hoàn thiện thêm đăng ký (P01) và quản lý tài khoản (P03).
+        </p>
+      </div>
+    </section>
+  )
+}

@@ -1,23 +1,336 @@
-import { useEffect, useRef } from 'react'
-import { DetailsPage, HomePage, ResultsPage, SeatsPage } from './features/journey/JourneyPages'
+import { useEffect, useRef, useState } from 'react'
+import { AuthSlotPage } from './features/auth/AuthSlotPage'
+import { BookingHoldHandoffPage } from './features/booking/BookingHoldHandoffPage'
 import { JourneyIcon } from './features/journey/JourneyIcon'
-import { useJourneyState } from './features/journey/useJourneyState'
+import { DetailsPage, HomePage, ResultsPage, SeatsPage } from './features/journey/JourneyPages'
+import { useJourneyState, type JourneyPage } from './features/journey/useJourneyState'
 import './features/journey/journey.css'
+import { FeatureSlotPage } from './features/slots/FeatureSlotPage'
+import type { SeatAvailability, TripSearchItem } from './shared/api/journeyTypes'
+import { BookingDraftProvider } from './shared/booking/BookingDraftProvider'
+import { useBookingDraft } from './shared/booking/bookingDraftContext'
+import type { SelectedSeatDraft } from './shared/booking/bookingHandoffTypes'
+import { NavigationProvider } from './shared/navigation/NavigationProvider'
+import { useNavigation } from './shared/navigation/navigationContext'
+import { RouteGuard } from './shared/navigation/RouteGuard'
+import { SessionProvider } from './shared/session/SessionProvider'
+import { useSession } from './shared/session/sessionContext'
+import { formatRoleLabel } from './shared/session/sessionTypes'
+
+function AppShell() {
+  const journey = useJourneyState()
+  const session = useSession()
+  const navigation = useNavigation()
+  const bookingDraft = useBookingDraft()
+  const [loggingOut, setLoggingOut] = useState(false)
+  const main = useRef<HTMLElement>(null)
+
+  async function handleLogout() {
+    setLoggingOut(true)
+    try {
+      await session.logout()
+    } catch (error) {
+      session.setNotice({
+        type: 'error',
+        message:
+          error instanceof Error && error.message
+            ? `Đăng xuất thất bại: ${error.message}`
+            : 'Không thể đăng xuất lúc này. Vui lòng thử lại.',
+      })
+    } finally {
+      setLoggingOut(false)
+    }
+  }
+
+  useEffect(() => {
+    main.current?.focus()
+  }, [navigation.route, journey.page])
+
+  const selected = journey.detail.data?.selectedSegment
+
+  function navigateJourney(next: JourneyPage) {
+    journey.navigate(next)
+    navigation.navigate(next)
+  }
+
+  function handleSubmitSearch() {
+    journey.submitSearch()
+    navigation.navigate('results')
+  }
+
+  function handleSelectTrip(trip: TripSearchItem) {
+    journey.selectTrip(trip)
+    navigation.navigate('details')
+  }
+
+  function handleOpenSeats() {
+    if (
+      journey.detail.data?.bookingEligibility.allowed &&
+      journey.detail.data.selectedSegment &&
+      journey.selectedTrip &&
+      journey.detail.data.selectedSegment.fareAmountVnd !== null
+    ) {
+      journey.openSeats()
+      navigation.navigate('seats')
+    }
+  }
+
+  function handleContinueToHold(seats: SelectedSeatDraft[], availability: SeatAvailability) {
+    if (!journey.selectedTrip || !selected) return
+    const stopName = (id: string) =>
+      journey.detail.data?.stops.find(s => s.stop.id === id)?.stop.name ?? id
+
+    bookingDraft.setDraft({
+      tripId: journey.selectedTrip.tripId,
+      routeName: journey.detail.data?.route?.name ?? journey.selectedTrip.route.name,
+      fromStopId: selected.fromStopId,
+      fromStopName: stopName(selected.fromStopId),
+      toStopId: selected.toStopId,
+      toStopName: stopName(selected.toStopId),
+      boardingTime: selected.boardingTime,
+      alightingTime: selected.alightingTime,
+      farePerSeatVnd: selected.fareAmountVnd,
+      bookingClosesAt: availability.bookingClosesAt,
+      seats,
+      capturedAt: availability.serverTime,
+    })
+    navigation.navigate('booking-hold')
+  }
+
+  function handleReturnToSeats() {
+    if (journey.selectedTrip && selected) {
+      navigateJourney('seats')
+    } else {
+      navigateJourney('home')
+    }
+  }
+
+  // Fallback to 'home' if the hash points to a mid-journey step without in-memory journey state.
+  const effectiveRoute =
+    (navigation.route === 'results' && !journey.submittedCriteria) ||
+    (navigation.route === 'details' && !journey.selectedTrip) ||
+    (navigation.route === 'seats' && (!journey.selectedTrip || !selected))
+      ? 'home'
+      : navigation.route
+
+  useEffect(() => {
+    if (effectiveRoute !== navigation.route) {
+      navigation.navigate(effectiveRoute, { replace: true })
+    }
+  }, [effectiveRoute, navigation])
+
+  const isJourneyActive =
+    effectiveRoute === 'home' ||
+    effectiveRoute === 'results' ||
+    effectiveRoute === 'details' ||
+    effectiveRoute === 'seats'
+
+  return (
+    <div className="app-shell">
+      <a className="skip-link" href="#main-content">
+        Đến nội dung chính
+      </a>
+      <header className="topbar">
+        <a
+          className="brand"
+          href="#home"
+          onClick={e => {
+            e.preventDefault()
+            navigateJourney('home')
+          }}
+        >
+          <span className="brand-mark">
+            <JourneyIcon name="bus" />
+          </span>
+          <span>
+            <b>BusTrip</b>
+            <small>Hành trình của bạn</small>
+          </span>
+        </a>
+        <nav className="main-nav" aria-label="Điều hướng chính">
+          <button
+            type="button"
+            className={isJourneyActive ? 'nav-active' : undefined}
+            onClick={() => navigateJourney('home')}
+          >
+            Tìm chuyến
+          </button>
+          {session.hasRole('PASSENGER') && (
+            <button
+              type="button"
+              className={effectiveRoute === 'my-bookings' ? 'nav-active' : undefined}
+              onClick={() => navigation.navigate('my-bookings')}
+            >
+              Đặt chỗ của tôi
+            </button>
+          )}
+          {session.hasRole('STAFF', 'ADMINISTRATOR') && (
+            <button
+              type="button"
+              className={effectiveRoute === 'staff-checkin' ? 'nav-active' : undefined}
+              onClick={() => navigation.navigate('staff-checkin')}
+            >
+              Soát vé
+            </button>
+          )}
+          {session.hasRole('ADMINISTRATOR') && (
+            <button
+              type="button"
+              className={effectiveRoute === 'admin-dashboard' ? 'nav-active' : undefined}
+              onClick={() => navigation.navigate('admin-dashboard')}
+            >
+              Quản trị
+            </button>
+          )}
+        </nav>
+        <div className="session-controls">
+          <span className="role-label">
+            {session.user
+              ? `${session.user.fullName} · ${formatRoleLabel(session.user.role)}`
+              : 'Hành khách · Xem công khai'}
+          </span>
+          {session.user ? (
+            <button
+              type="button"
+              className="outline-button session-btn"
+              disabled={loggingOut}
+              onClick={() => {
+                void handleLogout()
+              }}
+            >
+              {loggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="outline-button session-btn"
+              onClick={() => navigation.navigate('login', { returnTo: effectiveRoute })}
+            >
+              Đăng nhập
+            </button>
+          )}
+        </div>
+      </header>
+
+      {session.notice && (
+        <div
+          className={
+            session.notice.type === 'error'
+              ? 'session-banner session-banner-error'
+              : 'session-banner'
+          }
+          role={session.notice.type === 'error' ? 'alert' : 'status'}
+        >
+          <span>{session.notice.message}</span>
+          <button type="button" className="outline-button session-btn" onClick={session.clearNotice}>
+            Đóng
+          </button>
+        </div>
+      )}
+
+      <main id="main-content" ref={main} tabIndex={-1}>
+        {effectiveRoute === 'home' && (
+          <HomePage
+            criteria={journey.draftCriteria}
+            setCriteria={journey.setDraftCriteria}
+            catalogue={journey.catalogue}
+            onSubmit={handleSubmitSearch}
+            onRetry={() => journey.retry('catalogue')}
+          />
+        )}
+        {effectiveRoute === 'results' && journey.submittedCriteria && (
+          <ResultsPage
+            criteria={journey.submittedCriteria}
+            state={journey.search}
+            onNavigate={navigateJourney}
+            onSelectTrip={handleSelectTrip}
+            onPage={journey.changeSearchPage}
+            onRetry={() => journey.retry('search')}
+          />
+        )}
+        {effectiveRoute === 'details' && (
+          <DetailsPage
+            state={journey.detail}
+            onNavigate={navigateJourney}
+            onRetry={() => journey.retry('detail')}
+            onOpenSeats={handleOpenSeats}
+          />
+        )}
+        {effectiveRoute === 'seats' && journey.selectedTrip && selected && (
+          <SeatsPage
+            selection={{
+              tripId: journey.selectedTrip.tripId,
+              fromStopId: selected.fromStopId,
+              toStopId: selected.toStopId,
+            }}
+            onNavigate={navigateJourney}
+            onContinueToHold={handleContinueToHold}
+          />
+        )}
+        {effectiveRoute === 'login' && <AuthSlotPage />}
+        {effectiveRoute === 'booking-hold' && (
+          <RouteGuard
+            allowedRoles={['PASSENGER']}
+            returnToRoute="booking-hold"
+            title="Đăng nhập để giữ ghế"
+          >
+            <BookingHoldHandoffPage onReturnToSeats={handleReturnToSeats} />
+          </RouteGuard>
+        )}
+        {effectiveRoute === 'my-bookings' && (
+          <RouteGuard allowedRoles={['PASSENGER']} returnToRoute="my-bookings">
+            <FeatureSlotPage routeId="my-bookings" />
+          </RouteGuard>
+        )}
+        {effectiveRoute === 'payment' && (
+          <RouteGuard allowedRoles={['PASSENGER']} returnToRoute="payment">
+            <FeatureSlotPage routeId="payment" />
+          </RouteGuard>
+        )}
+        {effectiveRoute === 'staff-checkin' && (
+          <RouteGuard allowedRoles={['STAFF', 'ADMINISTRATOR']} returnToRoute="staff-checkin">
+            <FeatureSlotPage routeId="staff-checkin" />
+          </RouteGuard>
+        )}
+        {effectiveRoute === 'admin-dashboard' && (
+          <RouteGuard allowedRoles={['ADMINISTRATOR']} returnToRoute="admin-dashboard">
+            <FeatureSlotPage routeId="admin-dashboard" />
+          </RouteGuard>
+        )}
+        {effectiveRoute === 'ai-assistant' && <FeatureSlotPage routeId="ai-assistant" />}
+      </main>
+
+      <footer className="footer">
+        <a
+          className="brand footer-brand"
+          href="#home"
+          onClick={e => {
+            e.preventDefault()
+            navigateJourney('home')
+          }}
+        >
+          <span className="brand-mark">
+            <JourneyIcon name="bus" />
+          </span>
+          <b>BusTrip</b>
+        </a>
+        <span>Tra cứu chuyến · Chi tiết · Tình trạng ghế · Giữ ghế</span>
+        <span>Khung dùng chung PA5 · Session/CSRF & điều hướng theo vai trò</span>
+      </footer>
+    </div>
+  )
+}
 
 function App() {
-  const journey = useJourneyState()
-  const main = useRef<HTMLElement>(null)
-  useEffect(() => { main.current?.focus() }, [journey.page])
-  const selected = journey.detail.data?.selectedSegment
-  return <div className="app-shell"><a className="skip-link" href="#main-content">Đến nội dung chính</a>
-    <header className="topbar"><a className="brand" href="#home" onClick={e => { e.preventDefault(); journey.navigate('home') }}><span className="brand-mark"><JourneyIcon name="bus"/></span><span><b>BusTrip</b><small>Hành trình của bạn</small></span></a><nav className="main-nav" aria-label="Điều hướng chính"><button className="nav-active" onClick={() => journey.navigate('home')}>Tìm chuyến</button></nav><span className="role-label">Hành khách · Xem công khai</span></header>
-    <main id="main-content" ref={main} tabIndex={-1}>
-      {journey.page === 'home' && <HomePage criteria={journey.draftCriteria} setCriteria={journey.setDraftCriteria} catalogue={journey.catalogue} onSubmit={journey.submitSearch} onRetry={() => journey.retry('catalogue')}/>}
-      {journey.page === 'results' && journey.submittedCriteria && <ResultsPage criteria={journey.submittedCriteria} state={journey.search} onNavigate={journey.navigate} onSelectTrip={journey.selectTrip} onPage={journey.changeSearchPage} onRetry={() => journey.retry('search')}/>}
-      {journey.page === 'details' && <DetailsPage state={journey.detail} onNavigate={journey.navigate} onRetry={() => journey.retry('detail')} onOpenSeats={journey.openSeats}/>}
-      {journey.page === 'seats' && journey.selectedTrip && selected && <SeatsPage selection={{ tripId: journey.selectedTrip.tripId, fromStopId: selected.fromStopId, toStopId: selected.toStopId }} onNavigate={journey.navigate}/>}
-    </main>
-    <footer className="footer"><a className="brand footer-brand" href="#home" onClick={e => { e.preventDefault(); journey.navigate('home') }}><span className="brand-mark"><JourneyIcon name="bus"/></span><b>BusTrip</b></a><span>Tra cứu chuyến · Chi tiết · Tình trạng ghế</span><span>Chỉ tra cứu · Không đặt vé hoặc giữ chỗ</span></footer>
-  </div>
+  return (
+    <SessionProvider>
+      <NavigationProvider>
+        <BookingDraftProvider>
+          <AppShell />
+        </BookingDraftProvider>
+      </NavigationProvider>
+    </SessionProvider>
+  )
 }
+
 export default App
