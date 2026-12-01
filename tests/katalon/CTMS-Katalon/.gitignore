@@ -8,3 +8,5 @@ Drivers/
 .settings/
 settings/internal/
 .cache/
+console.properties
+settings/

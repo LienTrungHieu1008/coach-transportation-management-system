@@ -30,6 +30,33 @@ docker compose -p team11-katalon exec -T db psql -X -v ON_ERROR_STOP=1 -1 -U tea
 - Seed không chạy lại được trên cùng DB. Reset: `docker compose -p team11-katalon down -v` (chỉ xóa volume
   của project `team11-katalon`), rồi chạy lại ba lệnh trên.
 
+## Kết quả đã chạy
+
+| Lượt | Commit app | Môi trường | Kết quả |
+|---|---|---|---|
+| 01/12/2026 10:21:45 (giờ VN), tester Đinh Đức Hiếu | `main` `f0252e6` | Katalon Studio 11.7.0, Chrome 158.0.8127.88, Windows 11; fixture PA4 seed sáng 01/12, D = 02/12/2026 | **5/5 Passed**, 40,3 giây |
+
+| Test case | Status | Thời gian |
+|---|---|---|
+| KAT-P04-01 | Passed | 9,454 s |
+| KAT-P04-02 | Passed | 6,152 s |
+| KAT-P04-03 | Passed | 5,905 s |
+| KAT-P07-01 | Passed | 9,378 s |
+| KAT-P07-02 | Passed | 8,878 s |
+
+Minh chứng: `docs/test/evidence/pa5-ctms33/` gồm CSV và JUnit do Katalon xuất (tên máy, IP và đường dẫn
+cá nhân trong JUnit đã thay bằng `REDACTED`/`<repo>`) và ảnh Log Viewer. Hai lượt trước đó cùng ngày (10:08,
+10:11) Fail 5/5 do lỗi môi trường, không phải lỗi app: JVM không tạo được loopback socket, rồi ChromeDriver
+đi kèm cũ hơn Chrome. Xem mục Sự cố môi trường.
+
+## Sự cố môi trường trên Windows
+
+- *Invalid Redirect Uri* khi đăng nhập hoặc `IOException: Unable to establish loopback connection` khi chạy:
+  thêm `-Djdk.net.unixdomain.tmpdir=C:\Apps\Katalon\uds-tmp` vào cuối `katalon.ini` và mở Katalon từ shell có
+  `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:\Apps\Katalon\uds-tmp` (thư mục phải tồn tại).
+- *Chrome WebDriver is not up to date*: *Tools > Update WebDrivers > Chrome*.
+- Đăng nhập Katalon từ chối email cá nhân (`error-business-email`); dùng email trường.
+
 ## Chạy
 
 1. Katalon Studio 11.7.0 → *File > Open Project* → thư mục này. Đăng nhập tài khoản Katalon khi được hỏi.
