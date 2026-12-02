@@ -153,7 +153,7 @@ class PostgresTripSearchRepositoryIT {
 
     @Test
     void incompleteLayoutFailsOnlyMatchingCandidates() {
-        jdbc.update("DELETE FROM physical_seat WHERE seat_code = 'C2'");
+        prepareIncompleteLayout(DAY);
         unavailable(() -> search(A, B, DATE, 0, 20));
         assertThat(search(A, B, DATE.plusDays(5), 0, 20).items()).isEmpty();
     }
@@ -240,6 +240,27 @@ class PostgresTripSearchRepositoryIT {
         jdbc.update("INSERT INTO trip SELECT ?, route_id, schedule_id, vehicle_id, departure_date, status FROM trip WHERE trip_id = ?", id, DAY);
         jdbc.update("INSERT INTO trip_stop SELECT ?, route_id, stop_id, planned_arrival_time, planned_departure_time FROM trip_stop WHERE trip_id = ?", id, DAY);
         jdbc.update("INSERT INTO leg_fare SELECT ?, from_stop_id, to_stop_id, fare_amount_vnd FROM leg_fare WHERE trip_id = ?", id, DAY);
+    }
+
+    private void prepareIncompleteLayout(UUID tripId) {
+        UUID vehicleId = UUID.randomUUID();
+        UUID demoVehicleId = UUID.fromString("66666666-6666-4666-8666-666666666666");
+        jdbc.update("""
+                INSERT INTO vehicle (
+                    vehicle_id, vehicle_code, license_plate, vehicle_type, capacity,
+                    layout_template, seat_layout_id, is_active
+                ) VALUES (?, ?, ?, 'Demo coach', 6, 'SEATED_6_1_DECK', ?, TRUE)
+                """, vehicleId, "INCOMPLETE-" + vehicleId, "TEST-" + vehicleId, UUID.randomUUID());
+        assertThat(jdbc.update("""
+                INSERT INTO physical_seat (
+                    physical_seat_id, vehicle_id, seat_code, deck, seat_row, seat_column
+                )
+                SELECT gen_random_uuid(), ?, seat_code, deck, seat_row, seat_column
+                FROM physical_seat
+                WHERE vehicle_id = ? AND seat_code <> 'C2'
+                """, vehicleId, demoVehicleId)).isEqualTo(5);
+        assertThat(jdbc.update("UPDATE trip SET vehicle_id = ? WHERE trip_id = ?", vehicleId, tripId))
+                .isEqualTo(1);
     }
 
     private void unavailable(Runnable operation) {
