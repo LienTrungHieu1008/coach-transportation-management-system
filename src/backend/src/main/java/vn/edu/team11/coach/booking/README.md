@@ -219,3 +219,165 @@ rollback khi lỗi; không suy dữ liệu thiếu thành FREE. Kết quả back
 
 Contract: OpenAPI, TripQueryPort, C1, UC-P07/BR-P07-01–04; manifest tại `docs/test/p1-trip-demo-manifest.md`.
 PR #5 đã merge H1/V4/H2/H3 và tests; thay đổi này bàn giao public GET và các bước demo còn lại.
+
+## PA5 — CTMS-16: kiểm tra VNPay Sandbox
+
+Phạm vi hiện tại chỉ là CTMS-16, reviewer đề xuất Trung Hiếu. P08/P09/P10 và các port
+liên module chưa triển khai trong thay đổi này. Base `f0252e6`, nhánh
+`CTMS-16-vnpay-sandbox-access`. Căn cứ: C1 PA5 do leader bàn giao, UC-P09/BR-P09-01–06
+và [PAY 2.1.0 của VNPay](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html).
+
+### Đầu ra và giới hạn
+
+- `infrastructure/VnpayGateway`: tạo URL thanh toán HMAC-SHA512, UTF-8, tham số sắp
+  thứ tự; VND nguyên nhân 100 có giới hạn 12 chữ số phía provider. Ngày giờ VNPay
+  dùng Asia/Ho_Chi_Minh; caller cung cấp reference/thời điểm, gateway không sinh dữ liệu demo.
+- Xác minh callback phải đúng chữ ký, merchant, reference và amount đã biết trước.
+  Tham số `vnp_*` lặp bị từ chối; thành công cần cả response/status `00`, số giao dịch
+  hợp lệ và ngày trả tiền hợp lệ. Kết quả chưa rõ/không nhất quán không thành Succeeded.
+- Không ghi Booking/Payment/Ticket, không chạy QueryDr hoặc hoàn tiền, không thêm migration,
+  dependency hay route public. IPN production sẽ được tích hợp cùng P09 sau này.
+- Probe `VnpaySandboxProbe` chỉ nằm trong `src/test/java`, không nằm trong JAR ứng dụng.
+  `/ipn` và `/return` dưới đây là đường dẫn của server probe riêng, không phải API production.
+  Return chỉ trả `RETURN_ONLY`, không xác nhận kết quả thanh toán.
+- Probe trả `RspCode=00` cho callback nhận/xác minh hợp lệ, kể cả outcome Pending.
+  ACK có thể khiến VNPay ngừng gửi lại; chỉ dùng giao dịch/tham chiếu Sandbox riêng
+  cho phép thử này. ACK không chứng minh đã lưu thanh toán, xác nhận Booking hoặc phát vé.
+
+### Cấu hình ngoài repo
+
+| Biến | Mặc định / yêu cầu |
+|---|---|
+| `VNPAY_ENABLED` | `false`; chỉ bật khi thử Sandbox |
+| `VNPAY_TMN_CODE` | Rỗng; merchant code 8 ký tự do VNPay cấp |
+| `VNPAY_HASH_SECRET` | Rỗng; nhận riêng từ Trung Hiếu, không đưa vào chat/PR/log |
+| `VNPAY_PAYMENT_URL` | `https://sandbox.vnpayment.vn/paymentv2/vpcpay.html` |
+| `VNPAY_QUERY_URL` | `https://sandbox.vnpayment.vn/merchant_webapi/api/transaction`; cấu hình dự phòng cho P09, chưa gọi QueryDr |
+| `VNPAY_RETURN_URL` | Rỗng; HTTPS đã thống nhất, trỏ `/return` của probe khi thử |
+| `VNPAY_TIMEOUT` | `PT10S`, phải dương; timeout kết nối/HEAD của probe |
+
+Chỉ chấp nhận payment/query host Sandbox và URL HTTPS. Return URL không có credential,
+query hoặc fragment. Thiếu credentials không làm backend ngừng khởi động; thao tác
+gateway trả lỗi unavailable, không fallback sang mock. `VnpayProperties.toString()`
+chỉ báo enabled/configured, không in credentials. `compose.yaml` truyền các biến này
+vào backend; Compose test cần truyền rõ bằng `-e` như bên dưới.
+
+### Chạy probe từ container Java 21
+
+Các lệnh Bash chạy từ gốc repo, dùng project riêng. Build/tests không cần merchant thật:
+
+```bash
+docker compose -p team11-huy-pa5-test -f compose.test.yaml run --rm backend-test
+docker compose -p team11-huy-pa5-test -f compose.test.yaml run --rm --no-deps \
+  backend-test sh ./mvnw -B -ntp dependency:build-classpath \
+  -Dmdep.outputFile=target/vnpay-probe-classpath.txt -DincludeScope=test
+```
+
+Khai báo hàm sau trong terminal để chuyển các biến môi trường đã export vào container:
+
+```bash
+vnpay_probe() {
+  local ports=()
+  if [ "${1:-check}" = listen ]; then
+    ports=(-p "127.0.0.1:${VNPAY_PROBE_PORT:-18081}:${VNPAY_PROBE_PORT:-18081}")
+  fi
+  docker compose -p team11-huy-pa5-test -f compose.test.yaml run --rm --no-deps \
+    "${ports[@]}" \
+    -e VNPAY_ENABLED -e VNPAY_TMN_CODE -e VNPAY_HASH_SECRET \
+    -e VNPAY_PAYMENT_URL -e VNPAY_QUERY_URL -e VNPAY_RETURN_URL -e VNPAY_TIMEOUT \
+    -e VNPAY_PROBE_REFERENCE -e VNPAY_PROBE_AMOUNT_VND -e VNPAY_PROBE_IP \
+    -e VNPAY_PROBE_CREATED_AT -e VNPAY_PROBE_EXPIRES_AT -e VNPAY_PROBE_OUTPUT \
+    -e VNPAY_PROBE_CALLBACK_FILE -e VNPAY_PROBE_PORT -e VNPAY_PROBE_LISTEN_SECONDS \
+    -e VNPAY_PROBE_BIND=0.0.0.0 \
+    backend-test sh -c 'java -cp "target/classes:target/test-classes:$(cat target/vnpay-probe-classpath.txt)" vn.edu.team11.coach.booking.infrastructure.VnpaySandboxProbe "$@"' sh "$@"
+}
+vnpay_probe check
+```
+
+`check` chỉ báo cờ cấu hình và HTTP status tới checkout. HTTP 200 hoặc
+`configured=true` không chứng minh merchant được cấp quyền hay IPN hoạt động.
+Hàm không tự nạp `.env`; lấy secret vào biến môi trường qua cấu hình riêng của bạn.
+Nếu nhập trực tiếp trong Bash, dùng `read -rs` để không ghi secret vào history:
+
+```bash
+read -r -p 'TmnCode: ' VNPAY_TMN_CODE
+read -rs -p 'HashSecret: ' VNPAY_HASH_SECRET
+export VNPAY_TMN_CODE VNPAY_HASH_SECRET
+export VNPAY_ENABLED=true
+```
+
+Sau khi Trung Hiếu cung cấp HTTPS/tunnel và đăng ký IPN với VNPay, đặt
+`VNPAY_RETURN_URL` bằng HTTPS đó cộng `/return`; IPN trỏ cùng probe tại `/ipn`.
+Tunnel chuyển tới loopback port 18081, không đổi cấu hình security của ứng dụng chính.
+Trong terminal có các biến trên, tạo tham chiếu tổng hợp và thời gian mới:
+
+```bash
+export VNPAY_PROBE_REFERENCE="$(tr -d '-' < /proc/sys/kernel/random/uuid)"
+export VNPAY_PROBE_AMOUNT_VND=250000
+export VNPAY_PROBE_IP=127.0.0.1
+export VNPAY_PROBE_CREATED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+export VNPAY_PROBE_EXPIRES_AT="$(date -u -d "$VNPAY_PROBE_CREATED_AT +10 minutes" +%Y-%m-%dT%H:%M:%SZ)"
+mkdir -p src/backend/tmp/vnpay
+export VNPAY_PROBE_OUTPUT="/workspace/tmp/vnpay/checkout-$VNPAY_PROBE_REFERENCE.txt"
+vnpay_probe checkout
+vnpay_probe listen
+```
+
+Mở URL trong `src/backend/tmp/vnpay/checkout-<reference>.txt` bằng trình duyệt,
+thanh toán bằng phương tiện test của VNPay. Probe nghe tối đa 600 giây; Ctrl+C để dừng.
+Chỉ ghi đạt IPN khi log có `PROBE_IPN signatureVerified=true`, đã đối chiếu outcome,
+reference/amount và có minh chứng callback thật. Không thay callback thật bằng vector unit test.
+`checkout` không tự gọi merchant và không ghi đè file output đã tồn tại.
+
+Muốn xác minh lại callback đã lưu, lưu **raw query string** (không phải toàn URL)
+vào file trong `src/backend/tmp/vnpay/`, đặt `VNPAY_PROBE_CALLBACK_FILE` bằng đường dẫn
+`/workspace/tmp/vnpay/<file>`, rồi chạy `vnpay_probe verify`. Giữ nguyên reference/amount
+đã dùng khi tạo checkout. Không đính kèm raw callback, signed URL hoặc secret chưa rà vào PR.
+
+Kết thúc phép thử, dừng probe bằng Ctrl+C rồi dọn đúng project:
+
+```bash
+docker compose -p team11-huy-pa5-test -f compose.test.yaml down
+```
+
+Không `down -v`, không xóa outputs hoặc volume phát triển. Sau `clean verify`, chạy lại
+lệnh tạo classpath vì file classpath nằm trong `target/`. Outputs probe ở `tmp/vnpay/`
+được gitignore và giữ qua các lần build.
+
+### Minh chứng và testcase CTMS-16
+
+Ngày ghi nhận: 29/11/2026, giờ Việt Nam. Môi trường thử Java 21/PostgreSQL 16 riêng.
+
+| Ca | Kết quả đã kiểm tra | Giới hạn |
+|---|---|---|
+| Cấu hình thiếu / enabled nhưng thiếu merchant | Backend vẫn UP, gateway từ chối thao tác; callback production 401 | Không chứng minh merchant access |
+| Ký/xác minh dữ liệu | Vector cố định đúng chữ ký/Unicode/giờ/amount; sửa chữ ký, trùng query, sai amount/reference/merchant bị từ chối | Dùng secret tổng hợp trong tests |
+| Nhận kết quả HTTP | Server probe nhận IPN hợp lệ/lặp; từ chối query lặp; Return không xác nhận thanh toán | HTTP local, chưa phải VNPay gọi IPN thật |
+| Mạng Sandbox | HEAD tới docs/merchant/checkout HTTPS đều 200 từ host | Chưa đăng nhập merchant, chưa thanh toán |
+
+Tests: `VnpayGatewayTests`, `VnpaySandboxProbeTests`, hai ca mới trong
+`BookingConfigurationTests`, `VnpayAccessIT`. Nhóm liên quan **32 tests PASS**
+(31 unit, 1 integration). Lượt full verify cuối trên base `f0252e6` + diff CTMS-16:
+**604/604 PASS** (315 Surefire, 289 Failsafe), không failure/error/skip; kết thúc
+29/11/2026 lúc 17:03:19 giờ Việt Nam. Lệnh là `docker compose -p team11-huy-pa5-test
+-f compose.test.yaml run --rm backend-test`, sau đó `down` không `-v`.
+Người chạy: Codex trong workspace Huy; chưa phải QA thực thi giao dịch thật.
+
+Probe Java 21 từ container ghi `configured=false`, kết nối TLS checkout được,
+HTTP 302 khi không tự theo redirect, `merchantAuthenticated=false`, `ipnVerified=false`.
+HTTP probe tests dùng dữ liệu/chữ ký tổng hợp; không dùng kết quả 587 tests PA4
+thay bằng chứng CTMS-16. Frontend checks không chạy lại vì không sửa frontend.
+Review độc lập không phát hiện blocker trong phạm vi CTMS-16.
+
+**Chưa đủ điều kiện đóng CTMS-16:** chưa có TmnCode/HashSecret/tài khoản merchant thực,
+Return URL và IPN HTTPS đã đăng ký; chưa chạy giao dịch Sandbox/IPN thật.
+Chưa cập nhật Jira; chưa đủ minh chứng để đóng CTMS-16.
+
+Nội dung báo Trung Hiếu (đã soạn, chưa tự gửi):
+
+> CTMS-16: Huy đã làm gateway ký/xác minh và probe nhận IPN, kiểm tra được đường mạng
+> HTTPS Sandbox. Hiện cần Hiếu bàn giao tài khoản merchant/TmnCode/HashSecret qua kênh
+> riêng, xác nhận Return URL và IPN HTTPS đã đăng ký trong ngày 29/11 để chạy giao dịch
+> test và chụp minh chứng. Chưa có các đầu vào này nên chưa xác nhận quyền merchant
+> hoặc kết quả VNPay gọi về thật, chưa đóng ticket. Phần code/tests độc lập vẫn làm được;
+> P08/P09/P10 tạm để ngoài phạm vi theo chỉ dẫn Huy.
