@@ -1,8 +1,8 @@
 # PA5 — Đề xuất contract P09 → P06/S02/S03 (vé, tra cứu và check-in)
 
 Người viết: Đinh Đức Hiếu, 01/12/2026. Ticket: CTMS-30 (S02), CTMS-31 (S03 gồm C01), điểm ghép
-"P09 → P06/S02/S03" mục 8 của `C1_DECISIONS.md` PA5. Trạng thái: **đề xuất chờ Huy (P09/Booking),
-Phương (Trip), Trung Hiếu (P02/session) xác nhận**. Không phải contract đã duyệt; tài liệu này không
+"P09 → P06/S02/S03" mục 8 của `C1_DECISIONS.md` PA5. Trạng thái: **đề xuất**. Phương đã xác nhận
+hướng mục 6.2 ngày 01/12 (CTMS-9); còn chờ Huy (mục 6.1) và Trung Hiếu (mục 6.3). Không phải contract đã duyệt; tài liệu này không
 sửa UC/SAD.
 
 Nguồn: UC 1.8 mục 14 (S02), mục 15 (S03), Appendix A (C01), TC-35…TC-39, TC-53; SAD 1.3 mục 4.3–4.4
@@ -97,7 +97,9 @@ dạng → `400 INVALID_REQUEST` kèm `fieldErrors`.
 
 - Không có kết quả → `200` với `items: []`; UI hiển thị "không tìm thấy" (A3). Nhiều kết quả được giữ
   riêng, sắp theo `plannedBoardingTime` rồi `bookingReference`; UI bắt Staff chọn (BR-S02-01).
-- Tối đa 50 Booking; nhiều hơn thì `truncated: true`, UI đề nghị dùng mã Booking/vé.
+- Tối đa 50 Booking; nhiều hơn thì `truncated: true`, UI đề nghị dùng mã Booking/vé. Adapter phải sắp
+  thứ tự trên **trước** `LIMIT` để không bỏ sót chuyến khởi hành sớm hơn.
+- Tham số query khác ba khóa trên → `400 INVALID_REQUEST`, `fieldErrors` nêu từng tham số lạ.
 - Booking chưa có vé (Pending/Expired) vẫn hiện với `tickets: []`.
 - Không trả email, mật khẩu, accountId hành khách, dữ liệu VNPay. Chỉ đọc, không ghi audit/check-in.
 - Lỗi đọc dữ liệu → `503 LOOKUP_UNAVAILABLE`; không hiển thị dữ liệu cũ như dữ liệu hiện tại (A4).
@@ -171,9 +173,11 @@ khách của Trip khác.
 
 ## 4. Giao dịch và đồng thời
 
-- C01 lần 1 (`check-in-eligibility`) và S02 chạy read-only, không khóa.
+- C01 lần 1 (`check-in-eligibility`), A7 và S02 chạy read-only `REPEATABLE_READ`, không khóa, để
+  nhiều câu SQL thấy cùng một snapshot (thống nhất với Phương trên PR #27).
 - Ghi check-in: một transaction `REQUIRED`, `READ_COMMITTED`. Khóa theo thứ tự SAD: Trip → Booking →
-  Ticket (`SELECT … FOR UPDATE`), lấy giờ server sau khi có khóa, chạy lại C01 với dữ liệu vừa khóa rồi
+  Ticket; khóa Trip đi qua port của Trip (không query bảng Trip từ Booking), Booking/Ticket dùng
+  `SELECT … FOR UPDATE`, lấy giờ server sau khi có khóa, chạy lại C01 với dữ liệu vừa khóa rồi
   mới ghi. Cập nhật vé có điều kiện `WHERE status = 'Valid'`; audit có `UNIQUE (ticket_id)`.
 - Hai Staff xác nhận cùng vé: một request `201`, request còn lại `409 ALREADY_CHECKED_IN`, chỉ một audit.
 - P10/S04 chạy song song: dùng cùng thứ tự khóa. P10 thắng → S03 thấy `Cancelled` → `409
@@ -185,15 +189,20 @@ khách của Trip khác.
 - Trước khi P09 xong: tests dùng bộ vé fixture trong bộ nhớ, bao phủ: Booking hai vé Valid; vé đã
   CheckedIn; vé Cancelled; Booking Pending có Payment Succeeded đến muộn; vé thuộc Trip khác; Trip
   Departed lên tại Stop đầu và Stop giữa; Trip Cancelled/Completed; hai Booking cùng số điện thoại.
-- Khi Huy có migration `ticket`, Đức Hiếu viết adapter PostgreSQL và fixture SQL theo bộ trên, dùng
-  Trip PA5 (`21000000-…-0501…0504`, PR #24) và Account fixture có role STAFF do Trung Hiếu cung cấp.
+- Fixture trong bộ nhớ chỉ dùng lại Trip Scheduled 501/502 và Stop của seed PA5; Trip Departed,
+  Cancelled, Completed dùng UUID riêng `31000000-…-0601…0603` vì seed không có chuyến ở các trạng thái đó.
+- Khi Huy có migration `ticket`, Đức Hiếu viết adapter PostgreSQL và fixture SQL theo bộ trên, tạo Trip
+  riêng cho từng trạng thái (không sửa trạng thái chuyến của seed PA5), dùng Account fixture có role
+  STAFF do Trung Hiếu cung cấp. IT PostgreSQL bắt buộc: check-in đồng thời cùng vé, tranh chấp với
+  P10/S04, rollback khi ghi audit lỗi sau khi đã cập nhật vé.
 - Nghiệm thu: Huy bàn giao mã Booking/vé phát thật từ P09 **trước 12:00 05/12/2026** (C1 mục 5).
 
 ## 6. Cần các owner xác nhận
 
 1. Huy: cột/ràng buộc bảng `ticket` và audit, định dạng `ticket_code`/`booking_reference`, snapshot
    liên hệ, nguồn `paymentStatus`; thứ tự khóa dùng chung với P10/S04.
-2. Phương: method `trip.contract` cho trạng thái Trip + tên/giờ Stop theo `tripId` (không yêu cầu Trip
-   còn bán như `TripQueryPort.getSeatAvailabilityFacts`).
+2. Phương — **đã xác nhận hướng 01/12**: port vận hành riêng (`TripOperationsQueryPort` /
+   `TripOperationsFacts`, tên chốt khi triển khai) trả trạng thái Trip, Stop ID, index 0-based, tên Stop,
+   giờ lên/xuống dự kiến; đọc được Trip Departed/Cancelled/Completed; không đổi P07. Khóa Trip đi qua port.
 3. Trung Hiếu: authority `ROLE_STAFF`, principal name = `accountId`, 15 phút cho Staff; xác nhận S02 chỉ
    cho Staff (Admin dùng A04).

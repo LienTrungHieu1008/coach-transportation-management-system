@@ -137,6 +137,19 @@ class StaffOperationsControllerTests {
     }
 
     @Test
+    void lookupRejectsUnsupportedQueryParameters() throws Exception {
+        mvc.perform(get("/api/v1/staff/booking-lookup").param("bookingReference", "BK-PA5A01")
+                        .param("page", "2").param("email", "x").with(staff()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
+                .andExpect(jsonPath("$.fieldErrors.length()").value(2))
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("email"))
+                .andExpect(jsonPath("$.fieldErrors[1].field").value("page"))
+                .andExpect(content().string(not(containsString("BK-PA5A01"))));
+        assertThat(fixture.writeAttempts()).isZero();
+    }
+
+    @Test
     void lookupFailureIsServiceUnavailable() throws Exception {
         fixture.failReads();
         mvc.perform(get("/api/v1/staff/booking-lookup").param("bookingReference", "BK-PA5A01").with(staff()))

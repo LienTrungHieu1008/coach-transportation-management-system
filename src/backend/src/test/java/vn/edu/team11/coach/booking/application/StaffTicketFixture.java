@@ -18,15 +18,17 @@ import vn.edu.team11.coach.trip.contract.TripStatus;
 
 /**
  * In-memory fixture Tickets for S02/S03 development before P09 issues real Tickets (C1 PA5 section 5).
- * Trip and Stop IDs reuse the PA5 demo seed (PR #24); Booking/Ticket codes are synthetic. It records
+ * Scheduled Trips 501/502 and Stop IDs reuse the PA5 demo seed (PR #24), where they are Scheduled too.
+ * Departed/Cancelled/Completed Trips use fixture-only IDs (prefix 31000000) because the seed has no such
+ * Trips; a PostgreSQL fixture must create matching Trips. Booking/Ticket codes are synthetic. It records
  * every write so tests can prove C01 and S02 never mutate records.
  */
 public final class StaffTicketFixture implements StaffTicketRecords {
     public static final UUID TRIP_SCHEDULED = id("501");
     public static final UUID TRIP_OTHER = id("502");
-    public static final UUID TRIP_DEPARTED = id("503");
-    public static final UUID TRIP_CANCELLED = id("504");
-    public static final UUID TRIP_COMPLETED = id("599");
+    public static final UUID TRIP_DEPARTED = UUID.fromString("31000000-0000-4000-8000-000000000601");
+    public static final UUID TRIP_CANCELLED = UUID.fromString("31000000-0000-4000-8000-000000000602");
+    public static final UUID TRIP_COMPLETED = UUID.fromString("31000000-0000-4000-8000-000000000603");
     public static final UUID STOP_0 = id("101");
     public static final UUID STOP_1 = id("102");
     public static final UUID STOP_2 = id("103");

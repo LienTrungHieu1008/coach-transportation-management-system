@@ -85,8 +85,8 @@ class TicketCheckInServiceTests {
 
     @ParameterizedTest
     @CsvSource({
-            "21000000-0000-4000-8000-000000000504, TK-TRIPCXL-01",
-            "21000000-0000-4000-8000-000000000599, TK-COMPLETED-01"})
+            "31000000-0000-4000-8000-000000000602, TK-TRIPCXL-01",
+            "31000000-0000-4000-8000-000000000603, TK-COMPLETED-01"})
     void cancelledAndCompletedTripsAreRejected(UUID trip, String code) {
         assertRejected(() -> service.validate(trip, code), CheckInRejection.TRIP_NOT_ACTIVE);
         assertThat(fixture.audits()).isEmpty();

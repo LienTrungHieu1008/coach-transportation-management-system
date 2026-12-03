@@ -1,6 +1,7 @@
 package vn.edu.team11.coach.booking.api;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -39,8 +40,17 @@ final class StaffRequests {
         }
     }
 
-    /** Exactly one of bookingReference, ticketCode or contactPhone (BR-S02-01). */
+    /** Exactly one of bookingReference, ticketCode or contactPhone (BR-S02-01); no other parameters. */
     static StaffLookupKey lookupKey(MultiValueMap<String, String> query) {
+        var unknown = query.keySet().stream()
+                .filter(name -> Arrays.stream(StaffLookupKey.Kind.values()).map(StaffRequests::parameter)
+                        .noneMatch(name::equals))
+                .sorted()
+                .map(name -> new InvalidStaffRequestException.Field(name, "Tham số không được hỗ trợ"))
+                .toList();
+        if (!unknown.isEmpty()) {
+            throw new InvalidStaffRequestException(unknown);
+        }
         var present = new ArrayList<StaffLookupKey.Kind>();
         for (var kind : StaffLookupKey.Kind.values()) {
             if (query.containsKey(parameter(kind))) {

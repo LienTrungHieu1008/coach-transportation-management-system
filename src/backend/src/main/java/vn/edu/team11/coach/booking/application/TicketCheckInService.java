@@ -36,7 +36,7 @@ public class TicketCheckInService {
     }
 
     /** First C01 invocation: returns the recorded facts for Staff review or throws the failure reason. */
-    @Transactional(readOnly = true, isolation = Isolation.READ_COMMITTED)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public CheckInFacts validate(UUID tripId, String ticketCode) {
         Objects.requireNonNull(tripId, "tripId");
         Objects.requireNonNull(ticketCode, "ticketCode");
@@ -47,7 +47,7 @@ public class TicketCheckInService {
     }
 
     /** UC-S03 A7: list a Booking's Tickets for explicit selection; never checks the Booking in. */
-    @Transactional(readOnly = true, isolation = Isolation.READ_COMMITTED)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public BookingTickets ticketsOfBooking(UUID tripId, String bookingReference) {
         Objects.requireNonNull(tripId, "tripId");
         Objects.requireNonNull(bookingReference, "bookingReference");

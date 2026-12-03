@@ -14,7 +14,11 @@ import vn.edu.team11.coach.booking.domain.CheckInFacts;
  * the services report the operation as unavailable instead of inventing data.
  */
 public interface StaffTicketRecords {
-    /** Matches for one key, at most {@code limit} rows in any order. */
+    /**
+     * Matches for one key: the first {@code limit} Bookings ordered by {@code plannedBoardingTime}, then
+     * {@code bookingReference}, ascending. The order must be applied before the limit (ORDER BY before
+     * LIMIT), so truncation never drops an earlier departure in favour of a later one.
+     */
     List<StaffBookingRecord> lookup(StaffLookupKey key, int limit);
 
     /** Read-only current facts for the normalized Ticket code. */

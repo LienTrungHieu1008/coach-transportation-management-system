@@ -25,7 +25,7 @@ public class StaffLookupService {
         this.records = records;
     }
 
-    @Transactional(readOnly = true, isolation = Isolation.READ_COMMITTED)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public StaffLookupResult lookup(StaffLookupKey key) {
         Objects.requireNonNull(key, "key");
         var port = records.getIfAvailable();
