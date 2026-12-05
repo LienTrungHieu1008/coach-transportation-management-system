@@ -100,4 +100,24 @@ class TripSearchPolicyTest {
                 good.stops(), good.fares(), List.of());
         assertThatThrownBy(() -> policy.evaluate(invalid, A, B, DATE, NOW)).isInstanceOf(IncompleteTripException.class);
     }
+
+    @Test
+    void routeOrderGapFailsClosedForSeatAvailabilityAndSearch() {
+        var routeStops = new ArrayList<>(stops());
+        var last = routeStops.get(2);
+        routeStops.set(2, new StopFact(C, "C", 3, true, last.arrival(), last.departure()));
+        assertThatThrownBy(() -> policy.evaluate(trip(routeStops, fares(), "Scheduled"), A, B, DATE, NOW))
+                .isInstanceOf(IncompleteTripException.class);
+    }
+
+    @Test
+    void routeOrderMismatchFailsClosedForSeatAvailabilityAndSearch() {
+        var routeStops = new ArrayList<>(stops());
+        var middle = routeStops.get(1);
+        var last = routeStops.get(2);
+        routeStops.set(1, new StopFact(B, "B", 2, true, middle.arrival(), middle.departure()));
+        routeStops.set(2, new StopFact(C, "C", 1, true, last.arrival(), last.departure()));
+        assertThatThrownBy(() -> policy.evaluate(trip(routeStops, fares(), "Scheduled"), A, B, DATE, NOW))
+                .isInstanceOf(IncompleteTripException.class);
+    }
 }

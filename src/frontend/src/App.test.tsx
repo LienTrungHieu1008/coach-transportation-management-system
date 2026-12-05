@@ -5,6 +5,7 @@ import { availability, details, page, response, stops, trip } from './test/journ
 
 const fetcher = vi.fn()
 beforeEach(() => {
+  window.history.replaceState(null, '', '/')
   // Keep the browser date aligned with the fixed journey fixtures.
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(details.serverTime))
@@ -18,7 +19,7 @@ beforeEach(() => {
   })
   vi.stubGlobal('fetch', fetcher)
 })
-afterEach(() => vi.useRealTimers())
+afterEach(() => { vi.useRealTimers(); window.history.replaceState(null, '', '/') })
 async function search() {
   await within(screen.getByLabelText('Điểm đón')).findByRole('option', { name: 'Demo Stop C' })
   fireEvent.change(screen.getByLabelText('Điểm đón'), { target: { value: stops[0].id } })
@@ -32,6 +33,17 @@ async function openDetails() {
   await screen.findByRole('heading', { name: 'Các điểm dừng theo thứ tự' })
 }
 describe('public journey connected to API', () => {
+  it.each(['/administrator', '/administration'])('keeps %s on the public journey', async path => {
+    window.history.replaceState(null, '', path)
+    render(<App />)
+    await within(screen.getByLabelText('Điểm đón')).findByRole('option', { name: 'Demo Stop C' })
+    expect(screen.queryByRole('heading', { name: 'Quản lý tuyến và điểm dừng' })).toBeNull()
+  })
+  it.each(['/admin', '/admin/routes'])('routes %s to administration', path => {
+    window.history.replaceState(null, '', path)
+    render(<App />)
+    expect(screen.getByRole('heading', { name: 'Quản lý tuyến và điểm dừng' })).toBeTruthy()
+  })
   it('loads three Stops and hides Schedule and prototype controls', async () => {
     render(<App />)
     await within(screen.getByLabelText('Điểm đón')).findByRole('option', { name: 'Demo Stop C' })
