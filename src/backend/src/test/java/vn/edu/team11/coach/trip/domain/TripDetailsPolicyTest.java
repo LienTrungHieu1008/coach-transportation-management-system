@@ -154,6 +154,17 @@ class TripDetailsPolicyTest {
         assertThat(result.reasons()).containsExactly(ESSENTIAL_DATA_INCOMPLETE);
     }
     @Test
+    void missingRouteStopConfigurationReturnsPartialTripDetails() {
+        var base = complete();
+        var missing = new Facts(base.tripId(), base.status(), base.route(), true, base.vehicle(), true,
+                base.capacity(), List.of(), base.fares(), base.seats());
+        var result = policy.evaluate(missing, A, C, NOW);
+        assertThat(result.stops()).isEmpty();
+        assertThat(result.segment()).isNull();
+        assertThat(result.cutoff()).isNull();
+        assertThat(result.reasons()).containsExactly(ESSENTIAL_DATA_INCOMPLETE);
+    }
+    @Test
     void missingFareOutsideSegmentPreservesVerifiedPrice() {
         var damaged = facts(TripStatus.Scheduled, complete().stops(), List.of(new Fare(A, B, 100_000)));
         var ab = policy.evaluate(damaged, A, B, NOW);
