@@ -126,6 +126,31 @@ class PostgresTripSearchRepositoryIT {
     }
 
     @Test
+    void inactiveVehicleOnOneMatchingTripMakesWholeSearchUnavailable() {
+        UUID inactiveVehicleId = UUID.randomUUID();
+        UUID demoVehicleId = UUID.fromString("66666666-6666-4666-8666-666666666666");
+        jdbc.update("""
+                INSERT INTO vehicle (vehicle_id, vehicle_code, license_plate, vehicle_type, capacity,
+                                     layout_template, seat_layout_id, is_active)
+                SELECT ?, 'INACTIVE-SEARCH', 'SEARCH-01', vehicle_type, capacity,
+                       layout_template, ?, TRUE FROM vehicle WHERE vehicle_id = ?
+                """, inactiveVehicleId, UUID.randomUUID(), demoVehicleId);
+        jdbc.update("""
+                INSERT INTO physical_seat (physical_seat_id, vehicle_id, seat_code, deck, seat_row, seat_column)
+                SELECT gen_random_uuid(), ?, seat_code, deck, seat_row, seat_column
+                FROM physical_seat WHERE vehicle_id = ?
+                """, inactiveVehicleId, demoVehicleId);
+        jdbc.update("UPDATE trip SET vehicle_id = ? WHERE trip_id = ?", inactiveVehicleId, DAY);
+        assertThat(search(A, B, DATE, 0, 20).items())
+                .extracting(item -> item.tripId()).containsExactly(DAY, NIGHT);
+        jdbc.update("UPDATE vehicle SET is_active = FALSE WHERE vehicle_id = ?", inactiveVehicleId);
+        unavailable(() -> search(A, B, DATE, 0, 20));
+        unavailable(() -> search(A, B, DATE, 0, 1));
+        assertThat(search(B, C, DATE.plusDays(1), 0, 20).items())
+                .extracting(item -> item.tripId()).containsExactly(NIGHT);
+    }
+
+    @Test
     void missingBoardingDepartureDoesNotFallbackToArrivalOrDisappear() {
         jdbc.update("UPDATE trip_stop SET planned_departure_time = NULL WHERE trip_id = ? AND stop_id = ?", DAY, B);
         unavailable(() -> search(B, C, DATE, 0, 20));

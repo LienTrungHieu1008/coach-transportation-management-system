@@ -103,6 +103,7 @@ class AdminVehicleControllerIT {
     @Test
     void catalogListsAllFourTemplatesAndTheirPositions() throws Exception {
         mvc.perform(get(TEMPLATES).with(admin())).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
                 .andExpect(jsonPath("$.length()").value(4))
                 .andExpect(jsonPath("$[0].templateCode").value("SEATED_29"))
                 .andExpect(jsonPath("$[0].seats.length()").value(29))
@@ -120,20 +121,25 @@ class AdminVehicleControllerIT {
         assertThat(original.path("licensePlate").asText()).isEqualTo("29A-100.01");
         assertThat(original.path("seats")).hasSize(29);
         mvc.perform(get(VEHICLES).with(admin())).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
                 .andExpect(jsonPath("$[?(@.vehicleId == '" + id + "')].seats").isEmpty());
         mvc.perform(get(uri).with(admin())).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
                 .andExpect(jsonPath("$.seats[0].label").value("S01"));
         var updated = read(mvc.perform(patch(uri).with(admin()).with(csrf()).contentType("application/json")
                         .content("""
                                 {"templateCode":"SLEEPER_34","vehicleCode":"CRUD-NEW","isActive":false}
                                 """))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.capacity").value(34))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(jsonPath("$.capacity").value(34))
                 .andExpect(jsonPath("$.isActive").value(false)).andReturn().getResponse().getContentAsString());
         assertThat(updated.path("seatLayoutId")).isNotEqualTo(original.path("seatLayoutId"));
         assertThat(updated.path("seats")).hasSize(34);
         assertThat(jdbc.queryForObject("SELECT vehicle_type FROM vehicle WHERE vehicle_id = ?", String.class,
                 UUID.fromString(id))).isEqualTo("Giường nằm");
-        mvc.perform(delete(uri).with(admin()).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(delete(uri).with(admin()).with(csrf())).andExpect(status().isNoContent())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")));
         mvc.perform(get(uri).with(admin())).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("VEHICLE_NOT_FOUND"));
     }
@@ -178,6 +184,59 @@ class AdminVehicleControllerIT {
         for (String invalid : new String[]{"{}", "{\"isActive\":null}", "{\"isActive\":\"false\"}",
                 "{\"physicalSeatId\":\"x\"}", "{\"seats\":[]}"}) {
             mvc.perform(patch(uri).with(admin()).with(csrf()).contentType("application/json").content(invalid))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        }
+    }
+
+    @Test
+    void normalizesVehicleCodeBeforePersistenceAndDuplicateChecks() throws Exception {
+        JsonNode original = create("  Bus-1.  ", "CODE-01", "SEATED_29");
+        String id = original.path("vehicleId").asText();
+        assertThat(original.path("vehicleCode").asText()).isEqualTo("Bus-1.");
+        assertThat(jdbc.queryForObject("SELECT vehicle_code FROM vehicle WHERE vehicle_id = ?", String.class,
+                UUID.fromString(id))).isEqualTo("Bus-1.");
+        mvc.perform(post(VEHICLES).with(admin()).with(csrf()).contentType("application/json")
+                        .content("{\"vehicleCode\":\" Bus-1. \",\"licensePlate\":\"CODE-02\",\"templateCode\":\"LIMO_16\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("vehicleCode"));
+        JsonNode other = create("Bus-2", "CODE-03", "LIMO_16");
+        String otherUri = VEHICLES + "/" + other.path("vehicleId").asText();
+        mvc.perform(patch(otherUri).with(admin()).with(csrf()).contentType("application/json")
+                        .content("{\"vehicleCode\":\" Bus-1. \"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("vehicleCode"));
+        mvc.perform(patch(otherUri).with(admin()).with(csrf()).contentType("application/json")
+                        .content("{\"vehicleCode\":\"  Bus-2.  \"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.vehicleCode").value("Bus-2."));
+    }
+
+    @Test
+    void rejectsMalformedBodiesAndBlankNormalizedCodes() throws Exception {
+        String id = create("INPUT", "INPUT-01", "SEATED_29").path("vehicleId").asText();
+        for (String body : new String[]{
+                "{\"vehicleCode\":\"A\",\"vehicleCode\":\"B\",\"licensePlate\":\"P\",\"templateCode\":\"LIMO_16\"}",
+                "{\"vehicleCode\":", "{\"vehicleCode\":\"A\",\"licensePlate\":\"P\",\"templateCode\":\"LIMO_16\"} true",
+                "{\"vehicleCode\":\"  \" ,\"licensePlate\":\"P\",\"templateCode\":\"LIMO_16\"}"}) {
+            mvc.perform(post(VEHICLES).with(admin()).with(csrf()).contentType("application/json").content(body))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        }
+        mvc.perform(patch(VEHICLES + "/" + id).with(admin()).with(csrf()).contentType("application/json")
+                        .content("{\"vehicleCode\":\"  \"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors[0].field").value("vehicleCode"));
+        mvc.perform(post(VEHICLES).with(admin()).with(csrf()).contentType("text/plain").content(BODY))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        mvc.perform(patch(VEHICLES + "/" + id).with(admin()).with(csrf()).contentType("text/plain")
+                        .content("{\"isActive\":false}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+    }
+
+    @Test
+    void rejectsMalformedAndNoncanonicalVehicleIds() throws Exception {
+        for (String id : new String[]{"invalid", "1-1-1-1-1", "66666666-6666-4666-8666-66666666666"}) {
+            mvc.perform(get(VEHICLES + "/" + id).with(admin()))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
+                    .andExpect(jsonPath("$.fieldErrors[0].field").value("vehicleId"));
+            mvc.perform(delete(VEHICLES + "/" + id).with(admin()).with(csrf()))
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
         }
     }
@@ -257,6 +316,7 @@ class AdminVehicleControllerIT {
         return read(mvc.perform(post(VEHICLES).with(admin()).with(csrf())
                         .contentType("application/json").content(body))
                 .andExpect(status().isCreated()).andExpect(header().exists("Location"))
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
                 .andReturn().getResponse().getContentAsString());
     }
 

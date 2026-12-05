@@ -18,10 +18,42 @@ class VehicleManagementServiceTest {
 
     @Test
     void createsCanonicalPlateAndServerOwnedSeats() {
-        Vehicle vehicle = service.create("BUS-1", " 29a-123.45 ", "SEATED_29");
+        Vehicle vehicle = service.create("  Bus-1.  ", " 29a-123.45 ", "SEATED_29");
+        assertThat(vehicle.vehicleCode()).isEqualTo("Bus-1.");
         assertThat(vehicle.licensePlate()).isEqualTo("29A-123.45");
         assertThat(vehicle.physicalSeats()).hasSize(29);
         verify(repository).insert(vehicle, "Ghế ngồi");
+    }
+
+    @Test
+    void patchTrimsCodeWithoutChangingCaseOrPunctuation() {
+        Vehicle original = assignedVehicle();
+        UUID id = original.vehicleId();
+        when(repository.findByIdForUpdate(id)).thenReturn(Optional.of(original));
+        when(repository.updateMetadata(id, "Bus-2.", original.licensePlate())).thenReturn(true);
+
+        Vehicle updated = service.patch(id, "  Bus-2.  ", null, null, null);
+
+        assertThat(updated.vehicleCode()).isEqualTo("Bus-2.");
+        verify(repository).updateMetadata(id, "Bus-2.", original.licensePlate());
+    }
+
+    @Test
+    void rejectsCodeThatIsBlankAfterTrimming() {
+        assertThatThrownBy(() -> service.create("  \t  ", "29A-123.45", "SEATED_29"))
+                .isInstanceOfSatisfying(VehicleManagementFailure.class, error -> {
+                    assertThat(error.code()).isEqualTo(VehicleManagementFailure.Code.INVALID_REQUEST);
+                    assertThat(error.field()).isEqualTo("vehicleCode");
+                });
+        Vehicle original = assignedVehicle();
+        when(repository.findByIdForUpdate(original.vehicleId())).thenReturn(Optional.of(original));
+        assertThatThrownBy(() -> service.patch(original.vehicleId(), "  ", null, null, null))
+                .isInstanceOfSatisfying(VehicleManagementFailure.class, error -> {
+                    assertThat(error.code()).isEqualTo(VehicleManagementFailure.Code.INVALID_REQUEST);
+                    assertThat(error.field()).isEqualTo("vehicleCode");
+                });
+        verify(repository).findByIdForUpdate(original.vehicleId());
+        verifyNoMoreInteractions(repository);
     }
 
     @Test
@@ -61,6 +93,19 @@ class VehicleManagementServiceTest {
         assertThatThrownBy(() -> service.create("NEW", "29A-123.45", "SEATED_29"))
                 .isInstanceOfSatisfying(VehicleManagementFailure.class, error ->
                         assertThat(error.code()).isEqualTo(VehicleManagementFailure.Code.VEHICLE_LICENSE_PLATE_CONFLICT));
+        verify(repository).findSummaries();
+        verifyNoMoreInteractions(repository);
+    }
+
+    @Test
+    void rejectsNormalizedCollisionWithLegacyCode() {
+        when(repository.findSummaries()).thenReturn(List.of(new VehicleRepository.VehicleSummary(
+                UUID.randomUUID(), "  Bus-1.  ", "LEGACY-01", "LEGACY", 6, true, false)));
+        assertThatThrownBy(() -> service.create("Bus-1.", "NEW-01", "SEATED_29"))
+                .isInstanceOfSatisfying(VehicleManagementFailure.class, error -> {
+                    assertThat(error.code()).isEqualTo(VehicleManagementFailure.Code.INVALID_REQUEST);
+                    assertThat(error.field()).isEqualTo("vehicleCode");
+                });
         verify(repository).findSummaries();
         verifyNoMoreInteractions(repository);
     }

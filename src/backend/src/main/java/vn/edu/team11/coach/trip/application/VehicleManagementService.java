@@ -43,10 +43,10 @@ public class VehicleManagementService {
 
     @Transactional
     public Vehicle create(String vehicleCode, String licensePlate, String templateCode) {
-        String code = requiredText(vehicleCode, "vehicleCode");
+        String code = requiredText(vehicleCode, "vehicleCode").strip();
         String plate = canonicalPlate(requiredText(licensePlate, "licensePlate"));
         VehicleLayoutTemplate template = template(templateCode);
-        ensurePlateAvailable(plate, null);
+        ensureAvailable(code, plate, null, true, true);
         Vehicle vehicle = Vehicle.create(UUID.randomUUID(), code, plate, template);
         repository.insert(vehicle, VEHICLE_TYPES.get(templateCode));
         return vehicle;
@@ -70,14 +70,15 @@ public class VehicleManagementService {
             }
         }
 
-        String code = vehicleCode == null ? existing.vehicleCode() : requiredText(vehicleCode, "vehicleCode");
+        String code = vehicleCode == null ? existing.vehicleCode() : requiredText(vehicleCode, "vehicleCode").strip();
         String plate = licensePlate == null ? existing.licensePlate()
                 : canonicalPlate(requiredText(licensePlate, "licensePlate"));
+        boolean codeChanged = !code.equals(existing.vehicleCode());
         boolean plateChanged = !plate.equals(existing.licensePlate());
-        if (plateChanged) {
-            ensurePlateAvailable(plate, vehicleId);
+        if (codeChanged || plateChanged) {
+            ensureAvailable(code, plate, vehicleId, codeChanged, plateChanged);
         }
-        if (plateChanged || !code.equals(existing.vehicleCode())) {
+        if (plateChanged || codeChanged) {
             requireWritten(repository.updateMetadata(vehicleId, code, plate));
             updated = updated.updateMetadata(code, plate);
         }
@@ -101,13 +102,20 @@ public class VehicleManagementService {
         requireWritten(repository.delete(vehicleId));
     }
 
-    private void ensurePlateAvailable(String plate, UUID currentId) {
-        // Include legacy rows stored before A01 normalization. The database unique
-        // constraint remains authoritative for races between canonical A01 writes.
-        if (repository.findSummaries().stream().anyMatch(vehicle -> !vehicle.vehicleId().equals(currentId)
-                && canonicalPlate(vehicle.licensePlate()).equals(plate))) {
-            throw new VehicleManagementFailure(VEHICLE_LICENSE_PLATE_CONFLICT, "licensePlate",
-                    "A Vehicle with this license plate already exists.");
+    private void ensureAvailable(String code, String plate, UUID currentId,
+                                 boolean checkCode, boolean checkPlate) {
+        // Include legacy rows stored before A01 normalization. Unique constraints
+        // remain authoritative for races between normalized A01 writes.
+        for (var vehicle : repository.findSummaries()) {
+            if (vehicle.vehicleId().equals(currentId)) continue;
+            if (checkCode && vehicle.vehicleCode().strip().equals(code)) {
+                throw new VehicleManagementFailure(INVALID_REQUEST, "vehicleCode",
+                        "A Vehicle with this code already exists.");
+            }
+            if (checkPlate && canonicalPlate(vehicle.licensePlate()).equals(plate)) {
+                throw new VehicleManagementFailure(VEHICLE_LICENSE_PLATE_CONFLICT, "licensePlate",
+                        "A Vehicle with this license plate already exists.");
+            }
         }
     }
 

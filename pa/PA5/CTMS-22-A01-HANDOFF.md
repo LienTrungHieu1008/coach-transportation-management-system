@@ -121,3 +121,32 @@ These are additional coverage recommendations, not confirmed implementation defe
 - P08/P09 integration and outstanding maintainer decisions remain subject to their respective owners.
 
 **Requested action:** Liên Trung Hiếu to review and confirm the above contract/security decisions before corresponding behavior changes are made.
+
+## PR #32 focused review follow-up — 2026-12-05
+
+Scope: CTMS-22 / UC-A01, BR-A01-01–04. This follow-up changes only A01 service/tests, a P04 characterization test, and this handoff. No API response shape, migration, dependency, or shared security configuration changed.
+
+- `vehicleCode` was previously validated but passed through unchanged by both POST and PATCH. The service now strips leading and trailing whitespace before writing. Case and punctuation stay unchanged. Blank input remains `400 INVALID_REQUEST` with a `vehicleCode` field error. The service also compares normalized codes against legacy stored rows; PostgreSQL `vehicle_code_uk` remains the race guard for normalized A01 writes. The existing duplicate handler retains `400 INVALID_REQUEST`; normalized POST/PATCH collisions are asserted at HTTP level and a legacy collision at service level.
+- The A01 request reader already enables duplicate JSON-key and trailing-token rejection. The controller also validates JSON Content-Type and checks UUID text against its canonical rendering. New HTTP tests cover duplicate keys, truncated JSON, trailing tokens, unsupported Content-Type, malformed and noncanonical UUIDs, and blank normalized codes.
+- All six successful Admin Vehicle endpoint responses have been verified to include `Cache-Control: no-store` through the passing `AdminVehicleControllerIT` integration tests, with Spring Security filters enabled. `SecurityConfiguration` does not disable default security response headers, so no redundant controller or shared-security header change was made. See the Verification Update below.
+- P04 characterization: `PostgresTripSearchRepository` loads an inactive Vehicle as a candidate, and `TripSearchPolicy` rejects its `vehicleActive=false` state. `TripSearchService` converts that one candidate failure to a request-wide `503 TRIP_DATA_UNAVAILABLE`, even when another matching Trip is eligible. The new PostgreSQL test uses two distinct Vehicles to characterize this and checks that an unrelated date still finds the eligible Trip. A minimal proposed change, subject to P04 contract confirmation, is to exclude rows whose joined Vehicle is explicitly inactive in the search query while retaining null/missing Vehicle rows for the existing incomplete-data error path. No public P04 behavior was changed here.
+- Vehicle type display: A01 summary/detail DTOs expose `templateCode` but not `vehicle_type`. A01 writes one of the three approved Vietnamese names into `vehicle.vehicle_type`; the existing demo fixture persists `Demo coach` with legacy `SEATED_6_1_DECK`. Deriving a display name solely from the four current template codes would mislabel or omit legacy Vehicles. A future field should use the persisted value with an explicit legacy/unknown presentation rule agreed with the maintainer. No response field was added.
+
+Verification attempted from this worktree: focused Docker Maven `verify` and full Docker Maven `verify` could not start because the Docker engine pipe was absent. Local `mvnw.cmd` also could not start Maven (`Cannot index into a null array`), and the host has Java 25 rather than the required Java 21. **No new unit or integration tests ran; current follow-up counts are 0 executed, not 659.** `docker compose -f compose.test.yaml down` was attempted without `-v` but also could not connect to Docker. `git --no-pager diff --check` reported no whitespace errors (only line-ending conversion warnings). The earlier 659/659 result above applies to the previous code state only.
+
+Remaining maintainer decisions: shared CSRF error mapping; duplicate `vehicleCode` status/code; P04 inactive Vehicle search policy; vehicle type response field and legacy display rule; P08/P09/S04 behavior; V5/V6 integration order. No decision was implemented in this follow-up.
+
+### Verification Update — 2026-12-05
+
+Docker Engine was restored and verification was successfully completed after the earlier environment failure.
+
+- Focused Maven verify: 38 tests passed, zero failures, errors or skips.
+- Full Docker Maven `verify`: BUILD SUCCESS.
+- Failsafe integration tests: 343 passed, zero failures, errors or skips.
+- Successful-response `Cache-Control: no-store` assertions executed successfully through AdminVehicleControllerIT.
+- P04 inactive Vehicle characterization executed successfully through PostgreSQL integration tests.
+- `git diff --check` and `git diff --cached --check` passed.
+
+The earlier statement that zero tests were executed describes the initial failed attempt only and is superseded by this verification update. The reported 343 tests are the Failsafe count, not a combined Surefire and Failsafe total.
+
+No production P04 behavior, shared security configuration, migration or public response contract was changed.
