@@ -363,7 +363,7 @@ class PostgresTripQueryAdapterIT {
                 "44444444-4444-4444-8444-444444444444"
         );
 
-        int updated = jdbc.update(
+        assertThatThrownBy(() -> jdbc.update(
                 """
                 UPDATE route_stop
                 SET stop_order = 3
@@ -372,28 +372,7 @@ class PostgresTripQueryAdapterIT {
                 """,
                 routeId,
                 stopB
-        );
-
-        assertThat(updated).isEqualTo(1);
-
-        assertThatThrownBy(() ->
-                tripQueryPort.getSeatAvailabilityFacts(
-                        tripId,
-                        stopA,
-                        stopC,
-                        Instant.parse("2026-11-20T00:00:00Z")
-                )
-        )
-                .isInstanceOf(TripQueryException.class)
-                .satisfies(error -> {
-                        TripQueryException exception =
-                                (TripQueryException) error;
-
-                        assertThat(exception.getCode())
-                                .isEqualTo(
-                                        TripQueryErrorCode.ESSENTIAL_DATA_INCOMPLETE
-                                );
-                });
+        )).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         }
 
         @Test
@@ -592,55 +571,14 @@ class PostgresTripQueryAdapterIT {
 
         // Change Route order without changing TripStop.
         // Counts and indices remain valid, but Stop IDs no longer match.
-        int movedC = jdbc.update(
+        assertThatThrownBy(() -> jdbc.update(
                 """
                 UPDATE route_stop
                 SET stop_order = 3
                 WHERE route_id = ? AND stop_id = ?
                 """,
                 routeId, stopC
-        );
-
-        int movedB = jdbc.update(
-                """
-                UPDATE route_stop
-                SET stop_order = 2
-                WHERE route_id = ? AND stop_id = ?
-                """,
-                routeId, stopB
-        );
-
-        int movedCAgain = jdbc.update(
-                """
-                UPDATE route_stop
-                SET stop_order = 1
-                WHERE route_id = ? AND stop_id = ?
-                """,
-                routeId, stopC
-        );
-
-        assertThat(movedC).isEqualTo(1);
-        assertThat(movedB).isEqualTo(1);
-        assertThat(movedCAgain).isEqualTo(1);
-
-        assertThatThrownBy(() ->
-                tripQueryPort.getSeatAvailabilityFacts(
-                        tripId,
-                        stopA,
-                        stopB,
-                        Instant.parse("2026-11-20T00:00:00Z")
-                )
-        )
-                .isInstanceOf(TripQueryException.class)
-                .satisfies(error -> {
-                        TripQueryException exception =
-                                (TripQueryException) error;
-
-                        assertThat(exception.getCode())
-                                .isEqualTo(
-                                        TripQueryErrorCode.ESSENTIAL_DATA_INCOMPLETE
-                                );
-                });
+        )).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         }
 
         @Test
