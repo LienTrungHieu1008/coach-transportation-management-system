@@ -13,6 +13,7 @@ export type JourneyIconName =
   | 'alert'
   | 'arrowRight'
   | 'arrowLeft'
+  | 'arrowUpRight'
   | 'calendar'
   | 'bell'
   | 'reset'
@@ -20,6 +21,7 @@ export type JourneyIconName =
   | 'close'
   | 'swap'
   | 'user'
+  | 'menu'
 
 const paths: Record<JourneyIconName, ReactNode> = {
   bus: <><path d="M5 17V6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5V17"/><path d="M5 10h14M7 17v2m10-2v2M7.5 14h.01M16.5 14h.01M5 17h14l1 2H4l1-2Z"/></>,
@@ -34,6 +36,7 @@ const paths: Record<JourneyIconName, ReactNode> = {
   alert: <><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 2.6 17.2A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0Z"/></>,
   arrowRight: <><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></>,
   arrowLeft: <><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></>,
+  arrowUpRight: <><path d="M7 17 17 7"/><path d="M8 7h9v9"/></>,
   calendar: <><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3.5v3M16 3.5v3M3.5 9.5h17"/></>,
   bell: <><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8.5-3 8.5h18s-3-1.5-3-8.5"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></>,
   reset: <><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></>,
@@ -41,6 +44,7 @@ const paths: Record<JourneyIconName, ReactNode> = {
   close: <><path d="M6 6l12 12M18 6 6 18"/></>,
   swap: <><path d="M7 16V4m0 0-3 3m3-3 3 3M17 8v12m0 0-3-3m3 3 3-3"/></>,
   user: <><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.6-3 4.1-4.5 7-4.5s5.4 1.5 7 4.5"/></>,
+  menu: <><path d="M4 7h16M4 12h16M4 17h16"/></>,
 }
 
 export function JourneyIcon({ name, className }: { name: JourneyIconName; className?: string }) {

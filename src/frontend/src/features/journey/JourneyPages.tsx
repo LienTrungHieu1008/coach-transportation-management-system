@@ -116,12 +116,13 @@ function Loading({ text }: { text: string }) {
   )
 }
 
-export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry }: {
+export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, onOpenGuide }: {
   criteria: SearchCriteria
   setCriteria: (criteria: SearchCriteria) => void
   catalogue: LoadState<StopOption[]>
   onSubmit: () => void
   onRetry: () => void
+  onOpenGuide?: () => void
 }) {
   const [message, setMessage] = useState('')
   const minDate = vietnamDate()
@@ -158,30 +159,103 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry }
     setMessage('')
   }
 
+  function focusSearchForm() {
+    const section = document.getElementById('search-trip')
+    section?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    const input = document.getElementById('from-stop')
+    input?.focus()
+  }
+
+  function selectStopAsOrigin(stopId: string) {
+    setCriteria({
+      ...criteria,
+      fromStopId: stopId,
+      toStopId: criteria.toStopId === stopId ? '' : criteria.toStopId,
+    })
+    setMessage('')
+    focusSearchForm()
+  }
+
   const stops = catalogue.data ?? []
   const isDefaultCriteria = !criteria.fromStopId && !criteria.toStopId && criteria.boardingDate === minDate
   const canSwap = Boolean(criteria.fromStopId || criteria.toStopId) && !catalogue.loading
 
   return (
     <>
-      <section className="hero">
-        <div className="hero-inner wrap">
-          <div className="hero-surface">
-            <div className="hero-top">
-              <div className="hero-copy">
-                <p className="hero-kicker">
-                  <span className="kicker-dot" aria-hidden="true" />
-                  TÌM CHUYẾN DỄ DÀNG · SẴN SÀNG VI VU
-                </p>
-                <h1>
-                  Mỗi chuyến đi,<br />
-                  <em>một niềm vui</em>
-                </h1>
-                <p className="hero-lead">
-                  Chọn điểm đón, điểm trả và ngày lên xe để tìm hành trình phù hợp với bạn.
-                </p>
-              </div>
+      {/* 1. Full-bleed Bus Hero Section (Oma-Biogax editorial composition) */}
+      <section className="hero-banner">
+        <div className="hero-fade" aria-hidden="true" />
+        <div className="hero-content wrap">
+          <div className="hero-top">
+            <h1>
+              Mỗi chuyến đi,<br />
+              <em>một niềm vui</em>
+            </h1>
+            <p className="hero-lead">
+              Chọn điểm đón, điểm trả và ngày lên xe để tìm hành trình phù hợp, xem rõ lộ trình dừng và kiểm tra tình trạng ghế theo thời gian thực.
+            </p>
+            <div className="hero-button-group">
+              <button type="button" className="primary-button hero-cta" onClick={focusSearchForm}>
+                <span>Tìm chuyến ngay</span>
+                <span className="arrow-wrap" aria-hidden="true">
+                  <JourneyIcon name="arrowUpRight" className="btn-arrow-diag" />
+                </span>
+              </button>
+              {onOpenGuide && (
+                <button type="button" className="white-button hero-cta" onClick={onOpenGuide}>
+                  <span>Hướng dẫn tra cứu</span>
+                  <span className="arrow-wrap" aria-hidden="true">
+                    <JourneyIcon name="arrowUpRight" className="btn-arrow-diag" />
+                  </span>
+                </button>
+              )}
             </div>
+
+            <ul className="hero-feature-bullets" aria-label="Điểm nổi bật">
+              <li>
+                <span className="bullet-check" aria-hidden="true"><JourneyIcon name="check" /></span>
+                <span>Đúng điểm đón, điểm trả</span>
+              </li>
+              <li>
+                <span className="bullet-check" aria-hidden="true"><JourneyIcon name="check" /></span>
+                <span>Giá niêm yết theo chặng</span>
+              </li>
+              <li>
+                <span className="bullet-check" aria-hidden="true"><JourneyIcon name="check" /></span>
+                <span>Tình trạng ghế chỉ xem</span>
+              </li>
+            </ul>
+          </div>
+
+          <div className="hero-stat-cards" aria-label="Chỉ số hệ thống">
+            <div className="hero-stat-card">
+              <b>Linh hoạt</b>
+              <span>Chọn chuyến xe linh hoạt theo nhu cầu của bạn</span>
+            </div>
+            <div className="hero-stat-card">
+              <b>Tiện lợi</b>
+              <span>Thủ tục nhanh chóng, đơn giản, thuận tiện</span>
+            </div>
+            <div className="hero-stat-card">
+              <b>Công khai</b>
+              <span>Xác minh giá và tình trạng ghế trực tiếp</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 2. Destination Selection Container directly below the Hero background */}
+      <section id="search-trip" className="search-band" aria-label="Chọn điểm đến và ngày lên xe">
+        <div className="wrap">
+          <div className="search-band-header">
+            <div>
+              <p className="section-kicker">CHỌN ĐIỂM ĐÓN · ĐIỂM TRẢ</p>
+              <h2>Tìm kiếm hành trình của bạn</h2>
+            </div>
+            <span className="section-pill">
+              <span className="forest-dot" aria-hidden="true" />
+              Hành khách · Xem công khai
+            </span>
           </div>
 
           <form className="search-card" onSubmit={submit}>
@@ -271,7 +345,8 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry }
                   disabled={catalogue.loading || !stops.length}
                 >
                   <JourneyIcon name="search" />
-                  Tìm chuyến
+                  <span>Tìm chuyến</span>
+                  <JourneyIcon name="arrowUpRight" className="btn-arrow-diag" />
                 </button>
               </div>
             </div>
@@ -285,44 +360,23 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry }
         </div>
       </section>
 
-      <section className="trust-band" aria-label="Thông tin tra cứu">
-        <div className="trust-row wrap">
-          <article className="trust-item">
-            <span className="trust-icon trust-icon-sky" aria-hidden="true"><JourneyIcon name="pin" /></span>
-            <div className="trust-copy">
-              <b>Đúng điểm đón, điểm trả</b>
-              <p>Danh mục điểm phục vụ hiện hành.</p>
-            </div>
-          </article>
-          <article className="trust-item">
-            <span className="trust-icon trust-icon-peach" aria-hidden="true"><JourneyIcon name="clock" /></span>
-            <div className="trust-copy">
-              <b>Giá theo chặng</b>
-              <p>Giá do hệ thống xác minh.</p>
-            </div>
-          </article>
-          <article className="trust-item">
-            <span className="trust-icon trust-icon-mist" aria-hidden="true"><JourneyIcon name="seat" /></span>
-            <div className="trust-copy">
-              <b>Tình trạng ghế chỉ xem</b>
-              <p>Không đặt vé hoặc giữ chỗ.</p>
-            </div>
-          </article>
-        </div>
-      </section>
-
+      {/* 3. Active Stops & Trip Data Section (Oma-Biogax clean white editorial grid) */}
       {stops.length > 0 && (
-        <section className="popular-band">
+        <section id="stops-directory" className="popular-band">
           <div className="popular wrap">
             <div className="section-heading">
               <div>
-                <p className="section-kicker">Danh mục điểm phục vụ</p>
+                <p className="section-kicker">DANH MỤC ĐIỂM PHỤC VỤ</p>
                 <h2>Khám phá hành trình</h2>
               </div>
-              <span className="section-count tabular-value">{stops.length} điểm phục vụ</span>
+              <div className="section-heading-aside">
+                <p>Chọn nhanh một điểm đón từ danh mục hiện hành để bắt đầu tra cứu chuyến xe.</p>
+                <span className="section-count tabular-value">{stops.length} điểm phục vụ</span>
+              </div>
             </div>
+
             <div className="destination-grid">
-              {stops.slice(0, 3).map((s, i) => (
+              {stops.slice(0, 6).map((s, i) => (
                 <article className="destination-card" key={s.id}>
                   <div className="destination-head">
                     <span className="destination-index tabular-value">0{i + 1}</span>
@@ -332,12 +386,141 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry }
                     <b className="clamp-2">{s.name}</b>
                     <small>Điểm phục vụ trong danh mục</small>
                   </div>
+                  <button
+                    type="button"
+                    className="destination-select-link"
+                    onClick={() => selectStopAsOrigin(s.id)}
+                  >
+                    <span>Chọn làm điểm đón</span>
+                    <JourneyIcon name="arrowUpRight" className="btn-arrow-diag" />
+                  </button>
                 </article>
               ))}
             </div>
           </div>
         </section>
       )}
+
+      {/* 4. Value Highlights Band (Oma-Biogax Features / Services neutral section) */}
+      <section id="features-section" className="trust-band" aria-label="Thông tin tra cứu">
+        <div className="wrap">
+          <div className="section-heading">
+            <div>
+              <p className="section-kicker">THÔNG TIN TRA CỨU</p>
+              <h2>Giải pháp tra cứu chuyến xe minh bạch</h2>
+            </div>
+            <div className="section-heading-aside">
+              <p>
+                Mọi thông tin chặng đường, giờ khởi hành và tình trạng ghế được đối chiếu trực tiếp từ dữ liệu vận hành hiện hành.
+              </p>
+            </div>
+          </div>
+
+          <div className="trust-row">
+            <article className="trust-item">
+              <div className="trust-item-top">
+                <span className="trust-icon" aria-hidden="true"><JourneyIcon name="pin" /></span>
+                <span className="trust-step tabular-value">01</span>
+              </div>
+              <div className="trust-copy">
+                <b>Đúng điểm đón, điểm trả</b>
+                <p>Danh mục điểm phục vụ hiện hành, kiểm tra hợp lệ thứ tự điểm lên và điểm xuống trên toàn tuyến.</p>
+              </div>
+            </article>
+
+            <article className="trust-item">
+              <div className="trust-item-top">
+                <span className="trust-icon" aria-hidden="true"><JourneyIcon name="clock" /></span>
+                <span className="trust-step tabular-value">02</span>
+              </div>
+              <div className="trust-copy">
+                <b>Giá theo chặng</b>
+                <p>Giá niêm yết của chặng đã chọn cùng giờ đóng bán chung do hệ thống xác minh trực tiếp.</p>
+              </div>
+            </article>
+
+            <article className="trust-item">
+              <div className="trust-item-top">
+                <span className="trust-icon" aria-hidden="true"><JourneyIcon name="seat" /></span>
+                <span className="trust-step tabular-value">03</span>
+              </div>
+              <div className="trust-copy">
+                <b>Tình trạng ghế chỉ xem</b>
+                <p>Sơ đồ ghế theo từng tầng giúp theo dõi ghế trống rõ ràng, không đặt vé hoặc giữ chỗ.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      {/* 5. Deep Forest Process Band (Signature Oma-Biogax #002d25 section) */}
+      <section id="process-section" className="process-band" aria-label="Quy trình tra cứu">
+        <div className="wrap">
+          <div className="process-heading">
+            <p className="process-kicker">
+              <span className="lime-dot" aria-hidden="true" />
+              QUY TRÌNH TRA CỨU
+            </p>
+            <h2>Hành trình rõ ràng qua 4 bước đơn giản</h2>
+            <p className="process-lead">
+              Thiết kế tối giản giúp bạn kiểm tra lịch chạy, chi tiết điểm dừng và sơ đồ ghế trống chỉ trong vài thao tác.
+            </p>
+          </div>
+
+          <ol className="process-grid">
+            <li className="process-card">
+              <span className="process-number tabular-value">01</span>
+              <h3>Chọn điểm đón &amp; điểm trả</h3>
+              <p>Lựa chọn điểm lên và điểm xuống mong muốn từ danh mục điểm phục vụ hiện hành.</p>
+            </li>
+            <li className="process-card">
+              <span className="process-number tabular-value">02</span>
+              <h3>Chọn ngày lên xe</h3>
+              <p>Lọc các chuyến khả dụng theo ngày khởi hành chuẩn múi giờ Việt Nam (UTC+7).</p>
+            </li>
+            <li className="process-card">
+              <span className="process-number tabular-value">03</span>
+              <h3>Xem chi tiết chuyến</h3>
+              <p>Đối chiếu các điểm dừng theo thứ tự, loại xe, giờ đóng bán và bảng giá các chặng liên tiếp.</p>
+            </li>
+            <li className="process-card">
+              <span className="process-number tabular-value">04</span>
+              <h3>Kiểm tra tình trạng ghế</h3>
+              <p>Theo dõi sơ đồ ghế theo từng tầng với trạng thái còn trống, không khả dụng hoặc đang xác minh lại.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      {/* 6. Conversion / Public Lookup CTA Band */}
+      <section className="cta-band" aria-label="Bắt đầu tra cứu">
+        <div className="wrap">
+          <div className="cta-surface">
+            <div className="cta-copy">
+              <p className="process-kicker">
+                <span className="lime-dot" aria-hidden="true" />
+                SẴN SÀNG KHỞI HÀNH
+              </p>
+              <h2>Tra cứu chuyến xe cho hành trình tiếp theo của bạn</h2>
+              <p>
+                Dữ liệu chuyến đi, giờ đóng bán và tình trạng ghế được xác minh liên tục theo giờ chuẩn Việt Nam.
+              </p>
+            </div>
+            <div className="cta-actions">
+              <button type="button" className="primary-button" onClick={focusSearchForm}>
+                <span>Chọn điểm đến ngay</span>
+                <JourneyIcon name="arrowUpRight" className="btn-arrow-diag" />
+              </button>
+              {onOpenGuide && (
+                <button type="button" className="white-button" onClick={onOpenGuide}>
+                  <span>Xem hướng dẫn</span>
+                  <JourneyIcon name="arrowUpRight" className="btn-arrow-diag" />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
     </>
   )
 }
@@ -433,8 +616,8 @@ export function ResultsPage({ state, criteria, onNavigate, onSelectTrip, onPage,
                     <span>Đóng bán: <strong className="tabular-value">{fullTime(trip.bookingClosesAt)}</strong></span>
                   </span>
                   <button type="button" className="primary-button" onClick={() => onSelectTrip(trip)}>
-                    Xem chi tiết
-                    <JourneyIcon name="arrowRight" className="btn-arrow" />
+                    <span>Xem chi tiết</span>
+                    <JourneyIcon name="arrowUpRight" className="btn-arrow-diag" />
                   </button>
                 </div>
               </article>
@@ -591,8 +774,8 @@ export function DetailsPage({ state, onNavigate, onRetry, onOpenSeats }: Navigat
                 </p>
               )}
               <button type="button" className="primary-button full-button" disabled={!canContinue} onClick={onOpenSeats}>
-                Xem tình trạng ghế
-                <JourneyIcon name="arrowRight" className="btn-arrow" />
+                <span>Xem tình trạng ghế</span>
+                <JourneyIcon name="arrowUpRight" className="btn-arrow-diag" />
               </button>
               <small className="fare-footnote">Xem ghế không giữ chỗ.</small>
             </aside>
