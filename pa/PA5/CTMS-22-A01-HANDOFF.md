@@ -21,15 +21,17 @@ The request goes from the controller to `VehicleManagementService`, then through
 
 ## Inactive Vehicle audit
 
-| Flow | Current branch behavior |
+| Flow | Current branch behavior / approved decision |
 | --- | --- |
-| P04 | An otherwise eligible candidate backed by an inactive Vehicle fails the active-Vehicle validation. Search can return the existing 503 `TRIP_DATA_UNAVAILABLE` for the entire request. This is broader than quietly excluding the candidate. |
+| P04 | The P04 follow-up excludes explicitly inactive Vehicles from search candidates. A matching eligible Trip remains in the 200 response; null or missing Vehicle data still follows the incomplete-data path. Focused PostgreSQL regression passed; this does not supersede the dated characterization below. |
 | P05 | Trip details remain readable, and `bookingEligibility` reports `ESSENTIAL_DATA_INCOMPLETE` with booking disabled when the layout cannot be verified because the Vehicle is inactive. |
 | P07 | For an otherwise bookable Trip, the active-only Vehicle lookup produces the existing 409 `ESSENTIAL_DATA_INCOMPLETE`. The availability route exposes no available seats in that case. |
 | P08 | Huy owns preview and creation. Both need to reject new bookings for inactive Vehicles. Creation must recheck eligibility before creating a hold and validate physical seat IDs against the current Trip Vehicle, including a seat ID taken from a different Vehicle. |
-| P09 | Huy proposes allowing payment for an existing Booking with a live Hold if all P09 conditions are met. P09 should check the existing hold and payment facts independently of the P07 sale gate. The decision is pending. |
+| P09 | [Maintainer-approved decision](https://github.com/LienTrungHieu1008/coach-transportation-management-system/pull/32#pullrequestreview-6205778840): Vehicle deactivation alone does not disqualify payment for an existing Booking. Payment may continue only while its Hold is valid and unexpired, the Trip is not `Cancelled`, and all other P09 eligibility checks pass. Check the existing Booking/Hold and payment facts rather than using the P07 new-sale gate alone. Huy must implement and verify this in P09; it is not implemented by A01. |
 
-Existing Trip, Booking, and Hold rows are preserved by the A01 write, including Booking state, expiry, and Hold release time. Normal expiry remains owned by Booking. A Trip that will not run follows the proposed S04 cancellation/refund flow, pending confirmation.
+The same maintainer review confirms that deactivation preserves existing Bookings, tickets, and Hold expiration times. The A01 write does not cancel or release existing Holds, extend their `expiresAt`, or cancel their Trips. Normal expiry remains owned by Booking. New Trip assignment/reassignment to an inactive Vehicle is rejected separately from these existing Booking and payment rules. A Trip that will not run follows the proposed S04 cancellation/refund flow, pending confirmation.
+
+P09 handoff to Huy (implementation and verification outstanding): test payment initiation and verified-success finalization for an existing Pending Booking with an unexpired Hold after Vehicle deactivation; confirm the original Hold expiry is unchanged. Also test that an expired Hold, a `Cancelled` Trip, or any other failed P09 eligibility check still prevents confirmation and Ticket issuance, with the existing P09 reconciliation rules for verified money received too late. Deactivation must not bypass ownership, attempt limits, saved amount, provider verification, or allocation checks. No P09 execution result is claimed here.
 
 ## Manual QA
 
@@ -67,7 +69,7 @@ git diff --check
 
 - Confirm the persisted mapping: `SEATED_29` and `SEATED_45` → `Ghế ngồi`, `LIMO_16` → `Limousine`, and `SLEEPER_34` → `Giường nằm`. It is implemented as proposed and remains pending.
 - Confirm PATCH 200 Vehicle Detail and the catalog/list contract for frontend integration with Hoàng.
-- Confirm the inactive Vehicle policy, including whether P04's current search-wide failure is acceptable, P08/Huy's write-time coordination with Trip, P09 eligibility for live holds, and S04 when an affected Trip cannot operate.
+- Confirm P08/Huy's write-time coordination with Trip and S04 when an affected Trip cannot operate. P04 search behavior and the P09 decision for existing live Holds are approved; Huy's P09 implementation and verification remain outstanding.
 - Review V6 locking with A03 assignment/reassignment and approve integration order with P02 [PR #31](https://github.com/LienTrungHieu1008/coach-transportation-management-system/pull/31). Confirm whether Identity should return 401 for anonymous writes rejected during CSRF processing.
 
 ## Maintainer Review Notes — 2026-12-02
@@ -134,7 +136,7 @@ Scope: CTMS-22 / UC-A01, BR-A01-01–04. This follow-up changes only A01 service
 
 Verification attempted from this worktree: focused Docker Maven `verify` and full Docker Maven `verify` could not start because the Docker engine pipe was absent. Local `mvnw.cmd` also could not start Maven (`Cannot index into a null array`), and the host has Java 25 rather than the required Java 21. **No new unit or integration tests ran; current follow-up counts are 0 executed, not 659.** `docker compose -f compose.test.yaml down` was attempted without `-v` but also could not connect to Docker. `git --no-pager diff --check` reported no whitespace errors (only line-ending conversion warnings). The earlier 659/659 result above applies to the previous code state only.
 
-Remaining maintainer decisions: shared CSRF error mapping; duplicate `vehicleCode` status/code; P04 inactive Vehicle search policy; vehicle type response field and legacy display rule; P08/P09/S04 behavior; V5/V6 integration order. No decision was implemented in this follow-up.
+At the time of this 2026-12-05 follow-up, remaining maintainer decisions included shared CSRF error mapping; duplicate `vehicleCode` status/code; P04 inactive Vehicle search policy; vehicle type response field and legacy display rule; P08/P09/S04 behavior; V5/V6 integration order. The later maintainer review approved the P04 and existing-Booking/P09 decisions recorded above; this dated follow-up did not implement them.
 
 ### Verification Update — 2026-12-05
 

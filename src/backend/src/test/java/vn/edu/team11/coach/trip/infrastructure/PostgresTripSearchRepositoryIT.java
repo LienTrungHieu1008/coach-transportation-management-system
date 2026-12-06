@@ -126,7 +126,7 @@ class PostgresTripSearchRepositoryIT {
     }
 
     @Test
-    void inactiveVehicleOnOneMatchingTripMakesWholeSearchUnavailable() {
+    void inactiveVehicleIsExcludedWithoutHidingEligibleTrip() throws Exception {
         UUID inactiveVehicleId = UUID.randomUUID();
         UUID demoVehicleId = UUID.fromString("66666666-6666-4666-8666-666666666666");
         jdbc.update("""
@@ -144,8 +144,14 @@ class PostgresTripSearchRepositoryIT {
         assertThat(search(A, B, DATE, 0, 20).items())
                 .extracting(item -> item.tripId()).containsExactly(DAY, NIGHT);
         jdbc.update("UPDATE vehicle SET is_active = FALSE WHERE vehicle_id = ?", inactiveVehicleId);
-        unavailable(() -> search(A, B, DATE, 0, 20));
-        unavailable(() -> search(A, B, DATE, 0, 1));
+        mvc.perform(get("/api/v1/trips").param("fromStopId", A.toString()).param("toStopId", B.toString())
+                        .param("boardingDate", DATE.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].tripId").value(NIGHT.toString()));
+        assertThat(search(A, B, DATE, 0, 1).items())
+                .extracting(item -> item.tripId()).containsExactly(NIGHT);
         assertThat(search(B, C, DATE.plusDays(1), 0, 20).items())
                 .extracting(item -> item.tripId()).containsExactly(NIGHT);
     }
