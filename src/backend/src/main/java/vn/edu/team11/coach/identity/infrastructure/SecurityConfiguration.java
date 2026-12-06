@@ -29,6 +29,8 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, "/api/v1/trips").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/trips/{tripId}").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/trips/{tripId}/seat-availability").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/staff/upcoming-departures").hasRole("STAFF")
+                        .requestMatchers(HttpMethod.HEAD, "/api/v1/staff/upcoming-departures").hasRole("STAFF")
                         .anyRequest().authenticated())
                 .sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .csrf(csrf -> csrf.csrfTokenRepository(tokens))
@@ -37,10 +39,15 @@ public class SecurityConfiguration {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
                 .exceptionHandling(errors -> errors
-                        .authenticationEntryPoint((request, response, error) -> writeError(
-                                json, response, 401, "UNAUTHENTICATED", "Authentication is required."))
-                        .accessDeniedHandler((request, response, error) -> writeError(
-                                json, response, 403, "ACCESS_DENIED", "Request is not permitted.")));
+                        .authenticationEntryPoint((request, response, error) -> {
+                            if (request.getRequestURI().equals("/api/v1/staff/upcoming-departures")) response.setHeader("Cache-Control", "no-store");
+                            writeError(json, response, 401, "UNAUTHENTICATED", "Authentication is required.");
+                        })
+                        .accessDeniedHandler((request, response, error) -> {
+                            boolean staff = request.getRequestURI().equals("/api/v1/staff/upcoming-departures");
+                            if (staff) response.setHeader("Cache-Control", "no-store");
+                            writeError(json, response, 403, "ACCESS_DENIED", "Request is not permitted.");
+                        }));
         return http.build();
     }
 
