@@ -9,19 +9,11 @@ function App() {
   const main = useRef<HTMLElement>(null)
   const [guideOpen, setGuideOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [scrolled, setScrolled] = useState(false)
   const [quickQuery, setQuickQuery] = useState('')
 
   useEffect(() => {
     main.current?.focus()
   }, [journey.page])
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24)
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
 
   useEffect(() => {
     if (!guideOpen && !mobileMenuOpen) return
@@ -67,119 +59,114 @@ function App() {
   }
 
   const selected = journey.detail.data?.selectedSegment
-  const isHomeOverlay = journey.page === 'home' && !scrolled && !mobileMenuOpen
 
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">Đến nội dung chính</a>
-      <header className={`topbar ${isHomeOverlay ? 'topbar-overlay' : 'topbar-solid'}`}>
-        <div className="topbar-inner wrap">
-          <a
-            className="brand"
-            href="#home"
-            onClick={e => {
-              e.preventDefault()
-              scrollToSection('top')
-            }}
-          >
-            <span className="brand-mark" aria-hidden="true">
-              <JourneyIcon name="bus" />
-            </span>
-            <span className="brand-copy">
-              <b>BusTrip</b>
-              <small>Hành trình của bạn</small>
-            </span>
-          </a>
 
-          <form className="header-search" role="search" aria-label="Tìm kiếm chuyến đi" onSubmit={handleQuickSearch}>
-            <span className="header-search-icon" aria-hidden="true">
-              <JourneyIcon name="search" />
-            </span>
-            <input
-              type="search"
-              className="header-search-input"
-              value={quickQuery}
-              onChange={e => setQuickQuery(e.target.value)}
-              placeholder="Tìm kiếm chuyến đi"
-              aria-label="Tìm kiếm chuyến đi"
-            />
-          </form>
-
-          <nav className={`topbar-nav ${mobileMenuOpen ? 'is-open' : ''}`} aria-label="Điều hướng chính">
+      {/* Skilens Floating Glass Nav Wrapper */}
+      <header className="sk-nav-wrapper">
+        <div className="sk-nav-inner">
+          {/* Left Floating Brand & Quick Search Capsule */}
+          <div className="sk-brand-dock">
             <a
-              className="nav-link"
-              href="#home"
+              className="brand"
+              href="#home-top"
               onClick={e => {
                 e.preventDefault()
                 scrollToSection('top')
               }}
             >
-              Trang chủ
+              <span className="brand-mark" aria-hidden="true">
+                <JourneyIcon name="bus" />
+              </span>
+              <span className="brand-copy">
+                <b>BusTrip</b>
+                <small>Hành trình của bạn</small>
+              </span>
             </a>
-            <a
-              className="nav-link"
-              href="#search-trip"
-              onClick={e => {
-                e.preventDefault()
-                scrollToSection('search-trip', 'from-stop')
-              }}
-            >
-              Tìm chuyến
-            </a>
-            <a
-              className="nav-link"
-              href="#stops-directory"
-              onClick={e => {
-                e.preventDefault()
-                scrollToSection('stops-directory')
-              }}
-            >
-              Điểm phục vụ
-            </a>
-            <a
-              className="nav-link"
-              href="#process-section"
-              onClick={e => {
-                e.preventDefault()
-                scrollToSection('process-section')
-              }}
-            >
-              Quy trình
-            </a>
-            <a
-              className="nav-link"
-              href="#guide"
-              onClick={e => {
-                e.preventDefault()
-                setMobileMenuOpen(false)
-                setGuideOpen(true)
-              }}
-            >
-              Hướng dẫn
-            </a>
-          </nav>
 
-          <div className="topbar-actions">
+            <form className="header-search" role="search" aria-label="Tìm kiếm chuyến đi" onSubmit={handleQuickSearch}>
+              <span className="header-search-icon" aria-hidden="true">
+                <JourneyIcon name="search" />
+              </span>
+              <input
+                type="search"
+                className="header-search-input"
+                value={quickQuery}
+                onChange={e => setQuickQuery(e.target.value)}
+                placeholder="Tìm kiếm chuyến đi"
+                aria-label="Tìm kiếm chuyến đi"
+              />
+            </form>
+          </div>
+
+          {/* Right Skilens Floating Glass Navigation Pill */}
+          <nav className={`sk-nav-pill ${mobileMenuOpen ? 'is-open' : ''}`} aria-label="Điều hướng chính">
+            <div className="sk-nav-links">
+              <a
+                className="sk-nav-link"
+                href="#about"
+                onClick={e => {
+                  e.preventDefault()
+                  scrollToSection('about')
+                }}
+              >
+                Giới thiệu
+              </a>
+              <a
+                className="sk-nav-link"
+                href="#work"
+                onClick={e => {
+                  e.preventDefault()
+                  scrollToSection('work')
+                }}
+              >
+                Tuyến nổi bật
+              </a>
+              <a
+                className="sk-nav-link"
+                href="#services"
+                onClick={e => {
+                  e.preventDefault()
+                  scrollToSection('services')
+                }}
+              >
+                Dịch vụ
+              </a>
+              <a
+                className="sk-nav-link"
+                href="#faq"
+                onClick={e => {
+                  e.preventDefault()
+                  scrollToSection('faq')
+                }}
+              >
+                Hỏi đáp
+              </a>
+            </div>
+
             <button
               type="button"
-              className="primary-button topbar-cta"
+              className="sk-action sk-action-light sk-nav-cta"
               onClick={() => scrollToSection('search-trip', 'from-stop')}
             >
-              <span>Tra cứu ngay</span>
-              <span className="arrow-wrap" aria-hidden="true">
+              <span>Tìm chuyến ngay</span>
+              <span className="sk-action-icon" aria-hidden="true">
                 <JourneyIcon name="arrowUpRight" className="btn-arrow-diag" />
               </span>
             </button>
+
             <button
               type="button"
-              className="menu-toggle"
+              className="sk-menu-toggle"
               aria-label={mobileMenuOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
               aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen(open => !open)}
             >
               <JourneyIcon name={mobileMenuOpen ? 'close' : 'menu'} />
             </button>
-          </div>
+          </nav>
         </div>
       </header>
 
@@ -224,111 +211,73 @@ function App() {
         )}
       </main>
 
-      <footer className="footer">
-        <div className="footer-inner wrap">
-          <div className="footer-top">
-            <div className="footer-brand-block">
-              <a
-                className="brand footer-brand"
-                href="#home"
-                onClick={e => {
-                  e.preventDefault()
-                  scrollToSection('top')
-                }}
-              >
-                <span className="brand-mark" aria-hidden="true">
-                  <JourneyIcon name="bus" />
-                </span>
-                <span className="brand-copy">
-                  <b>BusTrip</b>
-                  <small>Hành trình của bạn</small>
-                </span>
-              </a>
-              <p className="footer-tagline">
-                Nền tảng tra cứu hành trình liên tỉnh minh bạch theo giờ chuẩn Việt Nam (UTC+7).
-              </p>
-              <span className="footer-scope">
-                <span className="lime-dot" aria-hidden="true" />
-                Chỉ tra cứu · Không đặt vé hoặc giữ chỗ
+      {/* Skilens Dark Slate Footer */}
+      <footer className="sk-footer">
+        <div className="sk-footer-inner wrap">
+          <div className="sk-footer-top">
+            <h2 className="sk-footer-statement">
+              Lên xe. Khởi hành. Khám phá mọi cung đường cùng BusTrip!
+            </h2>
+            <button
+              type="button"
+              className="sk-action sk-action-light"
+              onClick={() => scrollToSection('search-trip', 'from-stop')}
+            >
+              <span>Tìm chuyến ngay</span>
+              <span className="sk-action-icon" aria-hidden="true">
+                <JourneyIcon name="arrowUpRight" className="btn-arrow-diag" />
               </span>
+            </button>
+          </div>
+
+          <div className="sk-footer-mid">
+            <div className="sk-footer-meta-item">
+              <small>Múi giờ chuẩn</small>
+              <span>Việt Nam · UTC+7</span>
             </div>
-
-            <div className="footer-columns">
-              <div className="footer-col">
-                <h3>Điều hướng</h3>
-                <ul>
-                  <li>
-                    <a
-                      href="#home"
-                      onClick={e => {
-                        e.preventDefault()
-                        scrollToSection('top')
-                      }}
-                    >
-                      Trang chủ
-                    </a>
-                  </li>
-                  <li>
-                    <a
-                      href="#search-trip"
-                      onClick={e => {
-                        e.preventDefault()
-                        scrollToSection('search-trip', 'from-stop')
-                      }}
-                    >
-                      Tra cứu chuyến đi
-                    </a>
-                  </li>
-                  <li>
-                    <a
-                      href="#stops-directory"
-                      onClick={e => {
-                        e.preventDefault()
-                        scrollToSection('stops-directory')
-                      }}
-                    >
-                      Danh mục điểm phục vụ
-                    </a>
-                  </li>
-                  <li>
-                    <a
-                      href="#process-section"
-                      onClick={e => {
-                        e.preventDefault()
-                        scrollToSection('process-section')
-                      }}
-                    >
-                      Quy trình tra cứu
-                    </a>
-                  </li>
-                </ul>
+            <div className="sk-footer-meta-item">
+              <small>Chế độ truy cập</small>
+              <span>Tra cứu công khai · Không giữ chỗ</span>
+            </div>
+            <div className="sk-footer-meta-item">
+              <small>Điều hướng nhanh</small>
+              <div className="sk-footer-inline-links">
+                <a href="#about" onClick={e => { e.preventDefault(); scrollToSection('about') }}>Giới thiệu</a>
+                <a href="#work" onClick={e => { e.preventDefault(); scrollToSection('work') }}>Tuyến nổi bật</a>
+                <a href="#services" onClick={e => { e.preventDefault(); scrollToSection('services') }}>Dịch vụ</a>
+                <a href="#faq" onClick={e => { e.preventDefault(); scrollToSection('faq') }}>Hỏi đáp</a>
               </div>
-
-              <div className="footer-col">
-                <h3>Phạm vi tra cứu</h3>
-                <ul>
-                  <li><span>Tìm chuyến theo chặng</span></li>
-                  <li><span>Xem chi tiết điểm dừng</span></li>
-                  <li><span>Kiểm tra tình trạng ghế</span></li>
-                  <li>
-                    <a
-                      href="#guide"
-                      onClick={e => {
-                        e.preventDefault()
-                        setGuideOpen(true)
-                      }}
-                    >
-                      Hướng dẫn tra cứu công khai
-                    </a>
-                  </li>
-                </ul>
-              </div>
+            </div>
+            <div className="sk-footer-meta-item">
+              <small>Hỗ trợ hành khách</small>
+              <button
+                type="button"
+                className="sk-footer-link-btn"
+                onClick={() => setGuideOpen(true)}
+              >
+                Hướng dẫn tra cứu công khai
+              </button>
             </div>
           </div>
 
-          <div className="footer-bottom">
-            <span>Hỗ trợ hành khách · Giờ chuẩn Việt Nam (UTC+7)</span>
-            <span>© 2026 BusTrip</span>
+          <div className="sk-footer-bottom">
+            <a
+              className="brand footer-brand"
+              href="#home-top"
+              onClick={e => {
+                e.preventDefault()
+                scrollToSection('top')
+              }}
+            >
+              <span className="brand-mark" aria-hidden="true">
+                <JourneyIcon name="bus" />
+              </span>
+              <span className="brand-copy">
+                <b>BusTrip</b>
+                <small>Hành trình của bạn</small>
+              </span>
+            </a>
+            <span className="sk-footer-copy">© 2026 BusTrip. Bảo lưu mọi quyền.</span>
           </div>
         </div>
       </footer>
@@ -381,8 +330,11 @@ function App() {
               </li>
             </ul>
             <div className="modal-actions">
-              <button type="button" className="primary-button" onClick={() => setGuideOpen(false)}>
-                Đã hiểu
+              <button type="button" className="sk-action sk-action-dark" onClick={() => setGuideOpen(false)}>
+                <span>Đã hiểu</span>
+                <span className="sk-action-icon" aria-hidden="true">
+                  <JourneyIcon name="check" />
+                </span>
               </button>
             </div>
           </div>

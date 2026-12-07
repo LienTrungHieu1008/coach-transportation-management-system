@@ -17,6 +17,136 @@ const reasonLabels: Record<string, string> = {
 
 type Navigation = { onNavigate: (page: JourneyPage) => void }
 
+/* Skilens Signature Viewfinder Section Label (TL & BR L-brackets) */
+function ViewfinderTitle({ label, variant = 'dark' }: { label: string; variant?: 'dark' | 'light' }) {
+  return (
+    <span className={`sk-viewfinder-title sk-viewfinder-${variant}`}>
+      <span className="vf-corner vf-tl" aria-hidden="true" />
+      <span className="vf-label">{label}</span>
+      <span className="vf-corner vf-br" aria-hidden="true" />
+    </span>
+  )
+}
+
+const featuredRoutes = [
+  {
+    code: '01 · Hà Giang',
+    title: 'Đèo Mã Pí Lèng',
+    image: '/images/skilens-route-mapileng.jpg',
+    alt: 'Xe khách vượt đèo Mã Pí Lèng hùng vĩ nhìn xuống hẻm vực sông Nho Quế xanh ngọc',
+  },
+  {
+    code: '02 · Lào Cai – Lai Châu',
+    title: 'Đèo Ô Quy Hồ',
+    image: '/images/skilens-route-oquyho.jpg',
+    alt: 'Xe khách di chuyển qua đèo Ô Quy Hồ uốn lượn giữa biển mây núi non Tây Bắc',
+  },
+  {
+    code: '03 · Huế – Đà Nẵng',
+    title: 'Đèo Hải Vân',
+    image: '/images/skilens-coastal-route.jpg',
+    alt: 'Xe khách hiện đại di chuyển trên cung đường đèo ven biển nhìn ra đại dương xanh',
+  },
+  {
+    code: '04 · Đà Lạt',
+    title: 'Đèo Prenn',
+    image: '/images/skilens-mountain-pass.jpg',
+    alt: 'Xe khách chạy qua cung đường đèo cao nguyên giữa rừng thông buổi sáng',
+  },
+  {
+    code: '05 · Ninh Thuận',
+    title: 'Vịnh Vĩnh Hy',
+    image: '/images/skilens-route-vinhhy.jpg',
+    alt: 'Xe khách chạy dọc cung đường ven biển vịnh Vĩnh Hy với vách đá và làn nước xanh ngọc',
+  },
+]
+
+const servicePackages = [
+  {
+    name: 'Điểm Đón & Trả Chuẩn Xác',
+    tag: 'Bước 01',
+    image: '/images/skilens-station.jpg',
+    alt: 'Bến xe khách hiện đại và khu vực đón trả khách',
+    points: [
+      'Danh mục điểm phục vụ hiện hành đồng bộ trực tiếp',
+      'Xác thực hợp lệ thứ tự điểm đón và điểm trả',
+      'Đổi chiều tuyến đường nhanh chỉ với một chạm',
+    ],
+  },
+  {
+    name: 'Lộ Trình Dừng & Giá Chặng',
+    tag: 'Bước 02',
+    image: '/images/skilens-coastal-route.jpg',
+    alt: 'Cung đường ven biển với xe khách di chuyển',
+    points: [
+      'Hiển thị rõ toàn bộ các điểm dừng theo thứ tự',
+      'Mốc giờ đến, giờ rời và đóng bán chuẩn Việt Nam (UTC+7)',
+      'Giá niêm yết của từng chặng do hệ thống xác minh',
+    ],
+  },
+  {
+    name: 'Sơ Đồ Ghế Thời Gian Thực',
+    tag: 'Bước 03',
+    image: '/images/skilens-bus-interior.jpg',
+    alt: 'Khoang ghế xe khách hiện đại nhìn qua cửa sổ toàn cảnh',
+    points: [
+      'Phân tách rõ từng tầng, vị trí đầu xe và cuối xe',
+      'Trạng thái còn trống, không khả dụng và chưa xác minh dễ đọc',
+      'Chế độ chỉ xem công khai, không giữ chỗ hay đặt vé',
+    ],
+  },
+]
+
+const passengerTestimonials = [
+  {
+    quote: 'Giao diện tra cứu cực kỳ trực quan. Mình dễ dàng xem chính xác giờ đón tại trạm, giá theo từng chặng và sơ đồ ghế tầng dưới trước khi ra bến.',
+    author: 'Minh Khôi',
+    route: 'Tuyến Cao Nguyên · Hành khách thường xuyên',
+    image: '/images/skilens-mountain-pass.jpg',
+  },
+  {
+    quote: 'Điểm mình thích nhất là mọi mốc giờ khởi hành và đóng bán đều hiển thị rõ theo giờ Việt Nam, không còn lo nhầm lẫn giữa các điểm dừng dọc tuyến.',
+    author: 'Lan Anh',
+    route: 'Tuyến Duyên Hải · Du lịch cuối tuần',
+    image: '/images/skilens-coastal-route.jpg',
+  },
+  {
+    quote: 'Chỉ mất vài giây để chọn điểm đón, điểm trả và xem ngay danh sách chuyến phù hợp. Sơ đồ ghế hiển thị rất rõ đâu là ghế trống và ghế đã hết.',
+    author: 'Hoàng Nam',
+    route: 'Tuyến Liên Tỉnh · Công tác định kỳ',
+    image: '/images/skilens-station.jpg',
+  },
+  {
+    quote: 'Trải nghiệm mượt trên cả điện thoại lẫn máy tính. Khi thay đổi điểm đón hoặc đổi chiều hành trình, danh sách chuyến cập nhật minh bạch và chính xác.',
+    author: 'Thảo Vy',
+    route: 'Tuyến Đêm · Khám phá cảnh đẹp',
+    image: '/images/skilens-sunset-cta.jpg',
+  },
+]
+
+const faqItems = [
+  {
+    question: 'Làm thế nào để bắt đầu tìm chuyến xe trên BusTrip?',
+    answer: 'Bạn chỉ cần chọn Điểm đón, Điểm trả và Ngày lên xe ở thanh tìm kiếm chuyến đi trên cùng, sau đó bấm Tìm chuyến để xem ngay danh sách các chuyến xe khả dụng.',
+  },
+  {
+    question: 'Các mốc giờ khởi hành và đóng bán hiển thị theo múi giờ nào?',
+    answer: 'Mọi mốc giờ lên xe, giờ xuống xe, lịch dừng tại từng trạm và thời điểm đóng bán đều được đồng bộ và hiển thị theo giờ Việt Nam (UTC+7).',
+  },
+  {
+    question: 'Giá hiển thị trong kết quả tìm kiếm được tính như thế nào?',
+    answer: 'Giá hiển thị là giá niêm yết của đúng đoạn đường giữa điểm đón và điểm trả bạn đã chọn, được hệ thống xác minh trực tiếp tại thời điểm tra cứu.',
+  },
+  {
+    question: 'Xem tình trạng ghế có tự động giữ chỗ hay tạo đặt vé không?',
+    answer: 'Không. Chế độ tra cứu công khai hiện tại chỉ phục vụ xem lịch chạy, chi tiết điểm dừng và tình trạng ghế theo thời gian thực, không tạo đặt vé hay giữ chỗ.',
+  },
+  {
+    question: 'Vì sao sơ đồ ghế đôi khi hiển thị trạng thái "Chưa xác minh"?',
+    answer: 'Khi dữ liệu tạm thời cũ hoặc đang kết nối lại với dịch vụ, hệ thống tự động đánh dấu Chưa xác minh thay vì hiển thị ghế trống từ dữ liệu cũ. Bạn có thể bấm Làm mới tình trạng ghế để kiểm tra lại.',
+  },
+]
+
 function JourneyProgress({ current, onNavigate }: Navigation & { current: number }) {
   const steps = [
     { label: 'Tìm chuyến', page: 'results' as const },
@@ -125,6 +255,7 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
   onOpenGuide?: () => void
 }) {
   const [message, setMessage] = useState('')
+  const [openFaqIndex, setOpenFaqIndex] = useState<number>(0)
   const minDate = vietnamDate()
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -161,7 +292,7 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
 
   function focusSearchForm() {
     const section = document.getElementById('search-trip')
-    section?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    section?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     const input = document.getElementById('from-stop')
     input?.focus()
   }
@@ -182,342 +313,408 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
 
   return (
     <>
-      {/* 1. Full-bleed Bus Hero Section (Oma-Biogax editorial composition) */}
-      <section className="hero-banner">
-        <div className="hero-fade" aria-hidden="true" />
-        <div className="hero-content wrap">
-          <div className="hero-top">
-            <h1>
-              Mỗi chuyến đi,<br />
-              <em>một niềm vui</em>
-            </h1>
-            <p className="hero-lead">
-              Chọn điểm đón, điểm trả và ngày lên xe để tìm hành trình phù hợp, xem rõ lộ trình dừng và kiểm tra tình trạng ghế theo thời gian thực.
-            </p>
-            <div className="hero-button-group">
-              <button type="button" className="primary-button hero-cta" onClick={focusSearchForm}>
-                <span>Tìm chuyến ngay</span>
-                <span className="arrow-wrap" aria-hidden="true">
-                  <JourneyIcon name="arrowUpRight" className="btn-arrow-diag" />
-                </span>
-              </button>
-              {onOpenGuide && (
-                <button type="button" className="white-button hero-cta" onClick={onOpenGuide}>
-                  <span>Hướng dẫn tra cứu</span>
-                  <span className="arrow-wrap" aria-hidden="true">
+      {/* 1. SKILENS HERO + TOP TRIP SEARCH BAR */}
+      <section id="home-top" className="sk-hero">
+        <div className="sk-hero-backdrop" aria-hidden="true" />
+        <div className="sk-hero-scrim" aria-hidden="true" />
+
+        <div className="sk-hero-container wrap">
+          {/* Top Horizontal Trip Search Bar (Điểm đón / Điểm trả / Ngày lên xe) */}
+          <div id="search-trip" className="sk-top-search-wrap" aria-label="Thanh tìm kiếm chuyến đi">
+            <form className="search-card" onSubmit={submit}>
+              <div className="search-fields">
+                <div className="field">
+                  <label htmlFor="from-stop">
+                    <JourneyIcon name="bus" className="field-label-icon" />
+                    Điểm đón
+                  </label>
+                  <div className="select-wrap">
+                    <select
+                      id="from-stop"
+                      value={criteria.fromStopId}
+                      onChange={e => setCriteria({ ...criteria, fromStopId: e.target.value })}
+                      disabled={catalogue.loading}
+                    >
+                      <option value="">Chọn điểm đón</option>
+                      {stops.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="field-swap-wrap">
+                  <button
+                    type="button"
+                    className="swap-button"
+                    aria-label="Đổi điểm đón và điểm trả"
+                    title="Đổi điểm đón và điểm trả"
+                    disabled={!canSwap}
+                    onClick={swapStops}
+                  >
+                    <JourneyIcon name="swap" />
+                  </button>
+                </div>
+
+                <div className="field">
+                  <label htmlFor="to-stop">
+                    <JourneyIcon name="pin" className="field-label-icon" />
+                    Điểm trả
+                  </label>
+                  <div className="select-wrap">
+                    <select
+                      id="to-stop"
+                      value={criteria.toStopId}
+                      onChange={e => setCriteria({ ...criteria, toStopId: e.target.value })}
+                      disabled={catalogue.loading}
+                    >
+                      <option value="">Chọn điểm trả</option>
+                      {stops.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="field date-field">
+                  <label htmlFor="boarding-date">
+                    <JourneyIcon name="calendar" className="field-label-icon" />
+                    Ngày lên xe
+                  </label>
+                  <input
+                    id="boarding-date"
+                    type="date"
+                    min={minDate}
+                    value={criteria.boardingDate}
+                    onChange={e => setCriteria({ ...criteria, boardingDate: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="search-actions-row">
+                <p className="prototype-note">
+                  <JourneyIcon name="info" />
+                  <span>Ngày lên xe theo giờ Việt Nam. Giá và tình trạng chuyến được xác minh khi tra cứu.</span>
+                </p>
+                <div className="search-button-group">
+                  <button
+                    type="button"
+                    className="outline-button reset-button"
+                    disabled={catalogue.loading || (isDefaultCriteria && !message)}
+                    onClick={resetCriteria}
+                  >
+                    <JourneyIcon name="reset" />
+                    Đặt lại
+                  </button>
+                  <button
+                    type="submit"
+                    className="sk-action sk-action-light search-submit-btn"
+                    disabled={catalogue.loading || !stops.length}
+                  >
+                    <span>Tìm chuyến</span>
+                    <span className="sk-action-icon" aria-hidden="true">
+                      <JourneyIcon name="search" />
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {message && <p className="form-notice" role="alert">{message}</p>}
+            </form>
+
+            {catalogue.loading && <p className="hero-status" role="status">Đang tải điểm đón, điểm trả…</p>}
+            {catalogue.error && <div className="hero-error"><ErrorPanel error={catalogue.error} onRetry={onRetry} /></div>}
+            {!catalogue.loading && catalogue.data?.length === 0 && <p className="hero-status" role="status">Chưa có điểm phục vụ.</p>}
+          </div>
+
+          {/* Skilens Signature 2-Column Hero Row (Uppercase H1 + Action on Left, Framed Preview Card on Right) */}
+          <div className="sk-hero-row">
+            <div className="sk-hero-title-col">
+              <h1>
+                Mỗi chuyến đi,<br />
+                một <em>hành trình</em> đáng nhớ
+              </h1>
+              <div className="sk-hero-actions">
+                <button type="button" className="sk-action sk-action-dark" onClick={focusSearchForm}>
+                  <span>Tìm chuyến ngay</span>
+                  <span className="sk-action-icon" aria-hidden="true">
                     <JourneyIcon name="arrowUpRight" className="btn-arrow-diag" />
                   </span>
                 </button>
-              )}
+                {onOpenGuide && (
+                  <button type="button" className="sk-action sk-action-light" onClick={onOpenGuide}>
+                    <span>Hướng dẫn tra cứu</span>
+                    <span className="sk-action-icon" aria-hidden="true">
+                      <JourneyIcon name="arrowUpRight" className="btn-arrow-diag" />
+                    </span>
+                  </button>
+                )}
+              </div>
             </div>
 
-            <ul className="hero-feature-bullets" aria-label="Điểm nổi bật">
-              <li>
-                <span className="bullet-check" aria-hidden="true"><JourneyIcon name="check" /></span>
-                <span>Đúng điểm đón, điểm trả</span>
-              </li>
-              <li>
-                <span className="bullet-check" aria-hidden="true"><JourneyIcon name="check" /></span>
-                <span>Giá niêm yết theo chặng</span>
-              </li>
-              <li>
-                <span className="bullet-check" aria-hidden="true"><JourneyIcon name="check" /></span>
-                <span>Tình trạng ghế chỉ xem</span>
-              </li>
-            </ul>
-          </div>
-
-          <div className="hero-stat-cards" aria-label="Chỉ số hệ thống">
-            <div className="hero-stat-card">
-              <b>Linh hoạt</b>
-              <span>Chọn chuyến xe linh hoạt theo nhu cầu của bạn</span>
-            </div>
-            <div className="hero-stat-card">
-              <b>Tiện lợi</b>
-              <span>Thủ tục nhanh chóng, đơn giản, thuận tiện</span>
-            </div>
-            <div className="hero-stat-card">
-              <b>Công khai</b>
-              <span>Xác minh giá và tình trạng ghế trực tiếp</span>
-            </div>
+            {/* Skilens Video Play Framed Preview Card (4px white border, rounded 16px) */}
+            <button
+              type="button"
+              className="sk-video-preview"
+              onClick={onOpenGuide ?? focusSearchForm}
+              aria-label="Mở hướng dẫn tra cứu hành trình"
+            >
+              <img
+                src="/images/skilens-coastal-route.jpg"
+                alt="Xe buýt du lịch lăn bánh trên cung đường đèo ven biển"
+                className="sk-video-img"
+              />
+              <span className="sk-video-overlay" aria-hidden="true" />
+              <span className="sk-play-btn" aria-hidden="true">
+                <JourneyIcon name="play" />
+              </span>
+              <span className="sk-video-caption">
+                <span className="volt-dot" aria-hidden="true" />
+                Khám phá hành trình · UTC+7
+              </span>
+            </button>
           </div>
         </div>
       </section>
 
-      {/* 2. Destination Selection Container directly below the Hero background */}
-      <section id="search-trip" className="search-band" aria-label="Chọn điểm đến và ngày lên xe">
-        <div className="wrap">
-          <div className="search-band-header">
-            <div>
-              <p className="section-kicker">CHỌN ĐIỂM ĐÓN · ĐIỂM TRẢ</p>
-              <h2>Tìm kiếm hành trình của bạn</h2>
-            </div>
-            <span className="section-pill">
-              <span className="forest-dot" aria-hidden="true" />
-              Hành khách · Xem công khai
-            </span>
+      {/* 2. SKILENS ABOUT SECTION (#eef2f4 bg, Viewfinder title, Editorial Statement + Dual Staggered Photos) */}
+      <section id="about" className="sk-about">
+        <div className="wrap sk-about-container">
+          <div className="sk-about-header">
+            <ViewfinderTitle label="giới thiệu" variant="dark" />
           </div>
 
-          <form className="search-card" onSubmit={submit}>
-            <div className="search-fields">
-              <div className="field">
-                <label htmlFor="from-stop">
-                  <JourneyIcon name="bus" className="field-label-icon" />
-                  Điểm đón
-                </label>
-                <div className="select-wrap">
-                  <select
-                    id="from-stop"
-                    value={criteria.fromStopId}
-                    onChange={e => setCriteria({ ...criteria, fromStopId: e.target.value })}
-                    disabled={catalogue.loading}
-                  >
-                    <option value="">Chọn điểm đón</option>
-                    {stops.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                  </select>
-                </div>
-              </div>
-
-              <div className="field-swap-wrap">
-                <button
-                  type="button"
-                  className="swap-button"
-                  aria-label="Đổi điểm đón và điểm trả"
-                  title="Đổi điểm đón và điểm trả"
-                  disabled={!canSwap}
-                  onClick={swapStops}
-                >
-                  <JourneyIcon name="swap" />
-                </button>
-              </div>
-
-              <div className="field">
-                <label htmlFor="to-stop">
-                  <JourneyIcon name="pin" className="field-label-icon field-label-icon-accent" />
-                  Điểm trả
-                </label>
-                <div className="select-wrap">
-                  <select
-                    id="to-stop"
-                    value={criteria.toStopId}
-                    onChange={e => setCriteria({ ...criteria, toStopId: e.target.value })}
-                    disabled={catalogue.loading}
-                  >
-                    <option value="">Chọn điểm trả</option>
-                    {stops.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                  </select>
-                </div>
-              </div>
-
-              <div className="field date-field">
-                <label htmlFor="boarding-date">
-                  <JourneyIcon name="calendar" className="field-label-icon" />
-                  Ngày lên xe
-                </label>
-                <input
-                  id="boarding-date"
-                  type="date"
-                  min={minDate}
-                  value={criteria.boardingDate}
-                  onChange={e => setCriteria({ ...criteria, boardingDate: e.target.value })}
+          <div className="sk-about-grid">
+            <figure className="sk-about-photo">
+              <div className="sk-photo-frame">
+                <img
+                  src="/hero-bus-bg.jpg"
+                  alt="Xe khách hiện đại vận hành trên tuyến đường liên tỉnh"
+                  loading="lazy"
                 />
               </div>
-            </div>
+              <figcaption className="sk-about-caption">
+                Hành trình liên tỉnh hiện đại · Kết nối xuyên suốt
+              </figcaption>
+            </figure>
 
-            <div className="search-actions-row">
-              <p className="prototype-note">
-                <JourneyIcon name="info" />
-                <span>Ngày lên xe theo giờ Việt Nam. Giá và tình trạng chuyến được xác minh khi tra cứu.</span>
+            <div className="sk-about-text-col">
+              <p className="sk-reveal-statement">
+                <strong>BusTrip</strong> đồng hành cùng mỗi chuyến xe liên tỉnh,
+                giúp bạn tra cứu trọn vẹn lộ trình chuyến xe, giá niêm yết theo chặng và tình trạng ghế theo
+                thời gian thực trên mọi cung đường đẹp nhất Việt Nam.
               </p>
-              <div className="search-button-group">
-                <button
-                  type="button"
-                  className="outline-button reset-button"
-                  disabled={catalogue.loading || (isDefaultCriteria && !message)}
-                  onClick={resetCriteria}
-                >
-                  <JourneyIcon name="reset" />
-                  Đặt lại
-                </button>
-                <button
-                  type="submit"
-                  className="primary-button search-button"
-                  disabled={catalogue.loading || !stops.length}
-                >
-                  <JourneyIcon name="search" />
-                  <span>Tìm chuyến</span>
-                  <JourneyIcon name="arrowUpRight" className="btn-arrow-diag" />
-                </button>
-              </div>
             </div>
 
-            {message && <p className="form-notice" role="alert">{message}</p>}
-          </form>
+            <figure className="sk-about-photo">
+              <div className="sk-photo-frame">
+                <img
+                  src="/images/skilens-station.jpg"
+                  alt="Trạm xe buýt liên tỉnh hiện đại với khu vực đón trả khách thoáng sáng"
+                  loading="lazy"
+                />
+              </div>
+              <figcaption className="sk-about-caption">
+                Trạm xe hiện đại · Đón trả đúng điểm
+              </figcaption>
+            </figure>
 
-          {catalogue.loading && <p className="hero-status" role="status">Đang tải điểm đón, điểm trả…</p>}
-          {catalogue.error && <div className="hero-error"><ErrorPanel error={catalogue.error} onRetry={onRetry} /></div>}
-          {!catalogue.loading && catalogue.data?.length === 0 && <p className="hero-status" role="status">Chưa có điểm phục vụ.</p>}
+            <figure className="sk-about-photo">
+              <div className="sk-photo-frame">
+                <img
+                  src="/images/skilens-mountain-pass.jpg"
+                  alt="Xe khách di chuyển qua cung đường đèo núi rừng thông buổi sáng"
+                  loading="lazy"
+                />
+              </div>
+              <figcaption className="sk-about-caption">
+                Mọi cung đường cảnh đẹp đều trong tầm mắt
+              </figcaption>
+            </figure>
+          </div>
         </div>
       </section>
 
-      {/* 3. Active Stops & Trip Data Section (Oma-Biogax clean white editorial grid) */}
-      {stops.length > 0 && (
-        <section id="stops-directory" className="popular-band">
-          <div className="popular wrap">
-            <div className="section-heading">
-              <div>
-                <p className="section-kicker">DANH MỤC ĐIỂM PHỤC VỤ</p>
-                <h2>Khám phá hành trình</h2>
-              </div>
-              <div className="section-heading-aside">
-                <p>Chọn nhanh một điểm đón từ danh mục hiện hành để bắt đầu tra cứu chuyến xe.</p>
-                <span className="section-count tabular-value">{stops.length} điểm phục vụ</span>
-              </div>
-            </div>
+      {/* 3. SKILENS WORK / FEATURED ROUTES & STOPS SHOWCASE (#101828 Dark Slate + Viewfinder Brackets & Crosshairs) */}
+      <section id="work" className="sk-work">
+        <div className="wrap sk-work-container">
+          <div className="sk-work-header">
+            <ViewfinderTitle label="tuyến & điểm phục vụ" variant="light" />
+            <h2>Những Cung Đường Nổi Bật</h2>
+            <p className="sk-work-sub">
+              Khám phá hình ảnh thực tế của những cung đường đẹp trải dài khắp Việt Nam — chọn nhanh điểm phục vụ để bắt đầu tra cứu.
+            </p>
+          </div>
 
-            <div className="destination-grid">
-              {stops.slice(0, 6).map((s, i) => (
-                <article className="destination-card" key={s.id}>
-                  <div className="destination-head">
-                    <span className="destination-index tabular-value">0{i + 1}</span>
-                    <span className="destination-pin" aria-hidden="true"><JourneyIcon name="pin" /></span>
-                  </div>
-                  <div className="destination-copy">
-                    <b className="clamp-2">{s.name}</b>
-                    <small>Điểm phục vụ trong danh mục</small>
-                  </div>
+          {/* Live Stops Directory from Backend API */}
+          {stops.length > 0 && (
+            <div className="sk-stops-strip" aria-label="Danh mục điểm phục vụ hiện hành">
+              <span className="sk-stops-strip-label tabular-value">
+                <span className="volt-dot" aria-hidden="true" />
+                {stops.length} điểm phục vụ hiện hành:
+              </span>
+              <div className="sk-stops-pills">
+                {stops.map((s, idx) => (
                   <button
+                    key={s.id}
                     type="button"
-                    className="destination-select-link"
+                    className="sk-stop-chip"
                     onClick={() => selectStopAsOrigin(s.id)}
                   >
-                    <span>Chọn làm điểm đón</span>
+                    <span className="sk-stop-chip-idx tabular-value">0{idx + 1}</span>
+                    <span>{s.name}</span>
                     <JourneyIcon name="arrowUpRight" className="btn-arrow-diag" />
                   </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Skilens 5-Card Viewfinder Showcase Grid (Featured 01 - 05) */}
+          <div className="sk-work-grid">
+            {featuredRoutes.map((item, idx) => {
+              const linkedStop = stops[idx]
+              return (
+                <article
+                  key={item.code}
+                  className={`sk-work-card ${idx === 0 ? 'sk-work-card-wide' : ''}`}
+                >
+                  <button
+                    type="button"
+                    className="sk-work-card-btn"
+                    onClick={() => linkedStop ? selectStopAsOrigin(linkedStop.id) : focusSearchForm()}
+                  >
+                    <div className="sk-work-media">
+                      <img src={item.image} alt={item.alt} loading="lazy" />
+                      <span className="sk-work-mask" aria-hidden="true" />
+                      <span className="vf-corner vf-tl vf-card-tl" aria-hidden="true" />
+                      <span className="vf-centre" aria-hidden="true" />
+                      <span className="vf-corner vf-br vf-card-br" aria-hidden="true" />
+                    </div>
+                    <div className="sk-work-meta">
+                      <span className="sk-work-code tabular-value">{item.code}</span>
+                      <h3>{item.title}</h3>
+                    </div>
+                  </button>
                 </article>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* 4. Value Highlights Band (Oma-Biogax Features / Services neutral section) */}
-      <section id="features-section" className="trust-band" aria-label="Thông tin tra cứu">
-        <div className="wrap">
-          <div className="section-heading">
-            <div>
-              <p className="section-kicker">THÔNG TIN TRA CỨU</p>
-              <h2>Giải pháp tra cứu chuyến xe minh bạch</h2>
-            </div>
-            <div className="section-heading-aside">
-              <p>
-                Mọi thông tin chặng đường, giờ khởi hành và tình trạng ghế được đối chiếu trực tiếp từ dữ liệu vận hành hiện hành.
-              </p>
-            </div>
-          </div>
-
-          <div className="trust-row">
-            <article className="trust-item">
-              <div className="trust-item-top">
-                <span className="trust-icon" aria-hidden="true"><JourneyIcon name="pin" /></span>
-                <span className="trust-step tabular-value">01</span>
-              </div>
-              <div className="trust-copy">
-                <b>Đúng điểm đón, điểm trả</b>
-                <p>Danh mục điểm phục vụ hiện hành, kiểm tra hợp lệ thứ tự điểm lên và điểm xuống trên toàn tuyến.</p>
-              </div>
-            </article>
-
-            <article className="trust-item">
-              <div className="trust-item-top">
-                <span className="trust-icon" aria-hidden="true"><JourneyIcon name="clock" /></span>
-                <span className="trust-step tabular-value">02</span>
-              </div>
-              <div className="trust-copy">
-                <b>Giá theo chặng</b>
-                <p>Giá niêm yết của chặng đã chọn cùng giờ đóng bán chung do hệ thống xác minh trực tiếp.</p>
-              </div>
-            </article>
-
-            <article className="trust-item">
-              <div className="trust-item-top">
-                <span className="trust-icon" aria-hidden="true"><JourneyIcon name="seat" /></span>
-                <span className="trust-step tabular-value">03</span>
-              </div>
-              <div className="trust-copy">
-                <b>Tình trạng ghế chỉ xem</b>
-                <p>Sơ đồ ghế theo từng tầng giúp theo dõi ghế trống rõ ràng, không đặt vé hoặc giữ chỗ.</p>
-              </div>
-            </article>
+              )
+            })}
           </div>
         </div>
       </section>
 
-      {/* 5. Deep Forest Process Band (Signature Oma-Biogax #002d25 section) */}
-      <section id="process-section" className="process-band" aria-label="Quy trình tra cứu">
+      {/* 4. SKILENS SERVICES SECTION (#eef2f4 bg, 3 Visual Package Cards) */}
+      <section id="services" className="sk-services">
         <div className="wrap">
-          <div className="process-heading">
-            <p className="process-kicker">
-              <span className="lime-dot" aria-hidden="true" />
-              QUY TRÌNH TRA CỨU
-            </p>
-            <h2>Hành trình rõ ràng qua 4 bước đơn giản</h2>
-            <p className="process-lead">
-              Thiết kế tối giản giúp bạn kiểm tra lịch chạy, chi tiết điểm dừng và sơ đồ ghế trống chỉ trong vài thao tác.
-            </p>
+          <div className="sk-section-top">
+            <ViewfinderTitle label="dịch vụ tra cứu" variant="dark" />
+            <h2>Tiện Ích Tra Cứu Trọn Vẹn Cho Mọi Hành Khách</h2>
           </div>
 
-          <ol className="process-grid">
-            <li className="process-card">
-              <span className="process-number tabular-value">01</span>
-              <h3>Chọn điểm đón &amp; điểm trả</h3>
-              <p>Lựa chọn điểm lên và điểm xuống mong muốn từ danh mục điểm phục vụ hiện hành.</p>
-            </li>
-            <li className="process-card">
-              <span className="process-number tabular-value">02</span>
-              <h3>Chọn ngày lên xe</h3>
-              <p>Lọc các chuyến khả dụng theo ngày khởi hành chuẩn múi giờ Việt Nam (UTC+7).</p>
-            </li>
-            <li className="process-card">
-              <span className="process-number tabular-value">03</span>
-              <h3>Xem chi tiết chuyến</h3>
-              <p>Đối chiếu các điểm dừng theo thứ tự, loại xe, giờ đóng bán và bảng giá các chặng liên tiếp.</p>
-            </li>
-            <li className="process-card">
-              <span className="process-number tabular-value">04</span>
-              <h3>Kiểm tra tình trạng ghế</h3>
-              <p>Theo dõi sơ đồ ghế theo từng tầng với trạng thái còn trống, không khả dụng hoặc đang xác minh lại.</p>
-            </li>
-          </ol>
+          <div className="sk-services-grid">
+            {servicePackages.map(pkg => (
+              <article className="sk-service-card" key={pkg.name}>
+                <div className="sk-service-img-wrap">
+                  <img src={pkg.image} alt={pkg.alt} loading="lazy" />
+                  <span className="sk-service-tag tabular-value">{pkg.tag}</span>
+                </div>
+                <div className="sk-service-body">
+                  <h3>{pkg.name}</h3>
+                  <ul className="sk-service-list">
+                    {pkg.points.map(point => (
+                      <li key={point}>
+                        <span className="sk-check-dot" aria-hidden="true">
+                          <JourneyIcon name="check" />
+                        </span>
+                        <span>{point}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </article>
+            ))}
+          </div>
         </div>
       </section>
 
-      {/* 6. Conversion / Public Lookup CTA Band */}
-      <section className="cta-band" aria-label="Bắt đầu tra cứu">
+      {/* 5. SKILENS TESTIMONIALS SECTION (#eef2f4 bg, Photo-Backed Cards with Frosted White Quote Boxes) */}
+      <section id="testimonial" className="sk-testimonials">
         <div className="wrap">
-          <div className="cta-surface">
-            <div className="cta-copy">
-              <p className="process-kicker">
-                <span className="lime-dot" aria-hidden="true" />
-                SẴN SÀNG KHỞI HÀNH
-              </p>
-              <h2>Tra cứu chuyến xe cho hành trình tiếp theo của bạn</h2>
-              <p>
-                Dữ liệu chuyến đi, giờ đóng bán và tình trạng ghế được xác minh liên tục theo giờ chuẩn Việt Nam.
-              </p>
-            </div>
-            <div className="cta-actions">
-              <button type="button" className="primary-button" onClick={focusSearchForm}>
-                <span>Chọn điểm đến ngay</span>
-                <JourneyIcon name="arrowUpRight" className="btn-arrow-diag" />
-              </button>
-              {onOpenGuide && (
-                <button type="button" className="white-button" onClick={onOpenGuide}>
-                  <span>Xem hướng dẫn</span>
+          <div className="sk-section-top">
+            <ViewfinderTitle label="cảm nhận hành khách" variant="dark" />
+            <h2>Trải Nghiệm Thực Tế Trên Mỗi Hành Trình</h2>
+          </div>
+
+          <div className="sk-testimonial-grid">
+            {passengerTestimonials.map(item => (
+              <article className="sk-testimonial-card" key={item.author}>
+                <img src={item.image} alt="" className="sk-testimonial-bg" loading="lazy" aria-hidden="true" />
+                <div className="sk-testimonial-frost">
+                  <p>“{item.quote}”</p>
+                  <div className="sk-testimonial-author">
+                    <b>{item.author}</b>
+                    <small>{item.route}</small>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 6. SKILENS CTA SECTION (Full-bleed Sunset Highway Photo Card + Light Action Pill) */}
+      <section className="sk-cta">
+        <div className="wrap">
+          <div className="sk-cta-card">
+            <img
+              src="/images/skilens-sunset-cta.jpg"
+              alt="Xe khách di chuyển trên tuyến đường núi lúc hoàng hôn"
+              className="sk-cta-bg"
+              loading="lazy"
+            />
+            <span className="sk-cta-overlay" aria-hidden="true" />
+            <div className="sk-cta-content">
+              <ViewfinderTitle label="tra cứu ngay" variant="light" />
+              <h2>Sẵn Sàng Cho Chuyến Đi Tiếp Theo Của Bạn?</h2>
+              <button type="button" className="sk-action sk-action-light" onClick={focusSearchForm}>
+                <span>Tìm chuyến ngay</span>
+                <span className="sk-action-icon" aria-hidden="true">
                   <JourneyIcon name="arrowUpRight" className="btn-arrow-diag" />
-                </button>
-              )}
+                </span>
+              </button>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 7. SKILENS FAQ ACCORDION SECTION (#eef2f4 bg, Crisp White 8px Cards + Steel Rotating Plus Icon) */}
+      <section id="faq" className="sk-faq">
+        <div className="wrap sk-faq-container">
+          <div className="sk-faq-left">
+            <ViewfinderTitle label="câu hỏi thường gặp" variant="dark" />
+            <h2>Giải Đáp Nhanh Về Tra Cứu Chuyến Xe</h2>
+          </div>
+
+          <div className="sk-faq-list">
+            {faqItems.map((item, idx) => {
+              const isOpen = openFaqIndex === idx
+              return (
+                <article className={`sk-faq-item ${isOpen ? 'is-open' : ''}`} key={item.question}>
+                  <button
+                    type="button"
+                    className="sk-faq-trigger"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenFaqIndex(isOpen ? -1 : idx)}
+                  >
+                    <span>{item.question}</span>
+                    <span className="sk-faq-plus" aria-hidden="true">
+                      <JourneyIcon name="plus" />
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <div className="sk-faq-answer">
+                      <p>{item.answer}</p>
+                    </div>
+                  )}
+                </article>
+              )
+            })}
           </div>
         </div>
       </section>
@@ -615,9 +812,11 @@ export function ResultsPage({ state, criteria, onNavigate, onSelectTrip, onPage,
                     <JourneyIcon name="clock" />
                     <span>Đóng bán: <strong className="tabular-value">{fullTime(trip.bookingClosesAt)}</strong></span>
                   </span>
-                  <button type="button" className="primary-button" onClick={() => onSelectTrip(trip)}>
+                  <button type="button" className="sk-action sk-action-dark" onClick={() => onSelectTrip(trip)}>
                     <span>Xem chi tiết</span>
-                    <JourneyIcon name="arrowUpRight" className="btn-arrow-diag" />
+                    <span className="sk-action-icon" aria-hidden="true">
+                      <JourneyIcon name="arrowUpRight" className="btn-arrow-diag" />
+                    </span>
                   </button>
                 </div>
               </article>
@@ -773,9 +972,11 @@ export function DetailsPage({ state, onNavigate, onRetry, onOpenSeats }: Navigat
                   {data.bookingEligibility.reasons.map(r => reasonLabels[r] ?? r).join(' ')}
                 </p>
               )}
-              <button type="button" className="primary-button full-button" disabled={!canContinue} onClick={onOpenSeats}>
+              <button type="button" className="sk-action sk-action-dark full-button" disabled={!canContinue} onClick={onOpenSeats}>
                 <span>Xem tình trạng ghế</span>
-                <JourneyIcon name="arrowUpRight" className="btn-arrow-diag" />
+                <span className="sk-action-icon" aria-hidden="true">
+                  <JourneyIcon name="arrowUpRight" className="btn-arrow-diag" />
+                </span>
               </button>
               <small className="fare-footnote">Xem ghế không giữ chỗ.</small>
             </aside>
