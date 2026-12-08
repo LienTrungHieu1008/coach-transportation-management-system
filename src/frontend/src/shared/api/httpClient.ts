@@ -30,13 +30,16 @@ export class ApiClientError extends Error {
   readonly status: number
   readonly body: ApiErrorBody | null
   readonly kind: ApiErrorKind
+  readonly retryAfterSeconds: number | null
 
-  constructor(message: string, status: number, body: ApiErrorBody | null, kind?: ApiErrorKind) {
+  constructor(message: string, status: number, body: ApiErrorBody | null,
+    kind?: ApiErrorKind, retryAfterSeconds: number | null = null) {
     super(message)
     this.name = 'ApiClientError'
     this.status = status
     this.body = body
     this.kind = kind ?? classifyHttpError(status, body)
+    this.retryAfterSeconds = retryAfterSeconds
   }
 }
 
@@ -347,7 +350,10 @@ export async function apiRequest<T>(path: string, options: RequestOptions<T> = {
         : response.status === 403
           ? 'Bạn không có quyền thực hiện thao tác này hoặc mã bảo vệ phiên không hợp lệ.'
           : 'Yêu cầu không thể hoàn tất. Hãy thử lại.'
-    const err = new ApiClientError(errorBody?.message ?? defaultMessage, response.status, errorBody)
+    const seconds = response.status === 429 ? Number(response.headers.get('Retry-After')) : NaN
+    const retryAfterSeconds = Number.isSafeInteger(seconds) && seconds > 0 ? seconds : null
+    const err = new ApiClientError(errorBody?.message ?? defaultMessage, response.status, errorBody,
+      undefined, retryAfterSeconds)
     if (
       response.status === 401 &&
       !options.suppressUnauthorizedEvent &&

@@ -20,16 +20,27 @@ export const authApi = {
   },
 
   async login(credentials: LoginCredentials, signal?: AbortSignal): Promise<SessionUser> {
-    const user = await apiRequest<SessionUser>('/auth/login', {
-      method: 'POST',
-      body: {
-        email: credentials.email.trim(),
-        password: credentials.password,
-      },
-      signal,
-      guard: isSessionUser,
-      suppressUnauthorizedEvent: true,
-    })
+    let user: SessionUser
+    try {
+      user = await apiRequest<SessionUser>('/auth/login', {
+        method: 'POST',
+        body: {
+          email: credentials.email.trim(),
+          password: credentials.password,
+        },
+        signal,
+        guard: isSessionUser,
+        suppressUnauthorizedEvent: true,
+      })
+    } catch (error) {
+      if (!(error instanceof ApiClientError && error.status === 409 &&
+        error.body?.code === 'ALREADY_AUTHENTICATED')) {
+        throw error
+      }
+      const existingUser = await authApi.getSession(signal)
+      if (!existingUser) throw error
+      user = existingUser
+    }
 
     // Per PA5 C1_DECISIONS: refresh CSRF token immediately after login succeeds.
     try {
