@@ -25,6 +25,7 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 
 @Configuration
@@ -83,8 +84,13 @@ public class SecurityConfiguration {
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((request, response, error) -> writeError(
                                 json, response, 401, "UNAUTHENTICATED", "Authentication is required."))
-                        .accessDeniedHandler((request, response, error) -> writeError(
-                                json, response, 403, "ACCESS_DENIED", "Request is not permitted.")));
+                        .accessDeniedHandler((request, response, error) -> {
+                            if (error instanceof CsrfException) {
+                                writeError(json, response, 403, "CSRF_INVALID", "CSRF token is missing or invalid.");
+                            } else {
+                                writeError(json, response, 403, "ACCESS_DENIED", "Request is not permitted.");
+                            }
+                        }));
         return http.build();
     }
 

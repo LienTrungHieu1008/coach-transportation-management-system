@@ -121,16 +121,36 @@ class LoginIT {
     }
 
     @Test
-    void malformedCredentialsAndMissingCsrfAreRejected() throws Exception {
+    void invalidCredentialsInputHasStructuredFieldErrors() throws Exception {
         var bootstrap = bootstrap();
-        assertThat(login(bootstrap, "not-an-email", PASSWORD).statusCode()).isEqualTo(400);
-        assertThat(send(loginRequest(bootstrap, Map.of("email", EMAIL))).statusCode()).isEqualTo(400);
-        assertThat(login(new Bootstrap(bootstrap.cookie(), null), EMAIL, PASSWORD).statusCode()).isEqualTo(403);
+        var invalidEmail = login(bootstrap, "not-an-email", PASSWORD);
+        assertThat(invalidEmail.statusCode()).isEqualTo(400);
+        var emailError = json.readTree(invalidEmail.body()).path("fieldErrors");
+        assertThat(emailError.size()).isEqualTo(1);
+        assertThat(emailError.path(0).path("field").asText()).isEqualTo("email");
+        assertThat(emailError.path(0).path("message").asText()).isNotBlank();
+        var missingPassword = send(loginRequest(bootstrap, Map.of("email", EMAIL)));
+        assertThat(missingPassword.statusCode()).isEqualTo(400);
+        var passwordError = json.readTree(missingPassword.body()).path("fieldErrors");
+        assertThat(passwordError.size()).isEqualTo(1);
+        assertThat(passwordError.path(0).path("field").asText()).isEqualTo("password");
+        assertThat(passwordError.path(0).path("message").asText()).isNotBlank();
         var malformed = send(request(LOGIN, bootstrap.cookie()).header("Content-Type", "application/json")
                 .header("X-CSRF-TOKEN", bootstrap.token())
                 .POST(HttpRequest.BodyPublishers.ofString("{")).build());
         assertThat(malformed.statusCode()).isEqualTo(400);
         assertThat(json.readTree(malformed.body()).path("code").asText()).isEqualTo("INVALID_CREDENTIALS_INPUT");
+    }
+
+    @Test
+    void missingOrInvalidCsrfReturnsItsOwnErrorCode() throws Exception {
+        var bootstrap = bootstrap();
+        for (var attempt : List.of(new Bootstrap(bootstrap.cookie(), null),
+                new Bootstrap(bootstrap.cookie(), "incorrect-token"))) {
+            var rejected = login(attempt, EMAIL, PASSWORD);
+            assertThat(rejected.statusCode()).isEqualTo(403);
+            assertThat(json.readTree(rejected.body()).path("code").asText()).isEqualTo("CSRF_INVALID");
+        }
     }
 
     @ParameterizedTest
@@ -140,8 +160,11 @@ class LoginIT {
         var login = login(bootstrap(), EMAIL, PASSWORD);
         assertThat(login.statusCode()).isEqualTo(200);
         assertThat(json.readTree(login.body()).path("role").asText()).isEqualTo(role);
-        assertThat(get("/api/private/login-role-probe", cookie(login)).statusCode())
-                .isEqualTo("STAFF".equals(role) ? 200 : 403);
+        var roleProbe = get("/api/private/login-role-probe", cookie(login));
+        assertThat(roleProbe.statusCode()).isEqualTo("STAFF".equals(role) ? 200 : 403);
+        if (roleProbe.statusCode() == 403) {
+            assertThat(json.readTree(roleProbe.body()).path("code").asText()).isEqualTo("ACCESS_DENIED");
+        }
         assertThat(jdbc.queryForObject("SELECT max_inactive_interval FROM spring_session WHERE principal_name = ?",
                 Integer.class, ID.toString())).isEqualTo(seconds);
         long expiredAccess = System.currentTimeMillis() - (seconds + 1L) * 1000;

@@ -52,14 +52,14 @@ class SecurityConfigurationTests {
     void authenticatedWriteWithoutCsrfIsRejected() throws Exception {
         mvc.perform(post("/api/private/security-probe").with(user("passenger")))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
     }
 
     @Test
     void loginWithoutCsrfIsRejected() throws Exception {
         mvc.perform(post("/api/v1/auth/login"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
     }
 
     @Test
@@ -101,11 +101,11 @@ class SecurityConfigurationTests {
         var verb = HttpMethod.valueOf(method);
         mvc.perform(request(verb, path).with(user("passenger")))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
         mvc.perform(request(verb, path).with(user("passenger"))
                         .with(csrf().useInvalidToken()))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
         mvc.perform(request(verb, path).with(csrf()))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));

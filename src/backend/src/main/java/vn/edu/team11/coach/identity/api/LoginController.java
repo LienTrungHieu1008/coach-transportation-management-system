@@ -2,6 +2,7 @@ package vn.edu.team11.coach.identity.api;
 
 import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -55,10 +56,16 @@ public class LoginController {
         String email = body == null ? "" : body.path("email").textValue();
         String password = body == null ? null : body.path("password").textValue();
         email = email == null ? "" : email.strip();
-        if (email.length() > 254 || !EMAIL.matcher(email).matches()
-                || password == null || password.isBlank()
+        var fieldErrors = new ArrayList<FieldError>(2);
+        if (email.length() > 254 || !EMAIL.matcher(email).matches()) {
+            fieldErrors.add(new FieldError("email", "Enter a valid email address."));
+        }
+        if (password == null || password.isBlank()
                 || password.getBytes(StandardCharsets.UTF_8).length > BCRYPT_PASSWORD_MAX_BYTES) {
-            return invalidLoginInput();
+            fieldErrors.add(new FieldError("password", "Enter a password no longer than 72 UTF-8 bytes."));
+        }
+        if (!fieldErrors.isEmpty()) {
+            return invalidLoginInput(fieldErrors);
         }
 
         var result = loginService.authenticate(email, password);
@@ -96,7 +103,12 @@ public class LoginController {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ResponseEntity<LoginError> invalidLoginInput() {
-        return error(400, "INVALID_CREDENTIALS_INPUT", "Enter a valid email and password.");
+        return invalidLoginInput(List.of());
+    }
+
+    private ResponseEntity<LoginError> invalidLoginInput(List<FieldError> fieldErrors) {
+        return ResponseEntity.badRequest().cacheControl(CacheControl.noStore())
+                .body(new LoginError("INVALID_CREDENTIALS_INPUT", "Enter a valid email and password.", fieldErrors));
     }
 
     private ResponseEntity<Identity> account(SessionPrincipal principal) {
@@ -109,7 +121,9 @@ public class LoginController {
                 .body(new LoginError(code, message, List.of()));
     }
 
-    private record LoginError(String code, String message, List<String> fieldErrors) {}
+    private record LoginError(String code, String message, List<FieldError> fieldErrors) {}
+
+    private record FieldError(String field, String message) {}
 
     private record SessionPrincipal(UUID accountId, String fullName, String role)
             implements AuthenticatedPrincipal, Serializable {
