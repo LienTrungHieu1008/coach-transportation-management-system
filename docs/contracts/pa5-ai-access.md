@@ -67,8 +67,34 @@ Theo QĐ-07 (`BR-P11-05`, `BR-P12-06`) và SAD mục 4.5.3, **Gemini Free Tier c
 | Hỏi Booking khi chưa đăng nhập | Auth filter / Service | `LOGIN_REQUIRED` | `401` | Mời đăng nhập qua **UC-P02**; không tiết lộ thông tin Booking. |
 | Booking không tồn tại hoặc không thuộc người gọi | `BookingQueryPort` | `BOOKING_INACCESSIBLE` | `404` | Báo không tìm thấy Booking thuộc quyền truy cập (không xác nhận Booking của người khác có tồn tại). |
 
-> [!IMPORTANT]
-> **Điểm cần Trung Hiếu chốt trước khi mở HTTP endpoint P11/P12:** Thống nhất cấu trúc JSON trả về cho HTTP `429` / `503` giữa format lỗi chung OpenAPI (`{code, message, fieldErrors}`) và `FallbackResponse` trong SAD (`requestId`, `status`, `reason`, `suggestedUseCase`, `retryAfterSeconds`) để FE (`shared/api/`) ánh xạ nhất quán.
+### 3.3. JSON fallback cho HTTP 429 và 503
+
+P11/P12 trả một JSON object với ba trường lỗi chung `code`, `message`, `fieldErrors` ở cấp ngoài cùng để `shared/api/` đọc được. Cùng object có `requestId` do backend cấp cho request, `status: "Fallback"`, `reason` và `suggestedUseCase` để màn hình trợ lý hiển thị hướng tiếp tục. `message` viết bằng tiếng Việt và `fieldErrors` là `[]` cho các lỗi dưới đây.
+
+| HTTP | `code` | `reason` |
+|---|---|---|
+| `429` | `AI_LIMIT_REACHED` | `LIMIT_REACHED` |
+| `503` | `AI_TIMEOUT` | `TIMEOUT` |
+| `503` | `AI_SERVICE_UNAVAILABLE` | `SERVICE_UNAVAILABLE` |
+
+P11 đặt `suggestedUseCase` là `UC-P04`. P12 chọn một mã `UC-P04` hoặc `UC-P06` theo ngữ cảnh. Với `429`, khi xác định được thời gian đợi, gửi `retryAfterSeconds` là số giây nguyên dương và header `Retry-After` cùng giá trị. Khi chưa biết thời gian đợi hoặc khi trả `503`, bỏ trường `retryAfterSeconds` và header này.
+
+Ví dụ P11 chạm giới hạn ứng dụng, HTTP `429` với header `Retry-After: 30`.
+
+```json
+{
+  "code": "AI_LIMIT_REACHED",
+  "message": "Trợ lý AI đã chạm giới hạn yêu cầu. Vui lòng thử lại sau.",
+  "fieldErrors": [],
+  "requestId": "req-123",
+  "status": "Fallback",
+  "reason": "LIMIT_REACHED",
+  "suggestedUseCase": "UC-P04",
+  "retryAfterSeconds": 30
+}
+```
+
+P11 xử lý kết quả tìm chuyến rỗng theo nhánh A3 và gợi ý sửa tiêu chí hoặc mở UC-P04. Các mã trong bảng dành cho lỗi trợ lý hoặc hạn mức.
 
 ---
 
