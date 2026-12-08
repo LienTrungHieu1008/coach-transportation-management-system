@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TestCaseEntity>
+   <description>UC-P07 boundary: day Trip B to C reuses A2 held only on A to B, while B1 confirmed A to C stays unavailable (PA4 TC-P07-02).</description>
+   <name>KAT-P07-02</name>
+   <tag>CTMS-33</tag>
+   <comment></comment>
+   <testCaseGuid>5afc609b-72b4-421c-ba96-5c51e7e0b750</testCaseGuid>
+</TestCaseEntity>
