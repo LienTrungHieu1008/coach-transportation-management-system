@@ -32,6 +32,11 @@ export function AuthSlotPage() {
           setErrorMessage('Email hoặc mật khẩu chưa đúng, hoặc tài khoản đã bị vô hiệu hóa.')
         } else if (error.status === 403) {
           setErrorMessage('Yêu cầu đăng nhập bị từ chối (lỗi quyền hoặc mã bảo vệ phiên CSRF).')
+        } else if (error.status === 429) {
+          const seconds = error.retryAfterSeconds
+          setErrorMessage(seconds === null
+            ? 'Tạm thời không thể đăng nhập. Vui lòng thử lại sau.'
+            : 'Tạm thời không thể đăng nhập. Vui lòng thử lại sau ' + seconds + ' giây.')
         } else {
           setErrorMessage(error.message)
         }
