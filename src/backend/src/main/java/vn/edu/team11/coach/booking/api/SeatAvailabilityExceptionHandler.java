@@ -28,6 +28,7 @@ public class SeatAvailabilityExceptionHandler {
             case TRIP_NOT_BOOKABLE -> error(409, "TRIP_NOT_BOOKABLE", "Chuyến xe đã đóng bán", List.of());
             case ESSENTIAL_DATA_INCOMPLETE -> error(409, "ESSENTIAL_DATA_INCOMPLETE", "Chuyến xe thiếu dữ liệu bắt buộc", List.of());
             case TRIP_DATA_UNAVAILABLE -> unavailable();
+            case INVALID_SEARCH_CRITERIA -> internalFailure();
         };
     }
 
