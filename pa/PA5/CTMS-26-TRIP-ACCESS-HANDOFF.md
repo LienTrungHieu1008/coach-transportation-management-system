@@ -8,8 +8,9 @@ facts through `trip.contract.TripQueryPort`. The P07 method remains intact.
 - `getSearchCatalog()` reads active/operator-served Stops and distinct
   nonblank vehicle types from active Vehicles. V3 has no vehicle-type catalog.
 - `findSellableTrips(criteria, limit)` reuses the P04 repository and
-  `TripSearchPolicy`, then applies the AI time, budget and type filters to
-  verified segments. It sorts by boarding instant/Trip UUID and caps at five.
+  `TripSearchPolicy`. AI recommendations require all Stops on the Route to
+  be active. The service applies the AI time, budget and type filters to
+  verified segments, sorts by boarding instant/Trip UUID and caps at five.
 - `getPublicTripFacts(tripId)` reuses P05 repository and policy, reducing its
   result to public, verified fields and booking reasons.
 - All new reads use read-only repeatable-read transactions. P04/P05 HTTP,
@@ -20,10 +21,13 @@ facts through `trip.contract.TripQueryPort`. The P07 method remains intact.
 
 Hoàng can consume the three methods using only `trip.contract`; no Trip
 repository or entity import is needed. Huy's P07 caller continues using the
-unchanged `getSeatAvailabilityFacts` signature and caller transaction. Trung
-Hiếu should confirm the 0.2 criteria error semantics, the active-Vehicle type
-catalog decision, and whether inactive-Route names may be shown as historical
-facts. The port makes no seat-availability claim and cannot create a hold.
+unchanged `getSeatAvailabilityFacts` signature and caller transaction. P11
+can use `INVALID_SEARCH_CRITERIA` to ask the user to revise filters and
+`ESSENTIAL_DATA_INCOMPLETE` to report that all candidate Trips failed
+essential-data verification. An empty list means no verified Trip matched.
+The active-Vehicle type catalog and historical inactive-Route names remain
+separate decisions. The port makes no seat-availability claim and cannot
+create a hold.
 
 ## Verification
 

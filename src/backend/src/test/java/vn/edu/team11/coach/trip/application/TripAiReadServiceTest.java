@@ -25,14 +25,17 @@ class TripAiReadServiceTest {
 
     @Test void validatesCriteriaAndLimit() {
         var valid = new TripSearchCriteria(A, C, DATE, null, null, null, null);
-        assertThatThrownBy(() -> service.findSellableTrips(valid, 0)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> service.findSellableTrips(valid, 6)).isInstanceOf(IllegalArgumentException.class);
+        assertInvalidCriteria(null, 5);
+        assertInvalidCriteria(valid, 0);
+        assertInvalidCriteria(valid, 6);
+        assertInvalidCriteria(new TripSearchCriteria(A, C, DATE.minusDays(1), null, null, null, null), 5);
+        assertInvalidCriteria(new TripSearchCriteria(A, C, DATE, LocalTime.NOON, LocalTime.MIDNIGHT, null, null), 5);
+        assertInvalidCriteria(new TripSearchCriteria(A, C, DATE, null, null, -1L, null), 5);
+        assertInvalidCriteria(new TripSearchCriteria(A, C, DATE, null, null, Long.MAX_VALUE, null), 5);
         assertThatThrownBy(() -> service.findSellableTrips(new TripSearchCriteria(A, A, DATE,
-                null, null, null, null), 5)).isInstanceOf(RuntimeException.class);
-        assertThatThrownBy(() -> service.findSellableTrips(new TripSearchCriteria(A, C, DATE.minusDays(1),
-                null, null, null, null), 5)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> service.findSellableTrips(new TripSearchCriteria(A, C, DATE,
-                LocalTime.NOON, LocalTime.MIDNIGHT, null, null), 5)).isInstanceOf(IllegalArgumentException.class);
+                null, null, null, null), 5)).isInstanceOfSatisfying(TripQueryException.class,
+                        error -> assertThat(error.getCode()).isEqualTo(TripQueryErrorCode.INVALID_SEGMENT));
+        verifyNoInteractions(search);
     }
 
     @Test void filtersVerifiedSegmentAndReturnsEmptyWhenNothingMatches() {
@@ -71,11 +74,10 @@ class TripAiReadServiceTest {
                 List.of(complete())));
         assertThat(service.findSellableTrips(new TripSearchCriteria(A, C, DATE, null, null, null,
                 "Coach Plus"), 5)).isEmpty();
-        assertThatThrownBy(() -> service.findSellableTrips(new TripSearchCriteria(A, C, DATE,
-                null, null, null, "coach"), 5)).isInstanceOf(IllegalArgumentException.class);
+        assertInvalidCriteria(new TripSearchCriteria(A, C, DATE, null, null, null, "coach"), 5);
     }
 
-    @Test void nullBlankAndInactiveVehicleCandidatesRemainExcluded() {
+    @Test void reportsIncompleteDataWhenAllVehicleCandidatesAreInvalid() {
         var base = complete();
         var candidates = java.util.stream.Stream.of(
                 new vn.edu.team11.coach.trip.domain.TripSearchPolicy.Candidate(base.id(), base.routeId(),
@@ -89,8 +91,21 @@ class TripAiReadServiceTest {
                         base.capacity(), base.stops(), base.fares(), base.seats())).toList();
         when(search.load(any(), eq(NOW))).thenReturn(new TripSearchModels.ReadData(true, true, true, candidates));
 
+        assertThatThrownBy(() -> service.findSellableTrips(new TripSearchCriteria(A, C, DATE,
+                null, null, null, null), 5)).isInstanceOfSatisfying(TripQueryException.class,
+                        error -> assertThat(error.getCode()).isEqualTo(TripQueryErrorCode.ESSENTIAL_DATA_INCOMPLETE));
+    }
+
+    @Test void returnsEmptyWhenThereAreNoCandidates() {
+        when(search.load(any(), eq(NOW))).thenReturn(new TripSearchModels.ReadData(true, true, true, List.of()));
         assertThat(service.findSellableTrips(new TripSearchCriteria(A, C, DATE, null, null, null, null), 5))
                 .isEmpty();
+    }
+
+    private void assertInvalidCriteria(TripSearchCriteria criteria, int limit) {
+        assertThatThrownBy(() -> service.findSellableTrips(criteria, limit))
+                .isInstanceOfSatisfying(TripQueryException.class,
+                        error -> assertThat(error.getCode()).isEqualTo(TripQueryErrorCode.INVALID_SEARCH_CRITERIA));
     }
 
     @Test void publicFactsNeverExposeLayoutAndRetainVerifiedPartialFacts() {

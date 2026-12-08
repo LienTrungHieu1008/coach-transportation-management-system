@@ -58,10 +58,10 @@ public class TripAiReadService {
         validate(criteria, limit);
         Instant asOf = clock.instant();
         if (criteria.boardingDate().isBefore(asOf.atZone(TripSearchPolicy.BOARDING_ZONE).toLocalDate())) {
-            throw new IllegalArgumentException("boardingDate must be today or later");
+            throw invalidCriteria("boardingDate must be today or later");
         }
         if (criteria.vehicleType() != null && !types.findSupportedTypes().contains(criteria.vehicleType())) {
-            throw new IllegalArgumentException("Unsupported vehicleType");
+            throw invalidCriteria("Unsupported vehicleType");
         }
         TripSearchModels.ReadData data;
         try {
@@ -76,8 +76,12 @@ public class TripAiReadService {
         if (!data.orderedRouteExists()) {
             throw new TripQueryException(TripQueryErrorCode.INVALID_SEGMENT, "No ordered route serves the segment");
         }
+        var candidates = data.candidates().stream()
+                .filter(candidate -> candidate.stops().stream().allMatch(TripSearchPolicy.StopFact::active))
+                .toList();
         var matches = new ArrayList<SellableTrip>();
-        for (var candidate : data.candidates()) {
+        int incomplete = 0;
+        for (var candidate : candidates) {
             try {
                 searchPolicy.evaluate(candidate, criteria.fromStopId(), criteria.toStopId(),
                         criteria.boardingDate(), asOf).ifPresent(verified -> {
@@ -93,8 +97,12 @@ public class TripAiReadService {
                             verified.fare(), verified.cutoff()));
                 });
             } catch (TripSearchPolicy.IncompleteTripException ignored) {
-                // A single incomplete Trip is not a sellable recommendation.
+                incomplete++;
             }
+        }
+        if (incomplete > 0 && incomplete == candidates.size()) {
+            throw new TripQueryException(TripQueryErrorCode.ESSENTIAL_DATA_INCOMPLETE,
+                    "No candidate Trip has complete essential data");
         }
         matches.sort(Comparator.comparing(SellableTrip::boardingTime)
                 .thenComparing(item -> item.tripId().toString()));
@@ -126,22 +134,26 @@ public class TripAiReadService {
     private static void validate(TripSearchCriteria criteria, int limit) {
         if (criteria == null || criteria.fromStopId() == null || criteria.toStopId() == null
                 || criteria.boardingDate() == null || limit < 1 || limit > 5) {
-            throw new IllegalArgumentException("Invalid Trip search criteria or limit");
+            throw invalidCriteria("Invalid Trip search criteria or limit");
         }
         if (criteria.fromStopId().equals(criteria.toStopId())) {
             throw new TripQueryException(TripQueryErrorCode.INVALID_SEGMENT, "Stops must differ");
         }
         if (criteria.earliestBoardingTime() != null && criteria.latestBoardingTime() != null
                 && criteria.earliestBoardingTime().isAfter(criteria.latestBoardingTime())) {
-            throw new IllegalArgumentException("Invalid boarding time range");
+            throw invalidCriteria("Invalid boarding time range");
         }
         if (criteria.maxFareAmountVnd() != null && (criteria.maxFareAmountVnd() < 0
                 || criteria.maxFareAmountVnd() > TripSearchPolicy.MAX_SAFE_INTEGER)) {
-            throw new IllegalArgumentException("Invalid maxFareAmountVnd");
+            throw invalidCriteria("Invalid maxFareAmountVnd");
         }
         if (criteria.vehicleType() != null && criteria.vehicleType().isBlank()) {
-            throw new IllegalArgumentException("Invalid vehicleType");
+            throw invalidCriteria("Invalid vehicleType");
         }
+    }
+
+    private static TripQueryException invalidCriteria(String message) {
+        return new TripQueryException(TripQueryErrorCode.INVALID_SEARCH_CRITERIA, message);
     }
 
     private static TripQueryException unavailable(Throwable failure) {

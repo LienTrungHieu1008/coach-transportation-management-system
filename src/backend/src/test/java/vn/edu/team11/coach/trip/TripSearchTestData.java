@@ -24,9 +24,9 @@ public final class TripSearchTestData {
     private TripSearchTestData() { }
 
     public static List<StopFact> stops() {
-        return List.of(new StopFact(A, "A", 0, true, null, Instant.parse("2026-11-20T02:00:00Z")),
-                new StopFact(B, "B", 1, true, Instant.parse("2026-11-20T04:00:00Z"), Instant.parse("2026-11-20T04:00:00Z")),
-                new StopFact(C, "C", 2, true, Instant.parse("2026-11-20T06:00:00Z"), null));
+        return List.of(new StopFact(A, "A", 0, true, true, null, Instant.parse("2026-11-20T02:00:00Z")),
+                new StopFact(B, "B", 1, true, true, Instant.parse("2026-11-20T04:00:00Z"), Instant.parse("2026-11-20T04:00:00Z")),
+                new StopFact(C, "C", 2, true, true, Instant.parse("2026-11-20T06:00:00Z"), null));
     }
 
     public static Candidate trip(List<StopFact> stops, List<LegFare> fares, String status) {

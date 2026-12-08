@@ -24,21 +24,25 @@ optional `maxFareAmountVnd` (`Long`, nonnegative VND), and optional exact
 `vehicleType` from the catalog. A single time bound is allowed; when both are
 present the start must not exceed the end. The local date and time are read at
 the selected boarding Stop in `Asia/Ho_Chi_Minh`. A date before today's Vietnam
-date, invalid limit (valid range 1–5), invalid budget or unknown vehicle type
-is rejected as `IllegalArgumentException`; equal/reversed Stops use
-`INVALID_SEGMENT`, and unserved Stops use `STOP_NOT_SERVED`. The choice to use
-`IllegalArgumentException` for structurally invalid AI criteria, because 0.1
-has no general invalid-criteria error code, needs maintainer confirmation.
+date, missing required criteria, invalid limit (valid range 1–5), invalid
+budget, inverted time range or unsupported vehicle type is rejected as
+`TripQueryException(INVALID_SEARCH_CRITERIA)`. Equal/reversed Stops use
+`INVALID_SEGMENT`, and unserved Stops use `STOP_NOT_SERVED`.
 
 `SellableTrip` contains `tripId`, route display name, selected Stop IDs/names,
 verified boarding/alighting `Instant`s, vehicle type, verified consecutive-leg
 segment fare (`long`, VND), and `bookingClosesAt`. The result is immutable and
 contains at most `limit` (never more than five) actual Scheduled Trips. The
-whole Trip must pass `TripSearchPolicy` essential-data verification. The
+whole Trip must pass `TripSearchPolicy` essential-data verification, and
+every Stop on its Route must be active, including outside the selected segment. The
 booking cutoff is first-Stop departure minus 30 minutes; exact cutoff is
-excluded. Results sort by boarding time then canonical Trip UUID text. Missing
-or invalid essential data excludes that Trip; zero matches returns an empty
-list. These AI-specific semantics do not alter P04's public response.
+excluded. Results sort by boarding time then canonical Trip UUID text.
+Missing or invalid essential data excludes that Trip. If every candidate
+remaining after the inactive-Stop exclusion fails essential-data verification,
+the port throws `TripQueryException(ESSENTIAL_DATA_INCOMPLETE)`. With a mix of
+complete and incomplete candidates, the port returns only verified matches.
+No candidates or no matches after ordinary filtering returns an empty list.
+These AI-specific semantics do not alter P04's public response.
 
 `getPublicTripFacts` identifies one Trip by UUID and returns `PublicTripFacts`:
 Trip ID, current `TripStatus`, route display name, verified active vehicle

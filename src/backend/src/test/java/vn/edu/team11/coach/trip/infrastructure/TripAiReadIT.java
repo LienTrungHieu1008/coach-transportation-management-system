@@ -86,6 +86,20 @@ class TripAiReadIT {
                 .extracting(trip -> trip.tripId()).doesNotContain(DAY);
     }
 
+    @Test void reportsIncompleteDataWhenEveryCandidateIsMissingAFare() {
+        jdbc.update("DELETE FROM leg_fare WHERE trip_id IN (?, ?) AND from_stop_id = ?", DAY, NIGHT, B);
+        assertThatThrownBy(() -> port.findSellableTrips(criteria(A, C, DATE), 5))
+                .isInstanceOfSatisfying(TripQueryException.class,
+                        error -> assertThat(error.getCode()).isEqualTo(TripQueryErrorCode.ESSENTIAL_DATA_INCOMPLETE));
+    }
+
+    @Test void excludesInactiveStopsAcrossTheWholeRouteFromAiRecommendations() {
+        // C is beyond the requested A-to-B segment.
+        assertThat(port.findSellableTrips(criteria(A, B, DATE), 5)).isNotEmpty();
+        jdbc.update("UPDATE stop SET is_active = false WHERE stop_id = ?", C);
+        assertThat(port.findSellableTrips(criteria(A, B, DATE), 5)).isEmpty();
+    }
+
     @Test void nonScheduledTripIsNotRecommendedButItsFactsRemainPublic() {
         jdbc.update("UPDATE trip SET status = 'Cancelled' WHERE trip_id = ?", DAY);
         assertThat(port.findSellableTrips(criteria(A, C, DATE), 5))
