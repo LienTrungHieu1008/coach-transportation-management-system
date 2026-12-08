@@ -138,16 +138,31 @@ describe('P07 → P08 seat-to-hold handoff with session, CSRF, and role guard', 
   }, 15000)
 
   it('handles 409 PRICE_CHANGED and 409 SEAT_CONFLICT cleanly on confirm', async () => {
+    let previewCalls = 0
     let confirmCalls = 0
-    fetcher.mockImplementation(async (input: string) => {
+    const confirmedExpectedTotals: number[] = []
+
+    fetcher.mockImplementation(async (input: string, init?: RequestInit) => {
       const url = new URL(input, 'http://localhost')
       if (url.pathname === '/api/session/csrf') return response({ headerName: 'X-CSRF-TOKEN', token: 'csrf-1' })
       if (url.pathname === '/api/v1/auth/session') return response(passengerUser)
       if (url.pathname === '/api/v1/stops') return response({ items: stops, serverTime: details.serverTime })
       if (url.pathname === '/api/v1/trips') return response(page)
       if (url.pathname.endsWith('/seat-availability')) return response(availability)
-      if (url.pathname === '/api/v1/bookings/preview') return response(previewPayload)
+      if (url.pathname === '/api/v1/bookings/preview') {
+        previewCalls += 1
+        if (previewCalls === 1) {
+          return response(previewPayload)
+        }
+        return response({
+          ...previewPayload,
+          seats: [{ ...previewPayload.seats[0], fareAmountVnd: 120000 }],
+          totalAmountVnd: 120000,
+        })
+      }
       if (url.pathname === '/api/v1/bookings') {
+        const body = JSON.parse(String(init?.body)) as { expectedTotalAmountVnd: number }
+        confirmedExpectedTotals.push(body.expectedTotalAmountVnd)
         confirmCalls += 1
         if (confirmCalls === 1) {
           return response({ code: 'PRICE_CHANGED', message: 'Price changed', fieldErrors: [] }, 409)
@@ -163,15 +178,19 @@ describe('P07 → P08 seat-to-hold handoff with session, CSRF, and role guard', 
     await screen.findByLabelText(/Hành khách ghế A1/)
     fireEvent.click(screen.getByRole('button', { name: /Xem lại & tính giá/ }))
     await screen.findByRole('heading', { name: 'Tóm tắt trước khi giữ ghế' })
+    expect(screen.getAllByText(/100\.000/).length).toBeGreaterThan(0)
 
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận giữ ghế/ }))
     expect(await screen.findByRole('heading', { name: 'Giá vé vừa thay đổi' })).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Xem lại giá mới' }))
     await screen.findByRole('heading', { name: 'Tóm tắt trước khi giữ ghế' })
+    expect(screen.getAllByText(/120\.000/).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/100\.000/)).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận giữ ghế/ }))
     expect(await screen.findByRole('heading', { name: 'Ghế bạn chọn vừa có người giữ' })).toBeTruthy()
+    expect(confirmedExpectedTotals).toEqual([100000, 120000])
 
     fireEvent.click(screen.getByRole('button', { name: 'Quay lại chọn ghế khác' }))
     expect(await screen.findByRole('heading', { name: 'Tình trạng ghế theo chặng' })).toBeTruthy()
