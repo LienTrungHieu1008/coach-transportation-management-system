@@ -70,7 +70,8 @@ class PaymentSchemaUpgradeIT {
                 var priorRefunds=jdbc.queryForList("select * from refund_request");
                 var priorTickets=jdbc.queryForList("select * from ticket");
                 var priorAudits=jdbc.queryForList("select * from ticket_check_in_audit");
-                new ResourceDatabasePopulator(new ClassPathResource("fixtures/booking_p09_contract_upgrade.sql")).populate(connection);
+                new ResourceDatabasePopulator(new ClassPathResource("fixtures/booking_p09_contract_upgrade.sql"),
+                        new ClassPathResource("fixtures/booking_p10_schema_proposal.sql")).populate(connection);
                 assertThat(jdbc.queryForList("select * from refund_request")).hasSize(priorRefunds.size());
                 for (var row:priorRefunds) assertThat(jdbc.queryForList("select * from refund_request")).anySatisfy(actual -> {
                     assertThat(actual).containsAllEntriesOf(row);
