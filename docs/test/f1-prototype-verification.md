@@ -1,3 +1,4 @@
+
 # F1 — sửa tests và ngày demo, 17/11/2026
 
 Phạm vi: bản sửa trên `feat/f1-prototype`, dựa trên PR #7 / `3419e54`. Chỉ sửa prototype và tests frontend; không đổi API contract, dependency, backend, migration hoặc CI. Kết quả dưới đây là kiểm tra local; kiểm tra GitHub CI theo đúng commit bản sửa trên PR #7, không dùng kết quả của commit cũ.

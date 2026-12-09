@@ -1,69 +1,194 @@
 @import "tailwindcss";
 
 :root {
-  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  /* Skilens Typography — Space Grotesk display + Be Vietnam Pro body + Caveat editorial script */
+  --font-display: "Space Grotesk", "Be Vietnam Pro", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-text: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-script: "Caveat", cursive;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  font-family: var(--font-text);
   font-size: 16px;
-  line-height: 1.6;
-  color: var(--color-foreground);
-  background: var(--color-background);
+  line-height: 1.5;
+  font-weight: 400;
+  color: var(--color-ink);
+  background: var(--color-canvas);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
   font-optical-sizing: auto;
-  font-weight: 400;
-  --color-primary: #183b60;
-  --color-primary-strong: #102c4b;
-  --color-secondary: #2763a0;
-  --color-accent: #c2410c;
-  --color-background: #f5f6f8;
+
+  /* Skilens Core Color Tokens (extracted directly from skilens.framer.website) */
+  --color-canvas: #eef2f4;
   --color-surface: #ffffff;
-  --color-foreground: #182c42;
-  --color-muted-foreground: #526173;
-  --color-muted: #edf1f5;
-  --color-border: #dce3ea;
-  --color-success: #166534;
-  --color-warning: #9a4c0b;
+  --color-surface-subtle: #f3f4f6;
+  --color-surface-frost: rgb(255 255 255 / 90%);
+
+  --color-ink: #101828;
+  --color-slate: #22282f;
+  --color-slate-glass: rgb(34 40 47 / 82%);
+  --color-slate-deep: #0b111d;
+  --color-navy: #012651;
+  --color-navy-mid: #074785;
+  --color-steel: #7794b4;
+  --color-muted-ink: #6a7282;
+  --color-subtle-ink: #99a1af;
+
+  /* Skilens Signature Volt-Lime Accent */
+  --color-volt: #d2ed3b;
+  --color-volt-hover: #c5e324;
+  --color-volt-soft: rgb(210 237 59 / 22%);
+  --color-volt-glow: rgb(210 237 59 / 40%);
+
+  /* Structural Borders & Overlays */
+  --color-border: #e5e7eb;
+  --color-border-strong: #d1d5dc;
+  --color-dark-border: rgb(255 255 255 / 12%);
+  --color-on-dark: #ffffff;
+  --color-on-dark-muted: rgb(255 255 255 / 72%);
+  --color-on-dark-subtle: rgb(255 255 255 / 54%);
+
+  /* Semantic Status Tokens (>= 4.5:1 text contrast) */
+  --color-success: #0e6040;
+  --color-success-bg: #eaf7f1;
+  --color-warning: #8f4e0c;
+  --color-warning-bg: #fdf5e4;
   --color-danger: #b42318;
-  --shadow-card: 0 8px 28px rgb(16 44 75 / 6%);
-  --radius-card: 18px;
-  --motion-fast: 160ms ease;
-  --motion-standard: 220ms ease;
+  --color-danger-bg: #fef2f1;
+  --color-ring: #074785;
+
+  /* Seat Semantic Tokens (FREE / UNAVAILABLE / UNKNOWN — color + shape + pattern + text) */
+  --seat-free-bg: #eef7f3;
+  --seat-free-border: #12714c;
+  --seat-free-text: #0b3d29;
+  --seat-taken-bg: #f1f3f5;
+  --seat-taken-border: #99a1af;
+  --seat-taken-text: #475467;
+  --seat-taken-hatch: rgb(16 24 40 / 5%);
+  --seat-unknown-bg: #fdf5e4;
+  --seat-unknown-border: #c5811c;
+  --seat-unknown-text: #7a4908;
+
+  /* Unified Layout, Spacing & Skilens Geometry */
+  --wrap-max: 1200px;
+  --wrap-gutter: 32px;
+  --nav-offset: 88px;
+
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 64px;
+  --s-9: 96px;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-card: 16px;
+  --radius-nav: 28px;
+  --radius-pill: 80px;
+
+  /* Crisp Alpine Shadows */
+  --shadow-card: 0 12px 16px -4px rgb(16 24 40 / 6%), 0 4px 6px -2px rgb(16 24 40 / 3%);
+  --shadow-hover: 0 20px 34px -10px rgb(16 24 40 / 14%), 0 6px 12px -4px rgb(16 24 40 / 5%);
+  --shadow-dock: 0 24px 48px -14px rgb(16 24 40 / 24%), 0 4px 12px -2px rgb(16 24 40 / 8%);
+  --shadow-modal: 0 28px 64px -16px rgb(16 24 40 / 36%), 0 6px 18px rgb(16 24 40 / 12%);
+
+  /* Motion */
+  --m-fast: 200ms;
+  --m-base: 280ms;
+  --m-slow: 360ms;
+  --m-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-* { box-sizing: border-box; }
-html { min-width: 320px; scroll-behavior: smooth; }
-body { min-width: 320px; margin: 0; }
-img, svg { max-width: 100%; }
-a { color: inherit; }
-button, input, select, summary { -webkit-tap-highlight-color: transparent; }
-button, input, select { font: inherit; }
-button { cursor: pointer; }
-button:disabled { cursor: not-allowed; }
-button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visible {
-  outline: 3px solid #3279bb;
-  outline-offset: 3px;
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
-::selection { background: #dbeafe; color: #17233d; }
 
-@media (prefers-color-scheme: dark) {
+html {
+  min-width: 320px;
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--nav-offset) + 16px);
+}
+
+body {
+  min-width: 320px;
+  margin: 0;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  overflow-x: clip;
+}
+
+img,
+svg {
+  max-width: 100%;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input,
+select,
+summary {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+a:focus-visible,
+summary:focus-visible {
+  outline: 2.5px solid var(--color-ring);
+  outline-offset: 2px;
+  transition-duration: 0s !important;
+}
+
+::selection {
+  background: var(--color-volt);
+  color: var(--color-ink);
+}
+
+@media (max-width: 960px) {
   :root {
-    color-scheme: dark;
-    --color-primary: #a9c9ec;
-    --color-primary-strong: #dceafd;
-    --color-secondary: #95bde9;
-    --color-accent: #c2410c;
-    --color-background: #101a28;
-    --color-surface: #172538;
-    --color-foreground: #eef3f9;
-    --color-muted-foreground: #b5c2d3;
-    --color-muted: #213248;
-    --color-border: #35485f;
-    --color-success: #97dbb2;
-    --color-warning: #edc18b;
-    --color-danger: #ffb4a8;
-    --shadow-card: 0 8px 28px rgb(0 0 0 / 15%);
+    --wrap-gutter: 20px;
+  }
+}
+
+@media (max-width: 600px) {
+  :root {
+    --wrap-gutter: 16px;
+    --nav-offset: 76px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
