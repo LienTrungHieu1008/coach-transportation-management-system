@@ -103,7 +103,7 @@ public class PostgresTripSearchRepository implements TripSearchRepository {
         parameters.addValue("tripIds", heads.stream().map(Candidate::id).toList());
         Map<UUID, List<StopFact>> stops = new HashMap<>();
         jdbc.query("""
-                SELECT t.trip_id, s.stop_id, s.stop_name, rs.stop_order,
+                SELECT t.trip_id, s.stop_id, s.stop_name, rs.stop_order, s.is_active,
                        ts.trip_id AS configured_trip, ts.planned_arrival_time, ts.planned_departure_time
                 FROM trip t JOIN route_stop rs ON rs.route_id = t.route_id
                 JOIN stop s ON s.stop_id = rs.stop_id
@@ -112,7 +112,8 @@ public class PostgresTripSearchRepository implements TripSearchRepository {
                 """, parameters, (rs, row) -> {
                     stops.computeIfAbsent(rs.getObject("trip_id", UUID.class), ignored -> new ArrayList<>())
                             .add(new StopFact(rs.getObject("stop_id", UUID.class), rs.getString("stop_name"),
-                                    rs.getInt("stop_order"), rs.getObject("configured_trip") != null,
+                                    rs.getInt("stop_order"), rs.getBoolean("is_active"),
+                                    rs.getObject("configured_trip") != null,
                                     instant(rs, "planned_arrival_time"), instant(rs, "planned_departure_time")));
                     return 0;
                 });

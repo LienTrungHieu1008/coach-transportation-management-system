@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TestCaseEntity>
+   <description>UC-P04 normal: search Demo Stop A to C on D lists the day and overnight Trips at 250.000d (PA4 TC-P04-02).</description>
+   <name>KAT-P04-01</name>
+   <tag>CTMS-33</tag>
+   <comment></comment>
+   <testCaseGuid>772834b9-501e-48e2-a847-536f8b77f460</testCaseGuid>
+</TestCaseEntity>

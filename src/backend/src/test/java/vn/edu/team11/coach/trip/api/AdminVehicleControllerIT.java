@@ -79,7 +79,7 @@ class AdminVehicleControllerIT {
         mvc.perform(post(VEHICLES).with(csrf()).contentType("application/json").content(BODY))
                 .andExpect(status().isUnauthorized());
         mvc.perform(post(VEHICLES).contentType("application/json").content(BODY))
-                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
     }
 
     @ParameterizedTest
