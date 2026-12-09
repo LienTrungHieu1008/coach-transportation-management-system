@@ -1,0 +1,28 @@
+package vn.edu.team11.coach.booking.contract;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import vn.edu.team11.coach.trip.contract.TripSeatFacts;
+import vn.edu.team11.coach.trip.contract.TripStatus;
+
+/** Required inputs for P08/P09; production adapters must use the owners' published contracts. */
+public final class BookingInputs {
+    private BookingInputs() {}
+
+    public interface Trips {
+        /** Locks Trip then its current Vehicle in the caller's write transaction until commit. */
+        void lockForBooking(UUID tripId);
+
+        TripFacts getBookingFacts(UUID tripId, UUID fromStopId, UUID toStopId, Instant asOf);
+    }
+
+    public interface Passengers {
+        Contact getContact(UUID accountId);
+    }
+
+    public record TripFacts(TripSeatFacts seatFacts, Instant boardingTime, Instant alightingTime,
+                            long fareAmountVndPerSeat) {}
+
+    public record Contact(UUID accountId, String fullName, String email, String phone, boolean active, String role) {}
+}

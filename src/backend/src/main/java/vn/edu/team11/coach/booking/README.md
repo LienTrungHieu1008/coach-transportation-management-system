@@ -381,3 +381,162 @@ Nội dung báo Trung Hiếu (đã soạn, chưa tự gửi):
 > test và chụp minh chứng. Chưa có các đầu vào này nên chưa xác nhận quyền merchant
 > hoặc kết quả VNPay gọi về thật, chưa đóng ticket. Phần code/tests độc lập vẫn làm được;
 > P08/P09/P10 tạm để ngoài phạm vi theo chỉ dẫn Huy.
+
+## CTMS-17 — P08: xem lại và giữ ghế
+
+### Trạng thái và giới hạn
+
+Base `f0252e6`, nhánh `CTMS-17-p08-hold-seat`. Phần Booking đã có domain,
+application, JDBC persistence, HTTP và tests. **Chưa nghiệm thu tích hợp P08**:
+
+- PR #30 (FE), #31 (login), #24 (demo) và #32 (A01) vẫn chưa merge tại lần đối chiếu 05/12/2026.
+- Chưa thấy port production cho giờ/giá/khóa Trip và liên hệ Passenger, hoặc version migration P08 được cấp trên repo/Jira.
+- `BookingInputs.Trips` và `BookingInputs.Passengers` là yêu cầu đầu vào của Booking,
+  chưa phải contract Trip/Identity đã được owner công bố. Adapter sau này gọi port
+  công bố của owner; Booking không query trực tiếp bảng Trip/Identity.
+- Thiếu adapter trả `503 BOOKING_UNAVAILABLE`, không dùng dữ liệu demo/fake production.
+- `src/test/resources/fixtures/booking_p08_schema_proposal.sql` chỉ là DDL đề xuất
+  được IT áp dụng trong schema test riêng sau V1–V4. Chưa được Flyway/runtime nạp.
+  Sau khi Trung Hiếu cấp version, chuyển DDL này thành migration mới và cho IT dùng
+  migration đó; không giữ hai bản DDL hoặc sửa V1–V4.
+- Chưa sửa FE: các file P08 của Hoàng chưa có trên main; không copy PR chưa merge.
+  Vì vậy client hiện tại trong PR #30 chưa gửi header key mới.
+
+### API
+
+Cả hai POST yêu cầu session `ROLE_PASSENGER` và CSRF. Controller lấy account UUID
+qua `Authentication.getName()` của backend, không nhận accountId/contact từ request.
+Anonymous có CSRF hợp lệ: 401; thiếu/sai CSRF: 403; Staff/Admin: 403.
+
+```http
+POST /api/v1/bookings/preview
+Content-Type: application/json
+X-CSRF-TOKEN: <token cùng session>
+```
+
+```json
+{
+  "tripId": "<UUID Trip>",
+  "fromStopId": "<UUID Stop lên>",
+  "toStopId": "<UUID Stop xuống>",
+  "seats": [{"physicalSeatId": "<UUID ghế>", "travellerName": "Nguyễn Văn Huy"}]
+}
+```
+
+Preview trả 200: Trip/Stop IDs, `boardingTime`, `alightingTime`, `contactFullName`,
+`contactEmail`, `contactPhone`, danh sách ghế gồm ID/label/travellerName/fareAmountVnd,
+`totalAmountVnd`, `serverTime`. Giá và liên hệ lấy từ backend; không ghi Booking/hold.
+
+Confirm dùng cùng JSON, thêm `expectedTotalAmountVnd` nguyên VND và header
+`Idempotency-Key: <UUID của lần xác nhận>`, gọi `POST /api/v1/bookings`.
+Lần đầu trả 201 với `bookingId`, `bookingReference`, `status: Pending`,
+`totalAmountVnd`, `serverTime`, `expiresAt`. Reference là `BK-` + Booking UUID
+bỏ dấu gạch nối, viết hoa. Không phát vé hoặc mở thanh toán tại bước này.
+
+- Chỉ nhận 1–6 ghế khác nhau, tên không trắng; UUID và JSON phải đúng kiểu.
+- Preview: read-only REQUIRED/REPEATABLE_READ, một asOf UTC microsecond.
+- Confirm: REQUIRED/READ_COMMITTED; port khóa Trip rồi Vehicle hiện tại trong cùng
+  DataSource/transaction, giữ đến commit. Đọc lại facts/giá/allocations sau khóa.
+  A01 deactivate và các thay đổi Trip phải dùng protocol tương thích.
+- Booking, ghế, allocations và key được ghi nguyên tử; thời điểm bắt đầu hold lấy
+  sau khóa, ngay trước ghi; expiry = thời điểm đó + 10 phút. Đây không phải timestamp commit DB.
+- Contact, giờ lên/xuống, nhãn ghế và giá là snapshots. Không giả snapshot liên hệ
+  quá khứ khi nâng cấp dữ liệu PA4.
+- Cùng account/key/payload trả 201 với Booking/trạng thái hiện tại và expiry cũ,
+  kể cả Booking đã Expired/Cancelled/Confirmed. Không tạo hoặc gia hạn hold.
+- Hash bind Trip, Stop, ID/tên ghế đã strip và expected total; thứ tự ghế không đổi
+  định danh request. Key của account khác độc lập. Không có TTL tự xóa key.
+- Pending với expiresAt đã qua vẫn không đủ điều kiện thanh toán, dù cleanup chưa
+  kịp cập nhật status. P08 không thay thế bước xác minh lại của P09.
+- Mọi response P08 có Cache-Control no-store; lỗi không lộ SQL, hash hoặc dữ liệu người khác.
+
+| HTTP | Code |
+|---|---|
+| 400 | INVALID_REQUEST: thiếu/sai key, UUID, JSON hoặc expected total |
+| 401 / 403 | UNAUTHENTICATED / ACCESS_DENIED theo session/role; CSRF giữ security hiện có |
+| 404 | TRIP_NOT_FOUND |
+| 422 | INVALID_SELECTION, SEAT_NOT_IN_LAYOUT, STOP_NOT_SERVED, INVALID_SEGMENT, CONTACT_DETAILS_INCOMPLETE |
+| 409 | PRICE_CHANGED, SEAT_CONFLICT, TRIP_NOT_BOOKABLE, ESSENTIAL_DATA_INCOMPLETE, IDEMPOTENCY_CONFLICT |
+| 503 | BOOKING_UNAVAILABLE |
+| 500 | INTERNAL_ERROR |
+
+Error envelope: `{code, message, fieldErrors}`. Không tự retry bằng key mới khi mất
+response; dùng lại payload/key cũ. Khi người dùng chủ động đổi nội dung thì bắt đầu
+lần xác nhận mới.
+
+### Thứ tự ghép và bàn giao
+
+1. Trung Hiếu bàn giao port contact và cấp version migration; Phương bàn giao
+   facts + khóa Trip/Vehicle. Dùng cùng DataSource/transaction; không mở POST công khai.
+2. Ghép prerequisites đã merge từ main, kích hoạt migration chính thức và adapter thật.
+3. Khi FE #30 có trên main: thêm key trong BookingDraftProvider bằng crypto.randomUUID(),
+   giữ qua lỗi mạng/CSRF retry, xóa khi logout/đổi account; không lưu PII vào localStorage.
+   Mở rộng status response thành Pending/Confirmed/Expired/Cancelled, xử lý
+   IDEMPOTENCY_CONFLICT, chỉ đi tiếp P09 nếu Pending và chưa tới expiry.
+4. Hoàng nối P07 → preview → confirm; Phương review dữ liệu/khóa, Trung Hiếu review
+   migration/security. Đức Hiếu nhận reference/contact snapshots; Ticket/Payment
+   chưa có trong CTMS-17.
+
+Chưa chạy login/FE E2E hoặc P08 với hai mẫu xe PA5 do các prerequisites chưa có
+trên main. Test inputs chỉ nằm trong tests: contact/giá giả lập; facts layout P3
+và khóa PostgreSQL được dùng để kiểm tra hợp đồng, không phải adapter P08 thật.
+
+### Kiểm tra và ca nghiệm thu
+
+Các test mới: BookingSelectionTests, BookingHoldServiceTests,
+BookingHoldControllerTests, BookingHoldIT. IT dùng PostgreSQL 16/schema
+booking_p08_test riêng; thread đồng bộ bằng latch, Clock kiểm soát, không sleep.
+
+```bash
+docker compose -p team11-huy-ctms17-test -f compose.test.yaml run --rm backend-test
+docker compose -p team11-huy-ctms17-test -f compose.test.yaml down
+```
+
+Kết quả thực tế ngày 05/12/2026, source chưa commit trên base `f0252e6`:
+full Docker backend verify **610/610 PASS** (315 Surefire + 295 Failsafe), 0 failures,
+0 errors, 0 skipped, BUILD SUCCESS. Riêng tests P08 mới: 16 unit/MVC + 7 PostgreSQL IT.
+Có review độc lập; đã sửa và kiểm chứng lỗi retry khi contact tài khoản đổi sau khi
+Booking được tạo. Lượt full verify sau sửa là bằng chứng cho source cuối.
+Log giữ ngoài repo tại `/tmp/ctms17-final-verify-after-review.log`; XML trong
+`src/backend/target/surefire-reports/` và `failsafe-reports/`, không commit outputs.
+FE checks chưa chạy vì không sửa FE; các file P08 cần sửa chưa có trên main.
+
+| Ca | Dữ liệu/bước chạy trên bản tích hợp | Expected | Actual / Status / Tester / Tested date |
+|---|---|---|---|
+| P08-01 | Passenger đăng nhập; chọn 2 ghế FREE cùng Segment; preview rồi confirm và gửi lại cùng key | Preview không ghi; 201 Pending, đủ 2 Hold, tổng đúng; retry 201 cùng ID/expiry | Chưa chạy tích hợp; không dùng unit tests thay nghiệm thu |
+| P08-02 | Preview; đổi giá leg tại môi trường QA theo công cụ Trip; confirm giá cũ | 409 PRICE_CHANGED, không có Booking/hold mới; xem lại rồi xác nhận được | Chưa chạy tích hợp |
+| P08-03 | Hai Passenger giữ cùng ghế trên Segment giao nhau; gửi đồng thời; thử lại sau expiry | Một 201, một 409 SEAT_CONFLICT; sau expiry ghế có thể giữ lại dù job trễ | Chưa chạy tích hợp |
+| P08-04 | Chạy P07/P08 với 16 và 34 ghế, gửi ID ghế xe còn lại, deactivate trước confirm | Layout đúng xe; ghế sai bị từ chối; inactive chặn tạo mới, giữ Booking cũ | Chưa chạy tích hợp |
+
+Khi chạy các ca trên, ghi commit tích hợp, actual, Pass/Fail, người chạy, ngày,
+minh chứng và link lỗi nếu có. Chưa commit/push/mở PR hoặc đổi trạng thái Jira.
+
+
+## CTMS-17 — đồng bộ replay P08 trả 201 (08/12/2026)
+
+Theo review leader trên PR #26, `POST /api/v1/bookings` trả **201 cả tạo mới lẫn
+retry cùng account/key/payload**. Response vẫn giữ Booking ID/reference và expiry
+ban đầu, trả trạng thái Booking hiện tại; không tạo Booking/hold khác hoặc gia hạn.
+Khác payload với cùng key tiếp tục trả `409 IDEMPOTENCY_CONFLICT`.
+`POST .../payment-attempts` của P09 vẫn trả 201 lần đầu, 200 khi replay.
+
+Đã sửa controller, kỳ vọng API/tests và hướng dẫn P08 trong README này. Không đổi
+service giữ ghế, schema, transaction, Trip/Identity hay frontend. Hoàng cần đồng bộ
+FE P08 theo status 201; vẫn giữ cùng key/payload qua lỗi mạng hoặc refresh CSRF.
+
+Kiểm chứng trên Java 21/PostgreSQL 16 riêng, project `team11-huy-ctms17-test`:
+
+- RED: test replay nhận 200 trong khi kỳ vọng 201.
+- GREEN: **24 tests PASS**: 16 unit (controller/service/selection) + 8 PostgreSQL IT,
+  không failure/error/skip. IT mới gọi qua HTTP MVC/security filters thật, xác nhận
+  mới/retry/Expired đều 201, cùng ID/expiry, DB chỉ một Booking/ghế/allocation và
+  payload khác trả 409. Các ca concurrency, rollback và expiry P08 hiện có vẫn pass.
+- Lệnh mục tiêu: `sh ./mvnw -B -ntp -Dtest=BookingHoldControllerTests,BookingHoldServiceTests,BookingSelectionTests -Dit.test=BookingHoldIT test-compile surefire:test failsafe:integration-test failsafe:verify`.
+  Lượt chạy dùng Maven cache và settings Central ngoài repo như checkpoint P06.
+- Minh chứng ngoài source: `/tmp/ctms17-replay-fix/red.log`, `green.log`.
+  Không chạy lại full backend hoặc FE cho thay đổi response nhỏ này; số 721 phía trên
+  là checkpoint trước sửa replay, không được báo thành kết quả mới.
+
+Còn chờ port Trip/contact Identity, version migration và ghép session/FE thật như
+đã liệt kê. Phiên HTTP trong IT dùng authentication test; chưa nghiệm thu P02/P08 E2E.
+Kết quả trên là checkpoint trước khi tách PR; xem mô tả PR để biết kiểm chứng trên nhánh tách.
