@@ -654,7 +654,7 @@ PaymentTrips khóa theo protocol chung và trả trạng thái Trip không đán
 với hủy chuyến; Đức Hiếu rà ticketCode/status/schema trước ghép S02/S03. Ticket dùng
 `TK-` + UUID uppercase không dấu gạch, trạng thái Valid/CheckedIn/Cancelled; đây là
 contract đề xuất của P09, chưa tuyên bố đã nối Staff adapter. Hoàng nhận API để ghép UI.
-Ở checkpoint CTMS-18 chưa có P10; bản CTMS-20 bên dưới bổ sung P10/hook S04. Chưa làm UI, API check-in hoặc chuyển tiền hoàn; chưa chạy merchant Sandbox thật.
+Ở checkpoint CTMS-18 chưa có P10; nhánh CTMS-20 bổ sung riêng P10/hook S04. Chưa làm UI, API check-in hoặc chuyển tiền hoàn; chưa chạy merchant Sandbox thật.
 
 Tài liệu provider: https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html và
 https://sandbox.vnpayment.vn/apis/docs/truy-van-hoan-tien/querydr%26refund.html.
