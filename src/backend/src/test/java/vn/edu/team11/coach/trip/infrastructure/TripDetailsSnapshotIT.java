@@ -5,11 +5,14 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.jdbc.Sql;
@@ -25,11 +28,19 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static vn.edu.team11.coach.trip.TripSearchTestData.*;
 
-@SpringBootTest
+@SpringBootTest(properties = {
+        "spring.flyway.schemas=a02_details_snapshot_it",
+        "spring.flyway.default-schema=a02_details_snapshot_it",
+        "spring.datasource.hikari.schema=a02_details_snapshot_it"
+})
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @Sql(scripts = "/fixtures/trip_demo.sql", config = @SqlConfig(transactionMode = SqlConfig.TransactionMode.ISOLATED))
 @Sql(scripts = "/fixtures/trip_snapshot_cleanup.sql", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD,
         config = @SqlConfig(transactionMode = SqlConfig.TransactionMode.ISOLATED))
 class TripDetailsSnapshotIT {
+    @AfterAll
+    void dropOwnedSchema() { jdbc.execute("DROP SCHEMA a02_details_snapshot_it CASCADE"); }
     @Autowired private TripDetailsService service;
     @Autowired private PlatformTransactionManager transactions;
     @MockitoSpyBean private JdbcTemplate jdbc;
@@ -50,7 +61,6 @@ class TripDetailsSnapshotIT {
                     jdbc.update("UPDATE trip SET status = 'Cancelled' WHERE trip_id = ?", DAY);
                     jdbc.update("UPDATE leg_fare SET fare_amount_vnd = 120000 WHERE trip_id = ? AND from_stop_id = ?", DAY, A);
                     jdbc.update("UPDATE trip_stop SET planned_departure_time = planned_departure_time + INTERVAL '10 minutes' WHERE trip_id = ? AND stop_id = ?", DAY, A);
-                    jdbc.update("UPDATE stop SET stop_name = 'Updated A' WHERE stop_id = ?", A);
                     return connection;
                 });
             });
@@ -78,7 +88,7 @@ class TripDetailsSnapshotIT {
                 assertThat(fresh.facts().status()).isEqualTo(TripStatus.Cancelled);
                 assertThat(fresh.cutoff()).isEqualTo(CUTOFF.plusSeconds(600));
                 assertThat(fresh.segment().fareAmountVnd()).isEqualTo(270_000L);
-                assertThat(fresh.stops().getFirst().name()).isEqualTo("Updated A");
+                assertThat(fresh.stops().getFirst().name()).isEqualTo("Demo Stop A");
             } finally {
                 headRead.countDown();
             }

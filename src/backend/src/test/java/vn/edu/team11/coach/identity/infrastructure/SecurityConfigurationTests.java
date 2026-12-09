@@ -32,6 +32,18 @@ class SecurityConfigurationTests {
     private MockMvc mvc;
 
     @Test
+    void adminRoutePathsRequireAdministratorAndWritesStillRequireCsrf() throws Exception {
+        mvc.perform(get("/api/v1/admin/routes"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/admin/stops").with(user("passenger").roles("PASSENGER")))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/admin/routes").with(user("staff").roles("STAFF")))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/admin/routes").with(user("admin").roles("ADMINISTRATOR")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void anonymousClientCanObtainCsrfTokenBeforeLogin() throws Exception {
         mvc.perform(get("/api/session/csrf"))
                 .andExpect(status().isOk())

@@ -3,8 +3,14 @@ import { DetailsPage, HomePage, ResultsPage, SeatsPage } from './features/journe
 import { JourneyIcon } from './features/journey/JourneyIcon'
 import { useJourneyState } from './features/journey/useJourneyState'
 import './features/journey/journey.css'
+import { AdminRouteStopPage } from './features/admin/AdminRouteStopPage'
 
 function App() {
+  if (window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/')) return <AdminRouteStopPage />
+  return <JourneyApp />
+}
+
+function JourneyApp() {
   const journey = useJourneyState()
   const main = useRef<HTMLElement>(null)
   useEffect(() => { main.current?.focus() }, [journey.page])

@@ -12,10 +12,13 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.jdbc.SqlConfig;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -25,13 +28,21 @@ import org.springframework.transaction.support.TransactionTemplate;
 import vn.edu.team11.coach.trip.contract.TripQueryPort;
 
 /** Tests the Trip adapter's participation in a caller snapshot, not Booking integration. */
-@SpringBootTest
+@SpringBootTest(properties = {
+        "spring.flyway.schemas=a02_query_snapshot_it",
+        "spring.flyway.default-schema=a02_query_snapshot_it",
+        "spring.datasource.hikari.schema=a02_query_snapshot_it"
+})
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @Sql(scripts = "/fixtures/trip_demo.sql",
         config = @SqlConfig(transactionMode = SqlConfig.TransactionMode.ISOLATED))
 @Sql(scripts = "/fixtures/trip_snapshot_cleanup.sql",
         executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD,
         config = @SqlConfig(transactionMode = SqlConfig.TransactionMode.ISOLATED))
 class PostgresTripQuerySnapshotIT {
+    @AfterAll
+    void dropOwnedSchema() { jdbc.execute("DROP SCHEMA a02_query_snapshot_it CASCADE"); }
 
     private static final UUID TRIP = UUID.fromString("11111111-1111-4111-8111-111111111111");
     private static final UUID STOP_A = UUID.fromString("22222222-2222-4222-8222-222222222222");
