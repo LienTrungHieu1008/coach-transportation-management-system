@@ -20,6 +20,7 @@ tags:
   - name: Availability
     description: Booking & Payment; owner Nhat Huy; Trip facts via published port.
   - name: Payment
+  - name: BookingHistory
 paths:
   /stops:
     get:
@@ -605,6 +606,114 @@ paths:
           $ref: '#/components/responses/PaymentError'
           description: INTERNAL_ERROR
 
+  /bookings:
+    get:
+      tags:
+      - BookingHistory
+      operationId: getOwnedBookings
+      summary: Read owned Booking history
+      x-use-cases:
+      - UC-P06
+      security:
+      - PassengerSession: []
+      description: Passenger only. Read-only REPEATABLE_READ; no gateway call, cleanup
+        or status change. Unknown or repeated query parameters are rejected. Snapshot
+        fare and boarding/alighting times are preserved.
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          default: 0
+      - name: size
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      responses:
+        '200':
+          description: Verified owned records; empty history is distinct from retrieval
+            failure
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingHistoryPage'
+        '400':
+          $ref: '#/components/responses/HistoryError'
+          description: INVALID_REQUEST
+        '401':
+          $ref: '#/components/responses/HistoryError'
+          description: UNAUTHENTICATED or LOGIN_REQUIRED
+        '403':
+          $ref: '#/components/responses/HistoryError'
+          description: ACCESS_DENIED
+        '404':
+          $ref: '#/components/responses/HistoryError'
+          description: 'BOOKING_INACCESSIBLE: same result for missing and non-owned
+            Booking'
+        '503':
+          $ref: '#/components/responses/HistoryError'
+          description: BOOKING_HISTORY_UNAVAILABLE
+        '500':
+          $ref: '#/components/responses/HistoryError'
+          description: INTERNAL_ERROR
+  /bookings/{bookingId}:
+    get:
+      tags:
+      - BookingHistory
+      operationId: getOwnedBooking
+      summary: Read owned Booking and electronic tickets
+      x-use-cases:
+      - UC-P06
+      security:
+      - PassengerSession: []
+      description: Passenger only. Read-only REPEATABLE_READ; no gateway call, cleanup
+        or status change. Unknown or repeated query parameters are rejected. Snapshot
+        fare and boarding/alighting times are preserved.
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: Verified owned records; empty history is distinct from retrieval
+            failure
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingHistoryDetail'
+        '400':
+          $ref: '#/components/responses/HistoryError'
+          description: INVALID_REQUEST
+        '401':
+          $ref: '#/components/responses/HistoryError'
+          description: UNAUTHENTICATED or LOGIN_REQUIRED
+        '403':
+          $ref: '#/components/responses/HistoryError'
+          description: ACCESS_DENIED
+        '404':
+          $ref: '#/components/responses/HistoryError'
+          description: 'BOOKING_INACCESSIBLE: same result for missing and non-owned
+            Booking'
+        '503':
+          $ref: '#/components/responses/HistoryError'
+          description: BOOKING_HISTORY_UNAVAILABLE
+        '500':
+          $ref: '#/components/responses/HistoryError'
+          description: INTERNAL_ERROR
+
 components:
   securitySchemes:
     PassengerSession:
@@ -739,6 +848,15 @@ components:
             fieldErrors: []
     PaymentError:
       description: P09 browser error; no internal provider, SQL or contact data.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    HistoryError:
+      description: Booking history error; no private details, SQL or gateway data.
       headers:
         Cache-Control:
           $ref: '#/components/headers/NoStore'
@@ -1287,3 +1405,221 @@ components:
         status:
           type: string
           const: CHECK_PAYMENT_STATUS
+    BookingHistoryDetail:
+      type: object
+      required:
+      - booking
+      - seats
+      - refunds
+      - reconciliation
+      - serverTime
+      properties:
+        booking:
+          $ref: '#/components/schemas/BookingHistorySummary'
+        seats:
+          type: array
+          items:
+            $ref: '#/components/schemas/BookingHistorySeat'
+        refunds:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentRefund'
+        reconciliation:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentReview'
+        serverTime:
+          type: string
+          format: date-time
+      additionalProperties: false
+    BookingHistoryPage:
+      type: object
+      required:
+      - items
+      - page
+      - size
+      - totalItems
+      - serverTime
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BookingHistorySummary'
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalItems:
+          type: integer
+          format: int64
+          minimum: 0
+        serverTime:
+          type: string
+          format: date-time
+      additionalProperties: false
+    BookingHistorySeat:
+      type: object
+      required:
+      - physicalSeatId
+      - label
+      - travellerName
+      - fareAmountVnd
+      - ticket
+      properties:
+        physicalSeatId:
+          $ref: '#/components/schemas/Uuid'
+        label:
+          type: string
+        travellerName:
+          type: string
+        fareAmountVnd:
+          type: integer
+          format: int64
+          minimum: 0
+        ticket:
+          anyOf:
+          - $ref: '#/components/schemas/BookingHistoryTicket'
+          - type: 'null'
+      additionalProperties: false
+    BookingHistorySummary:
+      type: object
+      required:
+      - bookingId
+      - bookingReference
+      - bookingStatus
+      - tripId
+      - journey
+      - boardingTime
+      - alightingTime
+      - seatCount
+      - totalAmountVnd
+      - createdAt
+      - expiresAt
+      - paymentStatus
+      - refundStatuses
+      - reconciliationStatuses
+      properties:
+        bookingId:
+          $ref: '#/components/schemas/Uuid'
+        bookingReference:
+          type: string
+        bookingStatus:
+          type: string
+          enum:
+          - Pending
+          - Confirmed
+          - Expired
+          - Cancelled
+        tripId:
+          $ref: '#/components/schemas/Uuid'
+        journey:
+          $ref: '#/components/schemas/BookingJourney'
+        boardingTime:
+          type: string
+          format: date-time
+          description: Stored boarding time rendered with Asia/Ho_Chi_Minh offset; selected
+            Stop date.
+        alightingTime:
+          type: string
+          format: date-time
+        seatCount:
+          type: integer
+          minimum: 1
+          maximum: 6
+        totalAmountVnd:
+          type: integer
+          format: int64
+          minimum: 0
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        paymentStatus:
+          anyOf:
+          - type: string
+            enum:
+            - Pending
+            - Unknown
+            - Succeeded
+            - Failed
+            - Cancelled
+          - type: 'null'
+        refundStatuses:
+          type: array
+          items:
+            type: string
+            enum:
+            - NotRequired
+            - Pending
+            - Completed
+            - Failed
+        reconciliationStatuses:
+          type: array
+          items:
+            type: string
+            enum:
+            - NotRequired
+            - ReviewRequired
+            - Resolved
+      additionalProperties: false
+    BookingHistoryTicket:
+      type: object
+      required:
+      - ticketCode
+      - status
+      - issuedAt
+      - checkedInAt
+      properties:
+        ticketCode:
+          type: string
+        status:
+          type: string
+          enum:
+          - Valid
+          - CheckedIn
+          - Cancelled
+        issuedAt:
+          type: string
+          format: date-time
+        checkedInAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+      additionalProperties: false
+    BookingJourney:
+      type: object
+      required:
+      - key
+      - routeName
+      - fromStopName
+      - toStopName
+      properties:
+        key:
+          $ref: '#/components/schemas/BookingJourneyKey'
+        routeName:
+          type: string
+        fromStopName:
+          type: string
+        toStopName:
+          type: string
+      additionalProperties: false
+    BookingJourneyKey:
+      type: object
+      required:
+      - tripId
+      - fromStopId
+      - toStopId
+      properties:
+        tripId:
+          $ref: '#/components/schemas/Uuid'
+        fromStopId:
+          $ref: '#/components/schemas/Uuid'
+        toStopId:
+          $ref: '#/components/schemas/Uuid'
+      additionalProperties: false
