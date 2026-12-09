@@ -15,12 +15,12 @@ servers:
     description: Same-origin API; local Compose uses http://127.0.0.1:8088.
 security: []
 tags:
+  - name: BookingHistory
   - name: Trip
     description: Trip & Operations; owner Minh Phuong.
   - name: Availability
     description: Booking & Payment; owner Nhat Huy; Trip facts via published port.
   - name: Payment
-  - name: BookingHistory
 paths:
   /stops:
     get:
@@ -241,6 +241,114 @@ paths:
           $ref: '#/components/responses/AvailabilityUnavailable'
         '500':
           $ref: '#/components/responses/InternalError'
+  /bookings:
+    get:
+      tags:
+      - BookingHistory
+      operationId: getOwnedBookings
+      summary: Read owned Booking history
+      x-use-cases:
+      - UC-P06
+      security:
+      - PassengerSession: []
+      description: Passenger only. Read-only REPEATABLE_READ; no gateway call, cleanup
+        or status change. Unknown or repeated query parameters are rejected. Snapshot
+        fare and boarding/alighting times are preserved.
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          default: 0
+      - name: size
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      responses:
+        '200':
+          description: Verified owned records; empty history is distinct from retrieval
+            failure
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingHistoryPage'
+        '400':
+          $ref: '#/components/responses/HistoryError'
+          description: INVALID_REQUEST
+        '401':
+          $ref: '#/components/responses/HistoryError'
+          description: UNAUTHENTICATED or LOGIN_REQUIRED
+        '403':
+          $ref: '#/components/responses/HistoryError'
+          description: ACCESS_DENIED
+        '404':
+          $ref: '#/components/responses/HistoryError'
+          description: 'BOOKING_INACCESSIBLE: same result for missing and non-owned
+            Booking'
+        '503':
+          $ref: '#/components/responses/HistoryError'
+          description: BOOKING_HISTORY_UNAVAILABLE
+        '500':
+          $ref: '#/components/responses/HistoryError'
+          description: INTERNAL_ERROR
+  /bookings/{bookingId}:
+    get:
+      tags:
+      - BookingHistory
+      operationId: getOwnedBooking
+      summary: Read owned Booking and electronic tickets
+      x-use-cases:
+      - UC-P06
+      security:
+      - PassengerSession: []
+      description: Passenger only. Read-only REPEATABLE_READ; no gateway call, cleanup
+        or status change. Unknown or repeated query parameters are rejected. Snapshot
+        fare and boarding/alighting times are preserved.
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: Verified owned records; empty history is distinct from retrieval
+            failure
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingHistoryDetail'
+        '400':
+          $ref: '#/components/responses/HistoryError'
+          description: INVALID_REQUEST
+        '401':
+          $ref: '#/components/responses/HistoryError'
+          description: UNAUTHENTICATED or LOGIN_REQUIRED
+        '403':
+          $ref: '#/components/responses/HistoryError'
+          description: ACCESS_DENIED
+        '404':
+          $ref: '#/components/responses/HistoryError'
+          description: 'BOOKING_INACCESSIBLE: same result for missing and non-owned
+            Booking'
+        '503':
+          $ref: '#/components/responses/HistoryError'
+          description: BOOKING_HISTORY_UNAVAILABLE
+        '500':
+          $ref: '#/components/responses/HistoryError'
+          description: INTERNAL_ERROR
+
   /bookings/{bookingId}/payment-attempts:
     post:
       tags:
@@ -604,114 +712,6 @@ paths:
           description: PAYMENT_UNAVAILABLE
         '500':
           $ref: '#/components/responses/PaymentError'
-          description: INTERNAL_ERROR
-
-  /bookings:
-    get:
-      tags:
-      - BookingHistory
-      operationId: getOwnedBookings
-      summary: Read owned Booking history
-      x-use-cases:
-      - UC-P06
-      security:
-      - PassengerSession: []
-      description: Passenger only. Read-only REPEATABLE_READ; no gateway call, cleanup
-        or status change. Unknown or repeated query parameters are rejected. Snapshot
-        fare and boarding/alighting times are preserved.
-      parameters:
-      - name: page
-        in: query
-        schema:
-          type: integer
-          minimum: 0
-          maximum: 2147483647
-          default: 0
-      - name: size
-        in: query
-        schema:
-          type: integer
-          minimum: 1
-          maximum: 100
-          default: 20
-      responses:
-        '200':
-          description: Verified owned records; empty history is distinct from retrieval
-            failure
-          headers:
-            Cache-Control:
-              $ref: '#/components/headers/NoStore'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/BookingHistoryPage'
-        '400':
-          $ref: '#/components/responses/HistoryError'
-          description: INVALID_REQUEST
-        '401':
-          $ref: '#/components/responses/HistoryError'
-          description: UNAUTHENTICATED or LOGIN_REQUIRED
-        '403':
-          $ref: '#/components/responses/HistoryError'
-          description: ACCESS_DENIED
-        '404':
-          $ref: '#/components/responses/HistoryError'
-          description: 'BOOKING_INACCESSIBLE: same result for missing and non-owned
-            Booking'
-        '503':
-          $ref: '#/components/responses/HistoryError'
-          description: BOOKING_HISTORY_UNAVAILABLE
-        '500':
-          $ref: '#/components/responses/HistoryError'
-          description: INTERNAL_ERROR
-  /bookings/{bookingId}:
-    get:
-      tags:
-      - BookingHistory
-      operationId: getOwnedBooking
-      summary: Read owned Booking and electronic tickets
-      x-use-cases:
-      - UC-P06
-      security:
-      - PassengerSession: []
-      description: Passenger only. Read-only REPEATABLE_READ; no gateway call, cleanup
-        or status change. Unknown or repeated query parameters are rejected. Snapshot
-        fare and boarding/alighting times are preserved.
-      parameters:
-      - name: bookingId
-        in: path
-        required: true
-        schema:
-          $ref: '#/components/schemas/Uuid'
-      responses:
-        '200':
-          description: Verified owned records; empty history is distinct from retrieval
-            failure
-          headers:
-            Cache-Control:
-              $ref: '#/components/headers/NoStore'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/BookingHistoryDetail'
-        '400':
-          $ref: '#/components/responses/HistoryError'
-          description: INVALID_REQUEST
-        '401':
-          $ref: '#/components/responses/HistoryError'
-          description: UNAUTHENTICATED or LOGIN_REQUIRED
-        '403':
-          $ref: '#/components/responses/HistoryError'
-          description: ACCESS_DENIED
-        '404':
-          $ref: '#/components/responses/HistoryError'
-          description: 'BOOKING_INACCESSIBLE: same result for missing and non-owned
-            Booking'
-        '503':
-          $ref: '#/components/responses/HistoryError'
-          description: BOOKING_HISTORY_UNAVAILABLE
-        '500':
-          $ref: '#/components/responses/HistoryError'
           description: INTERNAL_ERROR
 
 components:
@@ -1248,163 +1248,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PaymentRefund'
-    PaymentAttempt:
-      type: object
-      additionalProperties: false
-      required:
-      - attemptId
-      - reference
-      - attemptOrdinal
-      - amountVnd
-      - status
-      - expiresAt
-      - checkoutUrl
-      - checkoutMode
-      - created
-      properties:
-        attemptId:
-          $ref: '#/components/schemas/Uuid'
-        reference:
-          type: string
-        attemptOrdinal:
-          type: integer
-          minimum: 1
-          maximum: 3
-        amountVnd:
-          $ref: '#/components/schemas/MoneyVnd'
-        status:
-          type: string
-          enum:
-          - Pending
-          - Succeeded
-          - Failed
-          - Cancelled
-        expiresAt:
-          $ref: '#/components/schemas/Instant'
-        checkoutUrl:
-          type:
-          - string
-          - 'null'
-          format: uri
-        checkoutMode:
-          type: string
-          const: SANDBOX
-        created:
-          type: boolean
-    PaymentAttemptStatus:
-      type: object
-      additionalProperties: false
-      required:
-      - attemptId
-      - reference
-      - attemptOrdinal
-      - amountVnd
-      - status
-      properties:
-        attemptId:
-          $ref: '#/components/schemas/Uuid'
-        reference:
-          type: string
-        attemptOrdinal:
-          type: integer
-          minimum: 1
-          maximum: 3
-        amountVnd:
-          $ref: '#/components/schemas/MoneyVnd'
-        status:
-          type: string
-          enum:
-          - Pending
-          - Succeeded
-          - Failed
-          - Cancelled
-    PaymentRefund:
-      type: object
-      additionalProperties: false
-      required:
-      - refundId
-      - requestedAmountVnd
-      - status
-      properties:
-        refundId:
-          $ref: '#/components/schemas/Uuid'
-        requestedAmountVnd:
-          $ref: '#/components/schemas/MoneyVnd'
-        status:
-          type: string
-          enum:
-          - Pending
-          - Completed
-          - Failed
-    PaymentReview:
-      type: object
-      additionalProperties: false
-      required:
-      - reason
-      - status
-      - affectedAmountVnd
-      properties:
-        reason:
-          type: string
-        status:
-          type: string
-          enum:
-          - ReviewRequired
-          - Resolved
-        affectedAmountVnd:
-          type:
-          - integer
-          - 'null'
-          minimum: 0
-    PaymentTicket:
-      type: object
-      additionalProperties: false
-      required:
-      - ticketId
-      - ticketCode
-      - bookingSeatId
-      - status
-      properties:
-        ticketId:
-          $ref: '#/components/schemas/Uuid'
-        ticketCode:
-          type: string
-          pattern: ^TK-[0-9A-F]{32}$
-        bookingSeatId:
-          $ref: '#/components/schemas/Uuid'
-        status:
-          type: string
-          enum:
-          - Valid
-          - CheckedIn
-          - Cancelled
-    VnpayAcknowledgement:
-      type: object
-      additionalProperties: false
-      required:
-      - RspCode
-      - Message
-      properties:
-        RspCode:
-          type: string
-          enum:
-          - '00'
-          - '02'
-          - '01'
-          - '04'
-          - '97'
-          - '99'
-        Message:
-          type: string
-    VnpayReturn:
-      type: object
-      additionalProperties: false
-      required:
-      - status
-      properties:
-        status:
-          type: string
-          const: CHECK_PAYMENT_STATUS
     BookingHistoryDetail:
       type: object
       required:
@@ -1623,3 +1466,161 @@ components:
         toStopId:
           $ref: '#/components/schemas/Uuid'
       additionalProperties: false
+
+    PaymentAttempt:
+      type: object
+      additionalProperties: false
+      required:
+      - attemptId
+      - reference
+      - attemptOrdinal
+      - amountVnd
+      - status
+      - expiresAt
+      - checkoutUrl
+      - checkoutMode
+      - created
+      properties:
+        attemptId:
+          $ref: '#/components/schemas/Uuid'
+        reference:
+          type: string
+        attemptOrdinal:
+          type: integer
+          minimum: 1
+          maximum: 3
+        amountVnd:
+          $ref: '#/components/schemas/MoneyVnd'
+        status:
+          type: string
+          enum:
+          - Pending
+          - Succeeded
+          - Failed
+          - Cancelled
+        expiresAt:
+          $ref: '#/components/schemas/Instant'
+        checkoutUrl:
+          type:
+          - string
+          - 'null'
+          format: uri
+        checkoutMode:
+          type: string
+          const: SANDBOX
+        created:
+          type: boolean
+    PaymentAttemptStatus:
+      type: object
+      additionalProperties: false
+      required:
+      - attemptId
+      - reference
+      - attemptOrdinal
+      - amountVnd
+      - status
+      properties:
+        attemptId:
+          $ref: '#/components/schemas/Uuid'
+        reference:
+          type: string
+        attemptOrdinal:
+          type: integer
+          minimum: 1
+          maximum: 3
+        amountVnd:
+          $ref: '#/components/schemas/MoneyVnd'
+        status:
+          type: string
+          enum:
+          - Pending
+          - Succeeded
+          - Failed
+          - Cancelled
+    PaymentRefund:
+      type: object
+      additionalProperties: false
+      required:
+      - refundId
+      - requestedAmountVnd
+      - status
+      properties:
+        refundId:
+          $ref: '#/components/schemas/Uuid'
+        requestedAmountVnd:
+          $ref: '#/components/schemas/MoneyVnd'
+        status:
+          type: string
+          enum:
+          - Pending
+          - Completed
+          - Failed
+    PaymentReview:
+      type: object
+      additionalProperties: false
+      required:
+      - reason
+      - status
+      - affectedAmountVnd
+      properties:
+        reason:
+          type: string
+        status:
+          type: string
+          enum:
+          - ReviewRequired
+          - Resolved
+        affectedAmountVnd:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+    PaymentTicket:
+      type: object
+      additionalProperties: false
+      required:
+      - ticketId
+      - ticketCode
+      - bookingSeatId
+      - status
+      properties:
+        ticketId:
+          $ref: '#/components/schemas/Uuid'
+        ticketCode:
+          type: string
+          pattern: ^TK-[0-9A-F]{32}$
+        bookingSeatId:
+          $ref: '#/components/schemas/Uuid'
+        status:
+          type: string
+          enum:
+          - Valid
+          - CheckedIn
+          - Cancelled
+    VnpayAcknowledgement:
+      type: object
+      additionalProperties: false
+      required:
+      - RspCode
+      - Message
+      properties:
+        RspCode:
+          type: string
+          enum:
+          - '00'
+          - '02'
+          - '01'
+          - '04'
+          - '97'
+          - '99'
+        Message:
+          type: string
+    VnpayReturn:
+      type: object
+      additionalProperties: false
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          const: CHECK_PAYMENT_STATUS

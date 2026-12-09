@@ -541,6 +541,152 @@ Còn chờ port Trip/contact Identity, version migration và ghép session/FE th
 đã liệt kê. Phiên HTTP trong IT dùng authentication test; chưa nghiệm thu P02/P08 E2E.
 Kết quả trên là checkpoint trước khi tách PR; xem mô tả PR để biết kiểm chứng trên nhánh tách.
 
+## CTMS-19 — P06: lịch sử Booking và vé điện tử (08/12/2026)
+
+Checkpoint mới này bổ sung P06 sau checkpoint CTMS-18/20 ở trên. Phạm vi là
+**backend, port và demo HTTP**, chưa gồm giao diện `my-bookings`. P06 không tạo vé,
+không cleanup, không gọi VNPay và không thay trạng thái khi đọc.
+
+### Người nhận bắt đầu từ đâu
+
+1. Đọc hai API dưới đây và schema `BookingHistory*` trong
+   [OpenAPI](../../../../../../../../../../docs/contracts/openapi.yaml).
+2. Dựng demo theo mục P09/P10 phía trên: DB tmpfs riêng, seed Account → Trip → Booking;
+   schema V1–V4 → P08 → P09 → P09 contract upgrade. P06 không thêm DDL/migration.
+3. Dùng phiên Passenger thử nghiệm, tạo Booking và thanh toán qua provider HTTP giả lập.
+4. Gọi danh sách → chi tiết → thử Passenger khác → thử lịch sử rỗng/lỗi đọc.
+5. Hoàng dùng JSON cho slot `my-bookings`; Đức Hiếu rà vé và ba ca P06.
+
+Code chính: [controller](api/BookingHistoryController.java),
+[application](application/BookingHistoryService.java),
+[truy vấn Booking](infrastructure/BookingRepository.java),
+[port](contract/BookingQueryPort.java) và
+[PostgreSQL IT](../../../../../../../test/java/vn/edu/team11/coach/booking/infrastructure/BookingHistoryIT.java).
+
+### API cho Passenger
+
+| API | Kết quả |
+|---|---|
+| `GET /api/v1/bookings?page=0&size=20` | `{items, page, size, totalItems, serverTime}`; chỉ Booking của phiên hiện tại |
+| `GET /api/v1/bookings/{bookingId}` | `{booking, seats, refunds, reconciliation, serverTime}`; toàn bộ ghế/vé của Booking sở hữu |
+
+Danh sách sắp `hold_created_at DESC, booking_id DESC`; page từ 0, size 1–100.
+Từ chối query lạ, tham số lặp, số không hợp lệ và UUID sai bằng `400 INVALID_REQUEST`.
+Không tồn tại và không sở hữu cùng `404 BOOKING_INACCESSIBLE`. Phiên thiếu/hết hạn:
+401 theo security chung; sai role: 403. Lỗi nguồn/DB hoặc thiếu dữ liệu thiết yếu:
+`503 BOOKING_HISTORY_UNAVAILABLE`; lỗi nội bộ khác: `500 INTERNAL_ERROR`.
+Tất cả response của hai GET có `Cache-Control: no-store`, kể cả bị security từ chối.
+Không mở thêm matcher công khai hoặc sửa mã lỗi của Identity.
+
+`booking`/mỗi `items[]` gồm ID/reference, Booking status, Trip và tên hành trình/Stop,
+giờ lên/xuống, số ghế, tổng VND, thời điểm tạo/expiry và trạng thái Payment/Refund/
+Reconciliation riêng. Giờ lên/xuống là snapshot, xuất ISO-8601 với offset Việt Nam
+`+07:00`; ngày lên thuộc Stop đã chọn, không phải mặc định ngày ở Stop đầu tuyến.
+
+`seats[]` gồm `physicalSeatId`, `label`, `travellerName`, `fareAmountVnd`, `ticket`.
+`ticket` là null nếu chưa phát; nếu đã phát gồm `ticketCode`, `status`, `issuedAt`,
+`checkedInAt`. Vé CheckedIn đã dùng; vé Cancelled vẫn giữ mã và lịch sử. Không trả
+Staff ID, thông tin gateway hoặc liên hệ tài khoản qua P06.
+
+Payment summary dùng chung P09: tiền đã xác minh → Succeeded; chưa rõ → Unknown;
+còn lượt chưa kết thúc → Pending; sau đó trạng thái terminal đã lưu; chưa thử → null.
+Không suy Succeeded thành vé hợp lệ. `refundStatuses`/`reconciliationStatuses` là các
+trạng thái thực tế riêng, không có bản ghi tương ứng thì `["NotRequired"]`. Chi tiết
+`refunds`/`reconciliation` giữ từng nghĩa vụ/trường hợp, không gộp tiền dư vào giá vé.
+
+### Cách thử HTTP
+
+Dùng cùng API/provider của demo P09 trên loopback 18089/18090, có thể đổi port bằng
+các biến môi trường Compose hiện có. Phiên dưới đây chỉ có trong test classpath,
+không phải API đăng nhập production. `P09_DEMO_KEY` lấy từ môi trường, không commit.
+
+```bash
+API=http://127.0.0.1:18089
+curl -sS -c /tmp/p06-x.cookies -X POST \
+  -H "X-Demo-Key: $P09_DEMO_KEY" \
+  "$API/__demo/session?accountId=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1"
+curl -sS -c /tmp/p06-y.cookies -X POST \
+  -H "X-Demo-Key: $P09_DEMO_KEY" \
+  "$API/__demo/session?accountId=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2"
+
+curl -i -b /tmp/p06-x.cookies "$API/api/v1/bookings?page=0&size=20"
+curl -i -b /tmp/p06-x.cookies "$API/api/v1/bookings/$BOOKING_ID"
+curl -i -b /tmp/p06-y.cookies "$API/api/v1/bookings/$BOOKING_ID"
+```
+
+Lấy `BOOKING_ID` từ create P08 hoặc `items[]`, không đặt ID mới tùy ý. Tạo/thanh toán
+Booking theo curl P09 phía trên, nhớ CSRF cho các POST. GET P06 không cần CSRF.
+Khách X thấy Booking/vé của X; Y nhận 404 giống UUID không tồn tại; Y chưa có Booking
+nhận `items: []`. Không đăng nhập nhận 401. Query `?size=1&size=2` nhận 400.
+
+Sau khi ghép nhánh CTMS-20, có thể gọi P10 khi preview cho phép rồi đọc lại P06: Booking/
+Ticket Cancelled, mã vé cũ giữ nguyên và nghĩa vụ hoàn riêng. Chọn Trip còn **ít nhất
+12 giờ** tại Stop lên để thử hủy Confirmed. Trong lượt chạy đầu Trip 501 chỉ còn dưới
+12 giờ nên P10 từ chối đúng quy tắc; đã chuyển kịch bản sang Trip 503, không nới policy.
+Dùng control Clock/provider test của P09 để gửi tiền sau expiry: Payment Succeeded,
+không có Ticket mới, có ReviewRequired/Refund Pending. P06 không tự đổi Pending sang
+Expired nếu cleanup chưa chạy.
+
+Reset chỉ DB demo tmpfs theo hướng dẫn P09, không dùng `down -v` hoặc DB phát triển.
+Các điều khiển lỗi/thời gian và adapter đọc chéo bảng chỉ nằm trong tests/demo.
+
+### Port và dependency còn lại
+
+`BookingQueryPort.getOwnedBookingFacts(reference, Requester)` tra reference không
+phân biệt hoa/thường, tự kiểm tra Passenger/ownership. `Requester(accountId, role)` là
+context consumer tạm do backend dựng từ session, không bind JSON. Khi Identity công
+bố context chung, adapter ánh xạ tại ranh giới; không import principal private.
+
+Facts chỉ gồm reference, hành trình/giờ, nhãn ghế và trạng thái riêng. Không trả tên,
+contact, account/session ID, mã/token vé hoặc dữ liệu VNPay. Lỗi có kiểu
+`BookingReadException`: LOGIN_REQUIRED, ACCESS_DENIED, BOOKING_INACCESSIBLE,
+BOOKING_HISTORY_UNAVAILABLE hoặc INVALID_REQUEST. Hoàng hiển thị facts trực tiếp,
+không đưa facts/reference vào Gemini. Method đếm Ticket phục vụ S01 giữ nguyên.
+
+`BookingInputs.HistoryTrips.getHistoryFacts(keys)` nhận các bộ Trip/fromStop/toStop
+đã đọc từ Booking, trả tên hành trình/Stop đã xác minh theo lô, cùng transaction đọc.
+Không dùng điều kiện mở bán P07/P08: Trip Departed/Completed/Cancelled hoặc xe inactive
+vẫn có lịch sử. Production chưa có adapter Trip này: thiếu nguồn trả 503; chỉ lịch sử
+rỗng thật mới trả rỗng. Không lấy giờ/giá hiện tại để vá snapshot cũ bị thiếu.
+
+- **Phương:** bàn giao port lịch sử thật; phần sửa Trip có lịch sử trên CTMS-24 vẫn chờ
+  leader, chưa coi là quyết định được duyệt.
+- **Trung Hiếu:** ghép P02/session và điều phối schema/version; PR #31 `7c6a071` đã sửa
+  field errors và CSRF, task này không triển khai lại phần đó.
+- **Đức Hiếu:** reviewer P06; Ticket/audit dùng chung nền P09 và PR #27, không có nguồn vé thứ hai.
+- **Hoàng:** nối `my-bookings` và nhánh Booking P12; task này chưa nghiệm thu UI/AI.
+
+### Kiểm chứng thực tế
+
+Ngày 08/12/2026; người chạy: Codex automation theo yêu cầu Huy.
+
+- Nhóm `BookingHistoryIT`: **18/18 PASS**, PostgreSQL 16, security filters thật; có
+  ownership, paging, lỗi DB/nguồn/snapshot, overnight, port loại PII và coherent snapshot
+  khi xác nhận/hủy/check-in đồng thời. Gateway mock không có tương tác.
+- Full backend trên snapshot **main `b95dd51` + toàn bộ sửa local**: **721/721 PASS**,
+  gồm 330 unit + 391 integration, 0 failure/error/skip. Nhánh gốc vẫn `CTMS-17-p08-hold-seat`
+  tại `f0252e6`, chưa commit; không merge PR hoặc đổi nhánh để chạy kiểm tra.
+- Lệnh thực tế: Compose project `team11-huy-ctms19-test`, `backend-test`, mount snapshot
+  backend vào `/workspace`, chạy `sh ./mvnw -B -ntp clean verify -DfailIfNoTests=true`.
+  Có `-s /verification-settings.xml -Daether.artifactResolver.simpleLrmInterop=true` ngoài
+  repo để dùng Maven Central/cache test; không đổi pom, dependency hoặc skip tests.
+- OpenAPI: 13 paths, mọi local reference hợp lệ; bốn GET PA4 giữ nguyên cấu trúc.
+
+| Ca | Actual | Kết quả |
+|---|---|---|
+| TC5-P06-01 | Tạo Booking 2 ghế, thanh toán HTTP giả lập, list/detail trả 2 mã vé khác nhau cùng đúng tên/ghế/giờ/giá và trạng thái riêng | Pass — demo |
+| TC5-P06-02 | Passenger khác gọi Booking và UUID thiếu đều nhận cùng 404; anonymous nhận 401 | Pass — demo |
+| TC5-P06-03 | Khách chưa có Booking nhận rỗng; lỗi bảng Ticket trả 503; sau phục hồi đọc lại được. Khoản tiền muộn không hiện Ticket giả | Pass — demo |
+
+Ba ca chạy qua **25 HTTP requests**. Có thêm đọc lại sau hủy: giữ mã vé, Ticket Cancelled,
+Payment Succeeded và Refund Pending. Minh chứng request/response, log và bản snapshot
+nằm ngoài source tại `/tmp/ctms19-evidence/` trên máy chạy; không commit cookie, key hoặc log.
+
+Đây là **backend/API testable**, dùng provider HTTP giả lập, phiên test và adapter Trip
+trong test classpath; không phải nghiệm thu merchant VNPay, P02/Trip adapter production,
+UI P06 hoặc bản tích hợp cuối của nhóm. Chưa đánh dấu CTMS-19 Done, chưa cập nhật Jira,
+commit, push hoặc mở PR. Không chạy FE checks vì không sửa frontend.
+
 ## CTMS-16/18 — API VNPay và P09
 
 Phần P09 hiện có API, JDBC persistence và recovery, phát triển trên working tree
@@ -895,149 +1041,3 @@ khi được giao xuất bản; chưa phải evidence trên GitHub/Jira.
 Mức đạt: **backend/API testable với PostgreSQL và provider HTTP giả lập**.
 Chưa có giao dịch merchant Sandbox/IPN HTTPS thật, production adapters hoặc migration
 được cấp version; chưa đánh dấu tích hợp production hoặc CTMS-18 Done.
-
-## CTMS-19 — P06: lịch sử Booking và vé điện tử (08/12/2026)
-
-Checkpoint mới này bổ sung P06 sau checkpoint CTMS-18/20 ở trên. Phạm vi là
-**backend, port và demo HTTP**, chưa gồm giao diện `my-bookings`. P06 không tạo vé,
-không cleanup, không gọi VNPay và không thay trạng thái khi đọc.
-
-### Người nhận bắt đầu từ đâu
-
-1. Đọc hai API dưới đây và schema `BookingHistory*` trong
-   [OpenAPI](../../../../../../../../../../docs/contracts/openapi.yaml).
-2. Dựng demo theo mục P09/P10 phía trên: DB tmpfs riêng, seed Account → Trip → Booking;
-   schema V1–V4 → P08 → P09 → P09 contract upgrade → P10. P06 không thêm DDL/migration.
-3. Dùng phiên Passenger thử nghiệm, tạo Booking và thanh toán qua provider HTTP giả lập.
-4. Gọi danh sách → chi tiết → thử Passenger khác → thử lịch sử rỗng/lỗi đọc.
-5. Hoàng dùng JSON cho slot `my-bookings`; Đức Hiếu rà vé và ba ca P06.
-
-Code chính: [controller](api/BookingHistoryController.java),
-[application](application/BookingHistoryService.java),
-[truy vấn Booking](infrastructure/BookingRepository.java),
-[port](contract/BookingQueryPort.java) và
-[PostgreSQL IT](../../../../../../../test/java/vn/edu/team11/coach/booking/infrastructure/BookingHistoryIT.java).
-
-### API cho Passenger
-
-| API | Kết quả |
-|---|---|
-| `GET /api/v1/bookings?page=0&size=20` | `{items, page, size, totalItems, serverTime}`; chỉ Booking của phiên hiện tại |
-| `GET /api/v1/bookings/{bookingId}` | `{booking, seats, refunds, reconciliation, serverTime}`; toàn bộ ghế/vé của Booking sở hữu |
-
-Danh sách sắp `hold_created_at DESC, booking_id DESC`; page từ 0, size 1–100.
-Từ chối query lạ, tham số lặp, số không hợp lệ và UUID sai bằng `400 INVALID_REQUEST`.
-Không tồn tại và không sở hữu cùng `404 BOOKING_INACCESSIBLE`. Phiên thiếu/hết hạn:
-401 theo security chung; sai role: 403. Lỗi nguồn/DB hoặc thiếu dữ liệu thiết yếu:
-`503 BOOKING_HISTORY_UNAVAILABLE`; lỗi nội bộ khác: `500 INTERNAL_ERROR`.
-Tất cả response của hai GET có `Cache-Control: no-store`, kể cả bị security từ chối.
-Không mở thêm matcher công khai hoặc sửa mã lỗi của Identity.
-
-`booking`/mỗi `items[]` gồm ID/reference, Booking status, Trip và tên hành trình/Stop,
-giờ lên/xuống, số ghế, tổng VND, thời điểm tạo/expiry và trạng thái Payment/Refund/
-Reconciliation riêng. Giờ lên/xuống là snapshot, xuất ISO-8601 với offset Việt Nam
-`+07:00`; ngày lên thuộc Stop đã chọn, không phải mặc định ngày ở Stop đầu tuyến.
-
-`seats[]` gồm `physicalSeatId`, `label`, `travellerName`, `fareAmountVnd`, `ticket`.
-`ticket` là null nếu chưa phát; nếu đã phát gồm `ticketCode`, `status`, `issuedAt`,
-`checkedInAt`. Vé CheckedIn đã dùng; vé Cancelled vẫn giữ mã và lịch sử. Không trả
-Staff ID, thông tin gateway hoặc liên hệ tài khoản qua P06.
-
-Payment summary dùng chung P09: tiền đã xác minh → Succeeded; chưa rõ → Unknown;
-còn lượt chưa kết thúc → Pending; sau đó trạng thái terminal đã lưu; chưa thử → null.
-Không suy Succeeded thành vé hợp lệ. `refundStatuses`/`reconciliationStatuses` là các
-trạng thái thực tế riêng, không có bản ghi tương ứng thì `["NotRequired"]`. Chi tiết
-`refunds`/`reconciliation` giữ từng nghĩa vụ/trường hợp, không gộp tiền dư vào giá vé.
-
-### Cách thử HTTP
-
-Dùng cùng API/provider của demo P09 trên loopback 18089/18090, có thể đổi port bằng
-các biến môi trường Compose hiện có. Phiên dưới đây chỉ có trong test classpath,
-không phải API đăng nhập production. `P09_DEMO_KEY` lấy từ môi trường, không commit.
-
-```bash
-API=http://127.0.0.1:18089
-curl -sS -c /tmp/p06-x.cookies -X POST \
-  -H "X-Demo-Key: $P09_DEMO_KEY" \
-  "$API/__demo/session?accountId=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1"
-curl -sS -c /tmp/p06-y.cookies -X POST \
-  -H "X-Demo-Key: $P09_DEMO_KEY" \
-  "$API/__demo/session?accountId=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2"
-
-curl -i -b /tmp/p06-x.cookies "$API/api/v1/bookings?page=0&size=20"
-curl -i -b /tmp/p06-x.cookies "$API/api/v1/bookings/$BOOKING_ID"
-curl -i -b /tmp/p06-y.cookies "$API/api/v1/bookings/$BOOKING_ID"
-```
-
-Lấy `BOOKING_ID` từ create P08 hoặc `items[]`, không đặt ID mới tùy ý. Tạo/thanh toán
-Booking theo curl P09 phía trên, nhớ CSRF cho các POST. GET P06 không cần CSRF.
-Khách X thấy Booking/vé của X; Y nhận 404 giống UUID không tồn tại; Y chưa có Booking
-nhận `items: []`. Không đăng nhập nhận 401. Query `?size=1&size=2` nhận 400.
-
-Để thử thêm vòng đời, gọi P10 hiện có khi preview cho phép rồi đọc lại P06: Booking/
-Ticket Cancelled, mã vé cũ giữ nguyên và nghĩa vụ hoàn riêng. Chọn Trip còn **ít nhất
-12 giờ** tại Stop lên để thử hủy Confirmed. Trong lượt chạy đầu Trip 501 chỉ còn dưới
-12 giờ nên P10 từ chối đúng quy tắc; đã chuyển kịch bản sang Trip 503, không nới policy.
-Dùng control Clock/provider test của P09 để gửi tiền sau expiry: Payment Succeeded,
-không có Ticket mới, có ReviewRequired/Refund Pending. P06 không tự đổi Pending sang
-Expired nếu cleanup chưa chạy.
-
-Reset chỉ DB demo tmpfs theo hướng dẫn P09, không dùng `down -v` hoặc DB phát triển.
-Các điều khiển lỗi/thời gian và adapter đọc chéo bảng chỉ nằm trong tests/demo.
-
-### Port và dependency còn lại
-
-`BookingQueryPort.getOwnedBookingFacts(reference, Requester)` tra reference không
-phân biệt hoa/thường, tự kiểm tra Passenger/ownership. `Requester(accountId, role)` là
-context consumer tạm do backend dựng từ session, không bind JSON. Khi Identity công
-bố context chung, adapter ánh xạ tại ranh giới; không import principal private.
-
-Facts chỉ gồm reference, hành trình/giờ, nhãn ghế và trạng thái riêng. Không trả tên,
-contact, account/session ID, mã/token vé hoặc dữ liệu VNPay. Lỗi có kiểu
-`BookingReadException`: LOGIN_REQUIRED, ACCESS_DENIED, BOOKING_INACCESSIBLE,
-BOOKING_HISTORY_UNAVAILABLE hoặc INVALID_REQUEST. Hoàng hiển thị facts trực tiếp,
-không đưa facts/reference vào Gemini. Method đếm Ticket phục vụ S01 giữ nguyên.
-
-`BookingInputs.HistoryTrips.getHistoryFacts(keys)` nhận các bộ Trip/fromStop/toStop
-đã đọc từ Booking, trả tên hành trình/Stop đã xác minh theo lô, cùng transaction đọc.
-Không dùng điều kiện mở bán P07/P08: Trip Departed/Completed/Cancelled hoặc xe inactive
-vẫn có lịch sử. Production chưa có adapter Trip này: thiếu nguồn trả 503; chỉ lịch sử
-rỗng thật mới trả rỗng. Không lấy giờ/giá hiện tại để vá snapshot cũ bị thiếu.
-
-- **Phương:** bàn giao port lịch sử thật; phần sửa Trip có lịch sử trên CTMS-24 vẫn chờ
-  leader, chưa coi là quyết định được duyệt.
-- **Trung Hiếu:** ghép P02/session và điều phối schema/version; PR #31 `7c6a071` đã sửa
-  field errors và CSRF, task này không triển khai lại phần đó.
-- **Đức Hiếu:** reviewer P06; Ticket/audit dùng chung nền P09 và PR #27, không có nguồn vé thứ hai.
-- **Hoàng:** nối `my-bookings` và nhánh Booking P12; task này chưa nghiệm thu UI/AI.
-
-### Kiểm chứng thực tế
-
-Ngày 08/12/2026; người chạy: Codex automation theo yêu cầu Huy.
-
-- Nhóm `BookingHistoryIT`: **18/18 PASS**, PostgreSQL 16, security filters thật; có
-  ownership, paging, lỗi DB/nguồn/snapshot, overnight, port loại PII và coherent snapshot
-  khi xác nhận/hủy/check-in đồng thời. Gateway mock không có tương tác.
-- Full backend trên snapshot **main `b95dd51` + toàn bộ sửa local**: **721/721 PASS**,
-  gồm 330 unit + 391 integration, 0 failure/error/skip. Nhánh gốc vẫn `CTMS-17-p08-hold-seat`
-  tại `f0252e6`, chưa commit; không merge PR hoặc đổi nhánh để chạy kiểm tra.
-- Lệnh thực tế: Compose project `team11-huy-ctms19-test`, `backend-test`, mount snapshot
-  backend vào `/workspace`, chạy `sh ./mvnw -B -ntp clean verify -DfailIfNoTests=true`.
-  Có `-s /verification-settings.xml -Daether.artifactResolver.simpleLrmInterop=true` ngoài
-  repo để dùng Maven Central/cache test; không đổi pom, dependency hoặc skip tests.
-- OpenAPI: 13 paths, mọi local reference hợp lệ; bốn GET PA4 giữ nguyên cấu trúc.
-
-| Ca | Actual | Kết quả |
-|---|---|---|
-| TC5-P06-01 | Tạo Booking 2 ghế, thanh toán HTTP giả lập, list/detail trả 2 mã vé khác nhau cùng đúng tên/ghế/giờ/giá và trạng thái riêng | Pass — demo |
-| TC5-P06-02 | Passenger khác gọi Booking và UUID thiếu đều nhận cùng 404; anonymous nhận 401 | Pass — demo |
-| TC5-P06-03 | Khách chưa có Booking nhận rỗng; lỗi bảng Ticket trả 503; sau phục hồi đọc lại được. Khoản tiền muộn không hiện Ticket giả | Pass — demo |
-
-Ba ca chạy qua **25 HTTP requests**. Có thêm đọc lại sau hủy: giữ mã vé, Ticket Cancelled,
-Payment Succeeded và Refund Pending. Minh chứng request/response, log và bản snapshot
-nằm ngoài source tại `/tmp/ctms19-evidence/` trên máy chạy; không commit cookie, key hoặc log.
-
-Đây là **backend/API testable**, dùng provider HTTP giả lập, phiên test và adapter Trip
-trong test classpath; không phải nghiệm thu merchant VNPay, P02/Trip adapter production,
-UI P06 hoặc bản tích hợp cuối của nhóm. Chưa đánh dấu CTMS-19 Done, chưa cập nhật Jira,
-commit, push hoặc mở PR. Không chạy FE checks vì không sửa frontend.
