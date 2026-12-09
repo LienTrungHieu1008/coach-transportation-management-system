@@ -29,6 +29,7 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, "/api/v1/trips").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/trips/{tripId}").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/trips/{tripId}/seat-availability").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/payments/vnpay/ipn", "/api/v1/payments/vnpay/return").permitAll()
                         .anyRequest().authenticated())
                 .sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .csrf(csrf -> csrf.csrfTokenRepository(tokens))

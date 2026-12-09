@@ -21,6 +21,12 @@ public final class BookingInputs {
         Contact getContact(UUID accountId);
     }
 
+    public interface PaymentTrips {
+        /** Locks Trip then Vehicle until commit; inactive Vehicle must not invalidate an existing hold. */
+        void lockForPayment(UUID tripId);
+        TripStatus paymentStatus(UUID tripId);
+    }
+
     public record TripFacts(TripSeatFacts seatFacts, Instant boardingTime, Instant alightingTime,
                             long fareAmountVndPerSeat) {}
 

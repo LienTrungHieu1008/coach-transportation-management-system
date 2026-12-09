@@ -19,6 +19,7 @@ tags:
     description: Trip & Operations; owner Minh Phuong.
   - name: Availability
     description: Booking & Payment; owner Nhat Huy; Trip facts via published port.
+  - name: Payment
 paths:
   /stops:
     get:
@@ -239,7 +240,378 @@ paths:
           $ref: '#/components/responses/AvailabilityUnavailable'
         '500':
           $ref: '#/components/responses/InternalError'
+  /bookings/{bookingId}/payment-attempts:
+    post:
+      tags:
+      - Payment
+      summary: Create or replay a frozen payment attempt
+      operationId: createPaymentAttempt
+      x-use-cases:
+      - UC-P09
+      security:
+      - PassengerSession: []
+      description: Passenger ownership required. Writes require session CSRF. No amount,
+        account or payment outcome is accepted from the browser.
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Uuid'
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/Uuid'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: []
+              properties: {}
+            example: {}
+      responses:
+        '201':
+          description: New attempt; checkout expiry never exceeds Booking expiry
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentAttempt'
+              example:
+                attemptId: 6c6f4482-2694-49c0-a536-339f84827b29
+                reference: 6c6f4482269449c0a536339f84827b29
+                attemptOrdinal: 1
+                amountVnd: 650000
+                status: Pending
+                expiresAt: '2026-12-08T01:58:34.456187Z'
+                checkoutUrl: https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=EXAMPLE
+                checkoutMode: SANDBOX
+                created: true
+        '200':
+          description: Same Passenger/key/Booking replay; same attempt and original
+            expiry
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentAttempt'
+        '400':
+          $ref: '#/components/responses/PaymentError'
+          description: INVALID_REQUEST
+        '401':
+          $ref: '#/components/responses/PaymentError'
+          description: UNAUTHENTICATED
+        '403':
+          $ref: '#/components/responses/PaymentError'
+          description: ACCESS_DENIED or invalid CSRF
+        '404':
+          $ref: '#/components/responses/PaymentError'
+          description: BOOKING_NOT_FOUND; missing and non-owned Booking have the same
+            result
+        '409':
+          $ref: '#/components/responses/PaymentError'
+          description: IDEMPOTENCY_CONFLICT, BOOKING_NOT_PAYABLE, PAYMENT_PENDING, PAYMENT_ATTEMPTS_EXHAUSTED
+            or PAYMENT_AMOUNT_UNSUPPORTED
+        '503':
+          $ref: '#/components/responses/PaymentError'
+          description: PAYMENT_UNAVAILABLE
+        '500':
+          $ref: '#/components/responses/PaymentError'
+          description: INTERNAL_ERROR
+  /bookings/{bookingId}/payment-status:
+    get:
+      tags:
+      - Payment
+      summary: Read stored Booking, payment, tickets and refund obligations
+      operationId: getBookingPaymentStatus
+      x-use-cases:
+      - UC-P09
+      security:
+      - PassengerSession: []
+      description: Passenger ownership required. Writes require session CSRF. No amount,
+        account or payment outcome is accepted from the browser.
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: Read only; does not call VNPay or cleanup
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingPaymentStatus'
+        '400':
+          $ref: '#/components/responses/PaymentError'
+          description: INVALID_REQUEST
+        '401':
+          $ref: '#/components/responses/PaymentError'
+          description: UNAUTHENTICATED
+        '403':
+          $ref: '#/components/responses/PaymentError'
+          description: ACCESS_DENIED or invalid CSRF
+        '404':
+          $ref: '#/components/responses/PaymentError'
+          description: BOOKING_NOT_FOUND; missing and non-owned Booking have the same
+            result
+        '409':
+          $ref: '#/components/responses/PaymentError'
+          description: IDEMPOTENCY_CONFLICT, BOOKING_NOT_PAYABLE, PAYMENT_PENDING, PAYMENT_ATTEMPTS_EXHAUSTED
+            or PAYMENT_AMOUNT_UNSUPPORTED
+        '503':
+          $ref: '#/components/responses/PaymentError'
+          description: PAYMENT_UNAVAILABLE
+        '500':
+          $ref: '#/components/responses/PaymentError'
+          description: INTERNAL_ERROR
+  /bookings/{bookingId}/payment-reconciliation:
+    post:
+      tags:
+      - Payment
+      summary: Schedule a durable QueryDr check
+      operationId: requestPaymentReconciliation
+      x-use-cases:
+      - UC-P09
+      security:
+      - PassengerSession: []
+      description: Passenger ownership required. Writes require session CSRF. No amount,
+        account or payment outcome is accepted from the browser.
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Uuid'
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: []
+              properties: {}
+            example: {}
+      responses:
+        '202':
+          description: Pending attempt scheduled; recovery worker must be enabled
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+        '400':
+          $ref: '#/components/responses/PaymentError'
+          description: INVALID_REQUEST
+        '401':
+          $ref: '#/components/responses/PaymentError'
+          description: UNAUTHENTICATED
+        '403':
+          $ref: '#/components/responses/PaymentError'
+          description: ACCESS_DENIED or invalid CSRF
+        '404':
+          $ref: '#/components/responses/PaymentError'
+          description: BOOKING_NOT_FOUND; missing and non-owned Booking have the same
+            result
+        '409':
+          $ref: '#/components/responses/PaymentError'
+          description: IDEMPOTENCY_CONFLICT, BOOKING_NOT_PAYABLE, PAYMENT_PENDING, PAYMENT_ATTEMPTS_EXHAUSTED
+            or PAYMENT_AMOUNT_UNSUPPORTED
+        '503':
+          $ref: '#/components/responses/PaymentError'
+          description: PAYMENT_UNAVAILABLE
+        '500':
+          $ref: '#/components/responses/PaymentError'
+          description: INTERNAL_ERROR
+  /payments/vnpay/ipn:
+    get:
+      tags:
+      - Payment
+      operationId: vnpayIpn
+      summary: Verify and durably apply a VNPay notification
+      security: []
+      description: Server-to-server; no browser session needed. All vnp_ parameters
+        participate in verification. 00/02 only after commit. Late/excess money records
+        review and refund obligation without restoring hold. Duplicate scalar values
+        are rejected.
+      parameters:
+      - name: vnp_TmnCode
+        in: query
+        required: true
+        schema:
+          type: string
+        description: Exactly one value; included in provider signature validation.
+      - name: vnp_TxnRef
+        in: query
+        required: true
+        schema:
+          type: string
+        description: Exactly one value; included in provider signature validation.
+      - name: vnp_Amount
+        in: query
+        required: true
+        schema:
+          type: string
+        description: Exactly one value; included in provider signature validation.
+      - name: vnp_ResponseCode
+        in: query
+        required: true
+        schema:
+          type: string
+        description: Exactly one value; included in provider signature validation.
+      - name: vnp_TransactionStatus
+        in: query
+        required: true
+        schema:
+          type: string
+        description: Exactly one value; included in provider signature validation.
+      - name: vnp_SecureHash
+        in: query
+        required: true
+        schema:
+          type: string
+        description: Exactly one value; included in provider signature validation.
+      - name: vnp_TransactionNo
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Required for a successful payment.
+      - name: vnp_PayDate
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Required for a successful payment.
+      responses:
+        '200':
+          description: 'VNPay RspCode: 00 new, 02 already processed, 01 missing, 04
+            amount mismatch, 97 invalid verification, 99 processing unavailable'
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VnpayAcknowledgement'
+              examples:
+                accepted:
+                  value:
+                    RspCode: '00'
+                    Message: Confirm success
+                duplicate:
+                  value:
+                    RspCode: '02'
+                    Message: Already confirmed
+  /payments/vnpay/return:
+    get:
+      tags:
+      - Payment
+      operationId: vnpayReturn
+      summary: Verify redirect only; never confirms or issues tickets
+      security: []
+      parameters:
+      - name: vnp_TmnCode
+        in: query
+        required: true
+        schema:
+          type: string
+        description: Exactly one value; included in provider signature validation.
+      - name: vnp_TxnRef
+        in: query
+        required: true
+        schema:
+          type: string
+        description: Exactly one value; included in provider signature validation.
+      - name: vnp_Amount
+        in: query
+        required: true
+        schema:
+          type: string
+        description: Exactly one value; included in provider signature validation.
+      - name: vnp_ResponseCode
+        in: query
+        required: true
+        schema:
+          type: string
+        description: Exactly one value; included in provider signature validation.
+      - name: vnp_TransactionStatus
+        in: query
+        required: true
+        schema:
+          type: string
+        description: Exactly one value; included in provider signature validation.
+      - name: vnp_SecureHash
+        in: query
+        required: true
+        schema:
+          type: string
+        description: Exactly one value; included in provider signature validation.
+      - name: vnp_TransactionNo
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Required for a successful payment.
+      - name: vnp_PayDate
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Required for a successful payment.
+      responses:
+        '200':
+          description: UI must read authenticated payment-status; no Booking/PII in
+            redirect response
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VnpayReturn'
+        '400':
+          $ref: '#/components/responses/PaymentError'
+          description: INVALID_REQUEST
+        '404':
+          $ref: '#/components/responses/PaymentError'
+          description: BOOKING_NOT_FOUND; missing and non-owned Booking have the same
+            result
+        '503':
+          $ref: '#/components/responses/PaymentError'
+          description: PAYMENT_UNAVAILABLE
+        '500':
+          $ref: '#/components/responses/PaymentError'
+          description: INTERNAL_ERROR
+
 components:
+  securitySchemes:
+    PassengerSession:
+      type: apiKey
+      in: cookie
+      name: SESSION
+      description: Authenticated Passenger; state-changing requests also require X-CSRF-TOKEN.
   headers:
     NoStore:
       description: Do not reuse results as current journey/availability facts.
@@ -365,6 +737,15 @@ components:
             code: INTERNAL_ERROR
             message: The request could not be completed.
             fieldErrors: []
+    PaymentError:
+      description: P09 browser error; no internal provider, SQL or contact data.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
   schemas:
     Uuid:
       type: string
@@ -693,3 +1074,216 @@ components:
               message:
                 type: string
                 minLength: 1
+    BookingPaymentStatus:
+      type: object
+      additionalProperties: false
+      required:
+      - bookingId
+      - bookingStatus
+      - expiresAt
+      - serverTime
+      - paymentStatus
+      - attempts
+      - tickets
+      - reconciliation
+      - refunds
+      properties:
+        bookingId:
+          $ref: '#/components/schemas/Uuid'
+        bookingStatus:
+          type: string
+          enum:
+          - Pending
+          - Confirmed
+          - Expired
+          - Cancelled
+        expiresAt:
+          $ref: '#/components/schemas/Instant'
+        serverTime:
+          $ref: '#/components/schemas/Instant'
+        paymentStatus:
+          type:
+          - string
+          - 'null'
+          enum:
+          - Succeeded
+          - Unknown
+          - Pending
+          - Failed
+          - Cancelled
+          - null
+          description: Verified money wins over later failures; Unknown never permits
+            a parallel attempt. Null only when no attempts exist.
+        attempts:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentAttemptStatus'
+        tickets:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentTicket'
+        reconciliation:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentReview'
+        refunds:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentRefund'
+    PaymentAttempt:
+      type: object
+      additionalProperties: false
+      required:
+      - attemptId
+      - reference
+      - attemptOrdinal
+      - amountVnd
+      - status
+      - expiresAt
+      - checkoutUrl
+      - checkoutMode
+      - created
+      properties:
+        attemptId:
+          $ref: '#/components/schemas/Uuid'
+        reference:
+          type: string
+        attemptOrdinal:
+          type: integer
+          minimum: 1
+          maximum: 3
+        amountVnd:
+          $ref: '#/components/schemas/MoneyVnd'
+        status:
+          type: string
+          enum:
+          - Pending
+          - Succeeded
+          - Failed
+          - Cancelled
+        expiresAt:
+          $ref: '#/components/schemas/Instant'
+        checkoutUrl:
+          type:
+          - string
+          - 'null'
+          format: uri
+        checkoutMode:
+          type: string
+          const: SANDBOX
+        created:
+          type: boolean
+    PaymentAttemptStatus:
+      type: object
+      additionalProperties: false
+      required:
+      - attemptId
+      - reference
+      - attemptOrdinal
+      - amountVnd
+      - status
+      properties:
+        attemptId:
+          $ref: '#/components/schemas/Uuid'
+        reference:
+          type: string
+        attemptOrdinal:
+          type: integer
+          minimum: 1
+          maximum: 3
+        amountVnd:
+          $ref: '#/components/schemas/MoneyVnd'
+        status:
+          type: string
+          enum:
+          - Pending
+          - Succeeded
+          - Failed
+          - Cancelled
+    PaymentRefund:
+      type: object
+      additionalProperties: false
+      required:
+      - refundId
+      - requestedAmountVnd
+      - status
+      properties:
+        refundId:
+          $ref: '#/components/schemas/Uuid'
+        requestedAmountVnd:
+          $ref: '#/components/schemas/MoneyVnd'
+        status:
+          type: string
+          enum:
+          - Pending
+          - Completed
+          - Failed
+    PaymentReview:
+      type: object
+      additionalProperties: false
+      required:
+      - reason
+      - status
+      - affectedAmountVnd
+      properties:
+        reason:
+          type: string
+        status:
+          type: string
+          enum:
+          - ReviewRequired
+          - Resolved
+        affectedAmountVnd:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+    PaymentTicket:
+      type: object
+      additionalProperties: false
+      required:
+      - ticketId
+      - ticketCode
+      - bookingSeatId
+      - status
+      properties:
+        ticketId:
+          $ref: '#/components/schemas/Uuid'
+        ticketCode:
+          type: string
+          pattern: ^TK-[0-9A-F]{32}$
+        bookingSeatId:
+          $ref: '#/components/schemas/Uuid'
+        status:
+          type: string
+          enum:
+          - Valid
+          - CheckedIn
+          - Cancelled
+    VnpayAcknowledgement:
+      type: object
+      additionalProperties: false
+      required:
+      - RspCode
+      - Message
+      properties:
+        RspCode:
+          type: string
+          enum:
+          - '00'
+          - '02'
+          - '01'
+          - '04'
+          - '97'
+          - '99'
+        Message:
+          type: string
+    VnpayReturn:
+      type: object
+      additionalProperties: false
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          const: CHECK_PAYMENT_STATUS
