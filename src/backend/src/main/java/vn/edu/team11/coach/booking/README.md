@@ -895,3 +895,198 @@ khi được giao xuất bản; chưa phải evidence trên GitHub/Jira.
 Mức đạt: **backend/API testable với PostgreSQL và provider HTTP giả lập**.
 Chưa có giao dịch merchant Sandbox/IPN HTTPS thật, production adapters hoặc migration
 được cấp version; chưa đánh dấu tích hợp production hoặc CTMS-18 Done.
+
+## CTMS-20 — Hủy Booking P10 và hook Booking S04
+
+### API, luồng xử lý và chính sách
+
+Hai POST dưới `/api/v1/bookings/{bookingId}`, yêu cầu Passenger sở hữu Booking,
+session và CSRF như P08/P09. Không mở thêm matcher công khai. Mọi response controller
+có `Cache-Control: no-store`; không nhận account, role hoặc số tiền thanh toán từ client.
+
+| API | Request | Response |
+|---|---|---|
+| `/cancellation-preview` | Body trống hoặc `{}` | 200: Booking/reference/status, serverTime, boardingTime, toàn bộ ghế/vé, eligible/reasonCodes, paidFareAmountVnd, refundAmountVnd, cancellationChargeVnd |
+| `/cancel` | Xác nhận và quote expected bên dưới | 200 lần đầu/lặp: Booking Cancelled, cancellationId/cancelledAt/source, snapshot fare/refund/phí, refundStatus và refunds hiện tại |
+
+```json
+{
+  "confirmed": true,
+  "expectedBookingStatus": "Confirmed",
+  "expectedRefundAmountVnd": 270000,
+  "expectedCancellationChargeVnd": 30000
+}
+```
+
+Luồng: session/ownership → đọc preview cùng snapshot → người dùng xác nhận → khóa
+Trip qua port → Booking → Ticket tăng dần → đọc lại và tính tiền phía server → so quote
+→ hủy Booking/vé, release đúng allocations, ghi cancellation/refund → kiểm tra lại thời
+điểm → commit. Không gọi VNPay trong luồng hủy. Preview không ghi hoặc chạy cleanup.
+
+- Pending còn hiệu lực hủy được; chưa thanh toán thì hoàn/phí 0. Đúng expiry đã hết
+  hiệu lực dù status còn Pending vì cleanup chưa chạy. Không gia hạn hold khi hủy.
+- Confirmed cần còn **ít nhất 12 giờ tại Stop lên đã chọn**, không có vé CheckedIn.
+  Giờ hiện tại lấy qua consumer port vận hành, không dùng P07 gate hoặc giờ Stop đầu
+  để thay mốc này; xe inactive không tự cấm hủy Booking.
+- `eligible=false` trong preview vẫn 200 với `BOOKING_EXPIRED`,
+  `CANCELLATION_CUTOFF_PASSED`, `TICKET_ALREADY_CHECKED_IN` hoặc `ALREADY_CANCELLED`.
+  Thiếu dữ liệu để xác minh trả 503, không tạo quote có giá giả.
+- Nếu Pending vừa chuyển Confirmed giữa preview/cancel, trả 409 và yêu cầu xem lại;
+  không tự áp phí 10% mà khách chưa đồng ý. Expected chỉ là điều kiện đối chiếu,
+  không phải số tiền đáng tin. Gửi lại khi đã Cancelled trả kết quả đã lưu, không cần key mới.
+- Chỉ hủy cả Booking. Payment Succeeded vẫn giữ Succeeded; Ticket riêng chuyển Cancelled.
+  Không xóa inbox hoặc dừng đối soát attempt unknown. Tiền tới sau hủy qua P09,
+  không cấp vé và có nghĩa vụ hoàn toàn bộ khoản chưa phục vụ.
+
+| HTTP | Code |
+|---|---|
+| 400 | INVALID_REQUEST — JSON/UUID/kiểu sai, duplicate key, trường lạ, thiếu quote hoặc confirmed không phải true |
+| 401/403 | UNAUTHENTICATED / ACCESS_DENIED / CSRF theo cấu hình chung |
+| 404 | BOOKING_NOT_FOUND — không tồn tại và không thuộc Passenger cùng kết quả |
+| 409 | CANCELLATION_PREVIEW_CHANGED hoặc CANCELLATION_NOT_ALLOWED |
+| 503 | CANCELLATION_UNAVAILABLE — thiếu schema/adapter hoặc dữ liệu không xác minh được |
+| 500 | INTERNAL_ERROR |
+
+### Nguồn tiền và schema proposal
+
+Thứ tự proposal trong DB test/demo: **V1–V4 → P08 → P09 → P09 contract upgrade → P10**.
+P09 gồm `fixtures/booking_p09_schema_proposal.sql` rồi `fixtures/booking_p09_contract_upgrade.sql`; P10 thêm `fixtures/booking_p10_schema_proposal.sql`. Chưa có Flyway version chính thức.
+Không sửa các migration đã chia sẻ; không nạp proposal vào DB phát triển/thật.
+
+- `booking.fulfilled_by_transaction_id` liên kết đúng khoản tiền đã xác nhận Booking/
+  phát vé, được P09 lưu trong cùng transaction. Khoản thành công dư không ghi đè liên kết.
+  Confirmed thiếu nguồn, nguồn sai Booking/amount hoặc thiếu bộ vé hợp lệ trả unavailable;
+  không chọn attempt mới nhất hay suy giá vé bằng tổng tất cả khoản tiền.
+- `booking_cancellation` unique theo Booking, lưu source Passenger/Operator, actor,
+  lý do, thời điểm và snapshot tiền. Hủy lặp không tạo event/refund mới.
+- Hoàn Passenger = `floor((9 × F + 5) / 10)` trên **cả Booking**; implementation chia
+  thương/dư để tránh overflow. Tổng 100.005 → hoàn 90.005, phí 10.000; không làm tròn
+  từng ghế. Quy tắc 12 giờ/90% là nghiệp vụ UC, không cấu hình tùy ý bằng môi trường.
+- RefundRequest chuyển từ unique một row/source sang unique `idempotency_key` của
+  nghĩa vụ. Repository dùng chung cho P09/P10/S04 khóa nguồn tiền, cộng mọi nghĩa vụ
+  Pending/Completed/Failed đã ghi, rồi chỉ thêm phần thiếu tới target; không vượt tiền gốc.
+  Failed vẫn là nghĩa vụ, không được xóa để tạo lại. Completed không bị sửa amount/status.
+- Row hoàn cũ được thêm key `LEGACY:<refundId>`, giữ nguyên tiền/trạng thái. Không
+  backfill nguồn phát vé cho Booking cũ bằng suy đoán. Không có nghĩa vụ thì NotRequired,
+  không tạo row hoàn 0 VND. Không có API thực thi hoặc đánh dấu hoàn tiền xong.
+
+Trong response cancel, `refundAmountVnd`/phí là snapshot của **lần hủy ban đầu**;
+`refunds` gồm cả nghĩa vụ tiền muộn/thừa được P09 ghi sau đó. `refundStatus` là trạng
+thái hiện tại: không row → NotRequired; có Failed → Failed; còn Pending → Pending;
+còn lại → Completed. Cancelled không đồng nghĩa đã chuyển tiền hoàn.
+
+### Hook S04 và phối hợp module
+
+`BookingOperationsPort.cancelForOperatorTripCancellation(tripId, reason, requester)`
+chỉ là port backend, không có HTTP S04 mới.
+
+- Staff đã xác thực; `OperatorRequester` là DTO consumer tạm do backend dựng, không
+  deserialize từ request Passenger và không thay thế contract Identity-owned chính thức.
+- Caller Trip kiểm tra Scheduled, giữ khóa Trip, đổi Trip sang Cancelled rồi gọi hook
+  trong **cùng transaction ghi/DataSource/manager**. Hook MANDATORY, từ chối read-only;
+  kiểm tra lại Trip qua `BookingInputs.CancellationTrips`, không query bảng Trip production.
+- Khóa các Booking theo UUID tăng dần, hủy Pending/Confirmed và release đúng allocations.
+  Hủy cả Ticket CheckedIn nhưng giữ checked_in_at/staff/audit; hoàn 100% nguồn fare
+  của Booking bị ảnh hưởng. Caller phải rollback cả thay đổi Trip khi hook lỗi.
+- Booking Passenger đã hủy trước S04 không còn là Pending/Confirmed bị ảnh hưởng;
+  giữ nguyên nghĩa vụ 90% đã ghi, không tự bù thêm 10%. Tiền mới tới muộn có nguồn
+  transaction riêng và được P09 ghi nghĩa vụ hoàn 100% riêng.
+- Result gồm tripId và số Booking/Ticket/allocation **mới thay đổi**; replay không ghi gì
+  nên các counts mới là 0. Không sửa API check-in, trip status hoặc quyền A04.
+
+| Người nhận | Phần đã có và phần ghép còn thiếu |
+|---|---|
+| Hoàng | Hai API P10, quote expected, 200 replay và refund tách biệt; chưa có UI P10/E2E giao diện |
+| Phương | CancellationTrips: lockForCancellation, status, getCancellationFacts; hook S04 MANDATORY; cần adapter vận hành; caller S04 thật thuộc Trung Hiếu |
+| Đức Hiếu | Ticket Cancelled bị loại counts; audit check-in được giữ; cần adapter/check-in thật cùng protocol khóa để nghiệm thu S03/P10/S04 |
+| Trung Hiếu | Proposal P10 và nguồn tiền/refund idempotency; cần cấp version, ghép Identity context/session, caller S04 và review contract |
+
+### Demo/curl P10
+
+Dùng lại `compose.p09-demo.yaml`, project `team11-huy-p09-demo`, API 18089/provider 18090
+và biến môi trường/lệnh session/CSRF ở phần CTMS-18. Không có UI hay fake-success bean
+production. Demo nâng P09/P10 cũ bằng `booking_p09_contract_upgrade.sql`, rồi bổ sung bảng hủy nếu thiếu; Booking Confirmed cũ chưa có
+chứng cứ liên kết phát vé vẫn không được suy nguồn tiền tự động.
+
+Fixture riêng `fixtures/booking_p10_demo.sql` thêm hai Trip test, dùng lại xe/Stop/ghế
+của Phương; **không sửa** giá hoặc UUID bốn Trip PA5 chuẩn:
+
+| Trip test | Xe | Giá Stop0→Stop3 | Dùng cho |
+|---|---|---:|---|
+| `ca190000-0000-4000-8000-000000000701` | Xe 16 ghế PA5 | 150.000/ghế | Hai ghế trả 300.000, hoàn 270.000; thử biên 12 giờ |
+| `ca190000-0000-4000-8000-000000000702` | Xe 34 ghế PA5 | 33.335/ghế | Ba ghế tổng 100.005, hoàn 90.005 |
+
+Tạo Booking qua P08 rồi thanh toán qua provider demo như phần P09; giữ BOOKING_ID,
+API, CSRF và cookie jar. Dùng catalog/P07 lấy ID ghế đúng Trip, không tự tính fare ở client.
+Sau khi đã Confirmed:
+
+```bash
+curl -fsS -b /tmp/ctms18-api-demo/cookies -H "X-CSRF-TOKEN: $CSRF" -X POST \
+  "$API/api/v1/bookings/$BOOKING_ID/cancellation-preview" > /tmp/ctms18-api-demo/cancellation-preview.json
+python3 - <<'PY'
+import json
+p='/tmp/ctms18-api-demo/'
+q=json.load(open(p+'cancellation-preview.json'))
+json.dump({'confirmed':True,'expectedBookingStatus':q['bookingStatus'],
+           'expectedRefundAmountVnd':q['refundAmountVnd'],
+           'expectedCancellationChargeVnd':q['cancellationChargeVnd']},open(p+'cancel.json','w'))
+PY
+curl -fsS -b /tmp/ctms18-api-demo/cookies -H "X-CSRF-TOKEN: $CSRF" \
+  -H 'Content-Type: application/json' --data-binary @/tmp/ctms18-api-demo/cancel.json \
+  "$API/api/v1/bookings/$BOOKING_ID/cancel"
+curl -fsS -b /tmp/ctms18-api-demo/cookies "$API/api/v1/bookings/$BOOKING_ID/payment-status"
+```
+
+Gửi lại cùng cancel.json: cùng cancellationId/thời điểm/snapshot tiền, không thêm refund.
+P07 thấy ghế FREE nếu không có Booking khác chặn; payment-status giữ Succeeded và trả
+Ticket Cancelled. Nếu cần tìm case mới, reset đúng project như phần trước hoặc chọn
+Booking/ghế FREE khác; không xóa volume phát triển hoặc output đã thu thập.
+
+Clock demo khởi tạo UTC tới giây để tái hiện đúng mốc 12 giờ bằng `/__demo/clock?seconds=N`.
+Tạo/pay các Booking cần thử trước; tính N từ boardingTime − 12 giờ − serverTime; tại mốc
+preview eligible, thêm 1 giây thì không eligible. Clock không chỉnh lùi; reset demo để lặp.
+Ca CheckedIn chuẩn bị bằng fixture Ticket/audit trên DB demo, không gọi một API check-in
+fake. Đó không phải nghiệm thu adapter Staff. Hook S04 được thực thi qua caller test trong
+transaction PostgreSQL; không thêm endpoint S04 chỉ phục vụ demo.
+
+### Kiểm chứng ngày 08/12/2026
+
+Người chạy: **Codex trên máy Huy**. Branch vẫn `CTMS-17-p08-hold-seat`, HEAD `f0252e6`
+cùng toàn bộ working tree chưa commit. Main đã xác minh `b95dd51`; dùng bản tương thích
+riêng `/tmp/ctms19-main-compat-20261208` để giữ nguyên nhánh và các sửa local, không
+merge/cherry-pick PR. Tất cả source Java/SQL/properties hiện tại khớp bản full verify.
+
+```bash
+docker compose -p team11-huy-payment-test -f /tmp/ctms19-main-compat-20261208/compose.test.yaml run --rm backend-test
+docker compose -p team11-huy-payment-test -f /tmp/ctms19-main-compat-20261208/compose.test.yaml down
+```
+
+**698 tests PASS — 330 unit + 368 integration, 0 failures/errors/skips, BUILD SUCCESS**.
+Nhóm liên quan: 2 CancellationPolicyTests, 25 BookingCancellationIT, 38 PaymentWorkflowIT,
+2 upgrade cases. Lượt đầu hai test hoàn tiền RED đã tái hiện thiếu khoản bù và thiếu cap
+trên tiền gốc; sau sửa cùng các tests mới đều đạt. Không sửa FE, không chạy FE checks.
+
+IT PostgreSQL kiểm tra preview không ghi; ownership/security; half-up; biên theo Stop lên;
+xe inactive; nguồn phát vé thiếu; rollback khi cancellation/refund lỗi; hai request hủy;
+P10 tranh IPN và check-in cả hai chiều; cleanup thắng trước; S04/P10 cả hai chiều;
+hook MANDATORY/role/read-only; S04 giữ audit và rollback Trip + nhiều Booking; tiền muộn;
+counts S01 và nâng cấp giữ Account/session/Trip/Booking cùng lịch sử Refund Completed.
+Peer check-in/Trip caller trong tests là doubles theo protocol, chưa phải adapter #27/Trip thật.
+
+Demo qua HTTP dùng PostgreSQL thật, session thử nghiệm và provider HTTP giả lập, 57 requests:
+
+| Ca | Actual | Kết quả |
+|---|---|---|
+| TC5-P10-01 | Trả 300.000, hủy cả 2 vé, ghế FREE, Refund Pending 270.000/phí 30.000; replay cùng cancellationId, một refund | PASS |
+| TC5-P10-02 | Còn đúng 12:00:00 hủy được; 11:59:59 trả 409; Ticket CheckedIn làm preview ineligible và cancel 409 | PASS — CheckedIn chuẩn bị bằng SQL fixture |
+| TC5-P10-03 | Ba ghế tổng 100.005 → hoàn 90.005/phí 10.000, replay không hoàn trùng | PASS |
+
+Minh chứng ngoài source: `/tmp/ctms19-red.log`, `/tmp/ctms19-targeted-green.log`,
+`/tmp/ctms19-full-verify.log`, `/tmp/ctms19-main-compat-20261208/src/backend/target/`,
+`/tmp/ctms19-demo-acceptance.log`, `/tmp/ctms19-acceptance-20261208/`
+(request/response, summary và checked-in fixture). Không thay bằng chứng tự động thành
+kết quả manual QA hoặc Sandbox merchant thật.
+
+Mức đạt: **backend/API và Booking hook S04 testable**. Còn cần migration được cấp version,
+ports/session production, S04 caller và S03 adapter thật, UI/QA tích hợp; không đánh dấu
+CTMS-20 Done. Không commit/push, gửi thông báo hoặc đổi Jira trong lần triển khai này.

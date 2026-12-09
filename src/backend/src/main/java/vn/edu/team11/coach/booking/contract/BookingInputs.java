@@ -27,6 +27,14 @@ public final class BookingInputs {
         TripStatus paymentStatus(UUID tripId);
     }
 
+    public interface CancellationTrips {
+        void lockForCancellation(UUID tripId);
+        TripStatus status(UUID tripId);
+        CancellationFacts getCancellationFacts(UUID tripId, UUID boardingStopId);
+    }
+
+    public record CancellationFacts(UUID tripId, UUID boardingStopId, Instant boardingTime) {}
+
     public record TripFacts(TripSeatFacts seatFacts, Instant boardingTime, Instant alightingTime,
                             long fareAmountVndPerSeat) {}
 

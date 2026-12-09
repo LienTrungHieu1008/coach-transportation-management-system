@@ -132,6 +132,18 @@ public final class PaymentApiDemo {
             };
         }
 
+        @Bean BookingInputs.CancellationTrips demoCancellationTrips(JdbcTemplate jdbc) {
+            return new BookingInputs.CancellationTrips() {
+                public void lockForCancellation(UUID id) { lockTrip(jdbc,id); }
+                public TripStatus status(UUID id) { return TripStatus.valueOf(jdbc.queryForObject("select status from trip where trip_id=?",String.class,id)); }
+                public BookingInputs.CancellationFacts getCancellationFacts(UUID id,UUID stop) {
+                    Instant time=jdbc.queryForObject("select planned_departure_time from trip_stop where trip_id=? and stop_id=?",
+                            java.time.OffsetDateTime.class,id,stop).toInstant();
+                    return new BookingInputs.CancellationFacts(id,stop,time);
+                }
+            };
+        }
+
         private static void lockTrip(JdbcTemplate jdbc, UUID id) {
             UUID vehicle = jdbc.queryForObject("select vehicle_id from trip where trip_id=? for update", UUID.class, id);
             jdbc.queryForObject("select vehicle_id from vehicle where vehicle_id=? for update", UUID.class, vehicle);
@@ -143,6 +155,8 @@ public final class PaymentApiDemo {
                 try {
                     boolean fresh = !Boolean.TRUE.equals(jdbc.queryForObject(
                             "select to_regclass('payment_attempt') is not null", Boolean.class));
+                    if (!Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass('booking_cancellation') is not null", Boolean.class)))
+                        new ResourceDatabasePopulator(new ClassPathResource("fixtures/booking_p10_schema_proposal.sql")).populate(bound);
                     if (fresh) new ResourceDatabasePopulator(
                             new ClassPathResource("fixtures/booking_p08_schema_proposal.sql"),
                             new ClassPathResource("fixtures/booking_p09_schema_proposal.sql")).populate(bound);
@@ -154,6 +168,9 @@ public final class PaymentApiDemo {
                             new ClassPathResource("fixtures/booking_p09_contract_upgrade.sql")).populate(bound);
                     if (fresh) new ResourceDatabasePopulator(new ClassPathResource("fixtures/identity_accounts.sql"),
                             new ClassPathResource("fixtures/pa5_trip_demo.sql")).populate(bound);
+                    if (!Boolean.TRUE.equals(jdbc.queryForObject(
+                            "select exists(select 1 from trip where trip_id='ca190000-0000-4000-8000-000000000701')", Boolean.class)))
+                        new ResourceDatabasePopulator(new ClassPathResource("fixtures/booking_p10_demo.sql")).populate(bound);
                 } finally {
                     org.springframework.jdbc.datasource.DataSourceUtils.releaseConnection(bound, jdbc.getDataSource());
                 }
