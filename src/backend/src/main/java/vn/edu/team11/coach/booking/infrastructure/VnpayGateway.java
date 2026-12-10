@@ -4,6 +4,9 @@ import java.net.InetAddress;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.UnknownHostException;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
@@ -17,6 +20,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.core.JsonParser;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -28,9 +34,60 @@ public final class VnpayGateway {
     private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ofPattern("uuuuMMddHHmmss")
             .withResolverStyle(ResolverStyle.STRICT);
     private final VnpayProperties properties;
+    private final HttpClient http;
+    private final ObjectMapper json = new ObjectMapper().enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION);
 
     public VnpayGateway(VnpayProperties properties) {
         this.properties = Objects.requireNonNull(properties, "properties");
+        this.http = HttpClient.newBuilder().connectTimeout(properties.timeout()).followRedirects(HttpClient.Redirect.NEVER).build();
+    }
+
+    public void requireAvailable() { requireConfigured(); }
+
+    public VerifiedResult query(String reference, long amountVnd, Instant checkoutCreatedAt, Instant asOf, String ip) {
+        requireConfigured();
+        validateReference(reference);
+        var fields = new TreeMap<String, String>();
+        fields.put("vnp_RequestId", java.util.UUID.randomUUID().toString().replace("-", ""));
+        fields.put("vnp_Version", "2.1.0");
+        fields.put("vnp_Command", "querydr");
+        fields.put("vnp_TmnCode", properties.tmnCode());
+        fields.put("vnp_TxnRef", reference);
+        fields.put("vnp_TransactionDate", TIMESTAMP.format(checkoutCreatedAt.atZone(VIETNAM)));
+        fields.put("vnp_CreateDate", TIMESTAMP.format(asOf.atZone(VIETNAM)));
+        validateIp(ip);
+        fields.put("vnp_IpAddr", ip);
+        fields.put("vnp_OrderInfo", "Query " + reference);
+        fields.put("vnp_SecureHash", HexFormat.of().formatHex(sign(join(fields, "vnp_RequestId", "vnp_Version",
+                "vnp_Command", "vnp_TmnCode", "vnp_TxnRef", "vnp_TransactionDate", "vnp_CreateDate", "vnp_IpAddr", "vnp_OrderInfo"))));
+        try {
+            var request = HttpRequest.newBuilder(properties.queryUrl()).timeout(properties.timeout())
+                    .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(fields))).build();
+            var response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200 || response.body().length() > 65536) throw new UnavailableException();
+            Map<String, String> result = json.readValue(response.body(), new TypeReference<Map<String, String>>() {});
+            String checksum = result.get("vnp_SecureHash");
+            String data = join(result, "vnp_ResponseId", "vnp_Command", "vnp_ResponseCode", "vnp_Message", "vnp_TmnCode",
+                    "vnp_TxnRef", "vnp_Amount", "vnp_BankCode", "vnp_PayDate", "vnp_TransactionNo", "vnp_TransactionType",
+                    "vnp_TransactionStatus", "vnp_OrderInfo", "vnp_PromotionCode", "vnp_PromotionAmount");
+            if (checksum == null || !checksum.matches("[0-9a-fA-F]{128}")
+                    || !MessageDigest.isEqual(sign(data), HexFormat.of().parseHex(checksum))) throw invalid(ResultError.INVALID_SIGNATURE);
+            if (!"querydr".equals(result.get("vnp_Command")) || !properties.tmnCode().equals(result.get("vnp_TmnCode")))
+                throw invalid(ResultError.INVALID_MERCHANT);
+            if (!reference.equals(result.get("vnp_TxnRef"))) throw invalid(ResultError.REFERENCE_MISMATCH);
+            if (!"00".equals(result.get("vnp_ResponseCode"))) throw new UnavailableException();
+            if (!Long.toString(providerAmount(amountVnd)).equals(result.get("vnp_Amount"))) throw invalid(ResultError.AMOUNT_MISMATCH);
+            return result(result, reference, amountVnd, true);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new UnavailableException();
+        } catch (java.io.IOException failure) {
+            throw new UnavailableException();
+        }
+    }
+
+    private static String join(Map<String, String> fields, String... keys) {
+        return java.util.Arrays.stream(keys).map(key -> Objects.toString(fields.get(key), "")).collect(Collectors.joining("|"));
     }
 
     public URI createPaymentUrl(Checkout checkout) {
@@ -73,6 +130,17 @@ public final class VnpayGateway {
         requireConfigured();
         validateReference(expectedReference);
         long expectedAmount = providerAmount(expectedAmountVnd);
+        var fields = verifiedFields(parameters);
+        if (!expectedReference.equals(fields.get("vnp_TxnRef"))) throw invalid(ResultError.REFERENCE_MISMATCH);
+        String amount = required(fields, "vnp_Amount", "[0-9]{1,12}");
+        if (Long.parseLong(amount) != expectedAmount) throw invalid(ResultError.AMOUNT_MISMATCH);
+        return result(fields, expectedReference, expectedAmountVnd, false);
+    }
+
+    public void verifyAuthenticity(MultiValueMap<String, String> parameters) { verifiedFields(parameters); }
+
+    private TreeMap<String, String> verifiedFields(MultiValueMap<String, String> parameters) {
+        requireConfigured();
         if (parameters == null) throw invalid(ResultError.INVALID_PARAMETERS);
         var fields = new TreeMap<String, String>();
         parameters.forEach((key, values) -> {
@@ -90,20 +158,24 @@ public final class VnpayGateway {
             throw invalid(ResultError.INVALID_SIGNATURE);
         }
         if (!properties.tmnCode().equals(fields.get("vnp_TmnCode"))) throw invalid(ResultError.INVALID_MERCHANT);
-        if (!expectedReference.equals(fields.get("vnp_TxnRef"))) throw invalid(ResultError.REFERENCE_MISMATCH);
-        String amount = required(fields, "vnp_Amount", "[0-9]{1,12}");
-        if (Long.parseLong(amount) != expectedAmount) throw invalid(ResultError.AMOUNT_MISMATCH);
+        if (fields.containsKey("vnp_CurrCode") && !"VND".equals(fields.get("vnp_CurrCode")))
+            throw invalid(ResultError.INVALID_PARAMETERS);
+        return fields;
+    }
+
+    private static VerifiedResult result(Map<String, String> fields, String expectedReference, long expectedAmountVnd, boolean query) {
         String response = required(fields, "vnp_ResponseCode", "[0-9]{2}");
         String status = required(fields, "vnp_TransactionStatus", "[0-9]{2}");
         Outcome outcome = Outcome.PENDING;
         if ("00".equals(response) && "00".equals(status)) outcome = Outcome.SUCCEEDED;
         else if ("02".equals(status) && "24".equals(response)) outcome = Outcome.CANCELLED;
-        else if ("02".equals(status) && !"00".equals(response)) outcome = Outcome.FAILED;
+        else if ("02".equals(status) && (query || !"00".equals(response))) outcome = Outcome.FAILED;
         String transactionNo = fields.get("vnp_TransactionNo");
         Instant paidAt = null;
         if (outcome == Outcome.SUCCEEDED) {
             transactionNo = required(fields, "vnp_TransactionNo", "[0-9]{1,15}");
             if (Long.parseLong(transactionNo) == 0) throw invalid(ResultError.INVALID_PARAMETERS);
+            transactionNo = Long.toString(Long.parseLong(transactionNo));
             try {
                 paidAt = LocalDateTime.parse(required(fields, "vnp_PayDate", "[0-9]{14}"), TIMESTAMP)
                         .atZone(VIETNAM).toInstant();
