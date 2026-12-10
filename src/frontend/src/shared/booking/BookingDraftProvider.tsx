@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSession } from '../session/sessionContext'
 import { subscribeSessionLifecycle } from '../session/sessionEvents'
 import { BookingDraftContext, type BookingDraftContextValue } from './bookingDraftContext'
-import type { BookingConfirmResponse, SeatHoldDraft } from './bookingHandoffTypes'
+import type { BookingConfirmRequest, BookingConfirmResponse, SeatHoldDraft } from './bookingHandoffTypes'
 
 type ScopedBookingState = {
   /** null means guest-created draft (eligible to carry over into the first login). */
@@ -22,8 +22,12 @@ export function BookingDraftProvider({ children }: { children: ReactNode }) {
   const currentAccountId = session.user?.accountId ?? null
   const [state, setState] = useState<ScopedBookingState>(EMPTY_STATE)
 
+  const confirmation = useRef<{ accountId: string | null; payload: string; key: string } | null>(null)
+
   useEffect(() => {
     return subscribeSessionLifecycle(event => {
+      if (event.type === 'logout' || (event.type === 'authenticated'
+          && confirmation.current?.accountId !== event.accountId)) confirmation.current = null
       setState(current => {
         if (event.type === 'logout') {
           return EMPTY_STATE
@@ -51,6 +55,7 @@ export function BookingDraftProvider({ children }: { children: ReactNode }) {
 
   const setDraft = useCallback(
     (next: SeatHoldDraft | null) => {
+      confirmation.current = null
       setState(current => ({
         ownerAccountId: currentAccountId,
         draft: next,
@@ -61,6 +66,7 @@ export function BookingDraftProvider({ children }: { children: ReactNode }) {
   )
 
   const updateTravellerName = useCallback((physicalSeatId: string, travellerName: string) => {
+    confirmation.current = null
     setState(current => {
       if (!current.draft) return current
       return {
@@ -76,6 +82,7 @@ export function BookingDraftProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const removeSeat = useCallback((physicalSeatId: string) => {
+    confirmation.current = null
     setState(current => {
       if (!current.draft) return current
       const remaining = current.draft.seats.filter(seat => seat.physicalSeatId !== physicalSeatId)
@@ -85,6 +92,14 @@ export function BookingDraftProvider({ children }: { children: ReactNode }) {
       }
     })
   }, [])
+
+  const keyFor = useCallback((request: BookingConfirmRequest) => {
+    const payload = JSON.stringify(request)
+    if (confirmation.current?.accountId !== currentAccountId || confirmation.current?.payload !== payload) {
+      confirmation.current = { accountId: currentAccountId, payload, key: crypto.randomUUID() }
+    }
+    return confirmation.current.key
+  }, [currentAccountId])
 
   const clearDraft = useCallback(() => {
     setState(current => ({ ...current, draft: null }))
@@ -108,10 +123,11 @@ export function BookingDraftProvider({ children }: { children: ReactNode }) {
       setDraft,
       updateTravellerName,
       removeSeat,
+      keyFor,
       clearDraft,
       setLastBooking,
     }),
-    [state.draft, state.lastBooking, setDraft, updateTravellerName, removeSeat, clearDraft, setLastBooking],
+    [state.draft, state.lastBooking, setDraft, updateTravellerName, removeSeat, keyFor, clearDraft, setLastBooking],
   )
 
   return <BookingDraftContext.Provider value={value}>{children}</BookingDraftContext.Provider>

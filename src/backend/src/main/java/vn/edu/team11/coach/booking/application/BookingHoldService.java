@@ -109,11 +109,12 @@ public class BookingHoldService {
             throw new BookingProblem("BOOKING_UNAVAILABLE");
         }
         var contact = port.getContact(passengerId);
-        if (contact == null || !passengerId.equals(contact.accountId())) {
+        if (contact == null) throw new BookingProblem("UNAUTHENTICATED");
+        if (!passengerId.equals(contact.accountId())) {
             throw new BookingProblem("BOOKING_UNAVAILABLE");
         }
         if (!contact.active()) {
-            throw new BookingProblem("UNAUTHENTICATED");
+            throw new BookingProblem("ACCOUNT_DISABLED");
         }
         if (!"PASSENGER".equals(contact.role())) {
             throw new BookingProblem("ACCESS_DENIED");
