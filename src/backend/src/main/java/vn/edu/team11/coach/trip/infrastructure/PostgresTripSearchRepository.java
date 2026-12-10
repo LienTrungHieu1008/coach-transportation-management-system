@@ -74,7 +74,8 @@ public class PostgresTripSearchRepository implements TripSearchRepository {
         if (!Boolean.TRUE.equals(ordered)) return new ReadData(true, true, false, List.of());
 
         // LEFT joins and null-inclusive filters retain candidates that cannot be excluded
-        // authoritatively. No paging occurs before full candidate validation.
+        // authoritatively; only explicitly inactive vehicles are excluded. No paging occurs
+        // before full candidate validation.
         List<Candidate> heads = jdbc.query("""
                 SELECT t.trip_id, t.route_id, r.route_name, t.status, t.vehicle_id,
                        v.vehicle_type, v.is_active AS vehicle_active, v.seat_layout_id, v.capacity
@@ -86,6 +87,7 @@ public class PostgresTripSearchRepository implements TripSearchRepository {
                 LEFT JOIN trip_stop first_time ON first_time.trip_id = t.trip_id AND first_time.stop_id = first_stop.stop_id
                 LEFT JOIN vehicle v ON v.vehicle_id = t.vehicle_id
                 WHERE t.status = 'Scheduled' AND a.stop_order < b.stop_order
+                  AND v.is_active IS DISTINCT FROM FALSE
                   AND (board.planned_departure_time IS NULL OR
                        (board.planned_departure_time >= :dayStart AND board.planned_departure_time < :dayEnd))
                   AND (first_time.planned_departure_time IS NULL OR
