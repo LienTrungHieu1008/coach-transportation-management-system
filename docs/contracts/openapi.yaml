@@ -20,6 +20,7 @@ tags:
   - name: Availability
     description: Booking & Payment; owner Nhat Huy; Trip facts via published port.
   - name: Payment
+  - name: Cancellation
 paths:
   /stops:
     get:
@@ -604,6 +605,228 @@ paths:
         '500':
           $ref: '#/components/responses/PaymentError'
           description: INTERNAL_ERROR
+
+  /bookings/{bookingId}/cancellation-preview:
+    post:
+      tags:
+      - Cancellation
+      operationId: previewBookingCancellation
+      x-use-cases:
+      - UC-P10
+      summary: Review whole-Booking cancellation without writing
+      security:
+      - PassengerSession: []
+      description: Passenger ownership and CSRF required. Ineligible owned Booking returns
+        200 with reasons. Confirmed requires at least 12 hours at the selected boarding
+        Stop and no CheckedIn Ticket. A logically expired Pending hold is ineligible
+        even before cleanup. Does not call VNPay.
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Uuid'
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: []
+              properties: {}
+            example: {}
+      responses:
+        '200':
+          description: Verified cancellation quote; no cancellation or refund written
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CancellationPreview'
+        '400':
+          description: INVALID_REQUEST
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: UNAUTHENTICATED
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: ACCESS_DENIED or invalid CSRF
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: BOOKING_NOT_FOUND for both missing and non-owned Booking
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: CANCELLATION_NOT_ALLOWED or CANCELLATION_PREVIEW_CHANGED
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          description: CANCELLATION_UNAVAILABLE; missing schema/adapter or unverified
+            historical data
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: INTERNAL_ERROR
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /bookings/{bookingId}/cancel:
+    post:
+      tags:
+      - Cancellation
+      operationId: cancelOwnedBooking
+      x-use-cases:
+      - UC-P10
+      summary: Explicitly confirm whole-Booking cancellation
+      security:
+      - PassengerSession: []
+      description: Rechecks status, quote, cutoff and Ticket state under locks. Expected
+        values are not trusted prices. Stale preview returns 409 without cancellation.
+        First and repeated successful request return 200; no separate idempotency key
+        is needed. Releases only this Booking allocations. Payment outcome and check-in
+        history are preserved.
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Uuid'
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancellationConfirmation'
+            example:
+              confirmed: true
+              expectedBookingStatus: Confirmed
+              expectedRefundAmountVnd: 270000
+              expectedCancellationChargeVnd: 30000
+      responses:
+        '200':
+          description: Stored cancellation and current refund obligations; no transfer
+            is executed
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingCancellation'
+        '400':
+          description: INVALID_REQUEST
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: UNAUTHENTICATED
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: ACCESS_DENIED or invalid CSRF
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: BOOKING_NOT_FOUND for both missing and non-owned Booking
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: CANCELLATION_NOT_ALLOWED or CANCELLATION_PREVIEW_CHANGED
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          description: CANCELLATION_UNAVAILABLE; missing schema/adapter or unverified
+            historical data
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: INTERNAL_ERROR
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
 
   /bookings:
     post:
@@ -1615,3 +1838,164 @@ components:
         status:
           type: string
           const: CHECK_PAYMENT_STATUS
+    BookingCancellation:
+      type: object
+      additionalProperties: false
+      required:
+      - bookingId
+      - bookingStatus
+      - cancellationId
+      - cancelledAt
+      - source
+      - paidFareAmountVnd
+      - refundAmountVnd
+      - cancellationChargeVnd
+      - refundStatus
+      - refunds
+      properties:
+        bookingId:
+          $ref: '#/components/schemas/Uuid'
+        bookingStatus:
+          type: string
+          const: Cancelled
+        cancellationId:
+          $ref: '#/components/schemas/Uuid'
+        cancelledAt:
+          $ref: '#/components/schemas/Instant'
+        source:
+          type: string
+          enum:
+          - Passenger
+          - Operator
+        paidFareAmountVnd:
+          $ref: '#/components/schemas/MoneyVnd'
+        refundAmountVnd:
+          $ref: '#/components/schemas/MoneyVnd'
+        cancellationChargeVnd:
+          $ref: '#/components/schemas/MoneyVnd'
+        refundStatus:
+          type: string
+          enum:
+          - NotRequired
+          - Pending
+          - Completed
+          - Failed
+        refunds:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentRefund'
+      description: refundAmountVnd is the obligation associated with the original cancellation.
+        refunds includes separately recorded late/excess payments. Cancellation does not
+        execute repayment.
+    CancellationConfirmation:
+      type: object
+      additionalProperties: false
+      required:
+      - confirmed
+      - expectedBookingStatus
+      - expectedRefundAmountVnd
+      - expectedCancellationChargeVnd
+      properties:
+        confirmed:
+          type: boolean
+          const: true
+        expectedBookingStatus:
+          type: string
+          enum:
+          - Pending
+          - Confirmed
+          - Expired
+          - Cancelled
+        expectedRefundAmountVnd:
+          $ref: '#/components/schemas/MoneyVnd'
+        expectedCancellationChargeVnd:
+          $ref: '#/components/schemas/MoneyVnd'
+    CancellationPreview:
+      type: object
+      additionalProperties: false
+      required:
+      - bookingId
+      - bookingReference
+      - bookingStatus
+      - serverTime
+      - boardingTime
+      - seats
+      - eligible
+      - reasonCodes
+      - paidFareAmountVnd
+      - refundAmountVnd
+      - cancellationChargeVnd
+      properties:
+        bookingId:
+          $ref: '#/components/schemas/Uuid'
+        bookingReference:
+          type: string
+        bookingStatus:
+          type: string
+          enum:
+          - Pending
+          - Confirmed
+          - Expired
+          - Cancelled
+        serverTime:
+          $ref: '#/components/schemas/Instant'
+        boardingTime:
+          $ref: '#/components/schemas/NullableInstant'
+        seats:
+          type: array
+          minItems: 1
+          maxItems: 6
+          items:
+            $ref: '#/components/schemas/CancellationSeat'
+        eligible:
+          type: boolean
+        reasonCodes:
+          type: array
+          items:
+            type: string
+            enum:
+            - ALREADY_CANCELLED
+            - BOOKING_EXPIRED
+            - CANCELLATION_CUTOFF_PASSED
+            - TICKET_ALREADY_CHECKED_IN
+        paidFareAmountVnd:
+          $ref: '#/components/schemas/MoneyVnd'
+        refundAmountVnd:
+          $ref: '#/components/schemas/MoneyVnd'
+        cancellationChargeVnd:
+          $ref: '#/components/schemas/MoneyVnd'
+    CancellationSeat:
+      type: object
+      additionalProperties: false
+      required:
+      - bookingSeatId
+      - physicalSeatId
+      - label
+      - travellerName
+      - fareAmountVnd
+      - ticketCode
+      - ticketStatus
+      properties:
+        bookingSeatId:
+          $ref: '#/components/schemas/Uuid'
+        physicalSeatId:
+          $ref: '#/components/schemas/Uuid'
+        label:
+          type: string
+        travellerName:
+          type: string
+        fareAmountVnd:
+          $ref: '#/components/schemas/MoneyVnd'
+        ticketCode:
+          type:
+          - string
+          - 'null'
+        ticketStatus:
+          type:
+          - string
+          - 'null'
+          enum:
+          - Valid
+          - CheckedIn
+          - Cancelled
+          - null

@@ -198,6 +198,14 @@ public class PaymentRepository {
             ensureRefundObligation(a.booking(), transaction, amount, reason, now);
     }
 
+    public Transaction verifiedFulfilment(UUID booking, UUID source) {
+        return jdbc.query("""
+                select t.* from payment_transaction t join payment_attempt a on a.attempt_id=t.attempt_id
+                where a.booking_id=? and t.transaction_id=?
+                """, (r,n) -> new Transaction(r.getObject("transaction_id", UUID.class), r.getObject("attempt_id", UUID.class),
+                        r.getLong("amount_vnd")), booking, source).stream().findFirst().orElse(null);
+    }
+
     public void ensureRefundObligation(UUID booking, UUID source, long target, String reason, Instant now) {
         if (!org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())
             throw new IllegalStateException("Refund obligation requires a transaction");
