@@ -116,11 +116,19 @@ function AppShell() {
       ? 'home'
       : navigation.route
 
+  const { notice, clearNotice } = session
+
   useEffect(() => {
     if (effectiveRoute !== navigation.route) {
       navigation.navigate(effectiveRoute, { replace: true })
     }
   }, [effectiveRoute, navigation])
+
+  useEffect(() => {
+    if (notice?.type === 'logged_out' && effectiveRoute !== 'home') {
+      clearNotice()
+    }
+  }, [effectiveRoute, notice, clearNotice])
 
   const isJourneyActive =
     effectiveRoute === 'home' ||
@@ -210,7 +218,7 @@ function AppShell() {
             >
               {loggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
             </button>
-          ) : (
+          ) : effectiveRoute !== 'login' ? (
             <button
               type="button"
               className="outline-button session-btn"
@@ -218,11 +226,11 @@ function AppShell() {
             >
               Đăng nhập
             </button>
-          )}
+          ) : null}
         </div>
       </header>
 
-      {session.notice && (
+      {session.notice && !(session.notice.type === 'logged_out' && effectiveRoute !== 'home') && (
         <div
           className={
             session.notice.type === 'error'
@@ -277,7 +285,14 @@ function AppShell() {
             onContinueToHold={handleContinueToHold}
           />
         )}
-        {effectiveRoute === 'login' && <AuthSlotPage />}
+        {effectiveRoute === 'login' && (
+          <AuthSlotPage
+            onLogoutSuccess={() => {
+              journey.navigate('home')
+              navigation.navigate('home', { replace: true, returnTo: null })
+            }}
+          />
+        )}
         {effectiveRoute === 'booking-hold' && (
           <RouteGuard
             allowedRoles={['PASSENGER']}

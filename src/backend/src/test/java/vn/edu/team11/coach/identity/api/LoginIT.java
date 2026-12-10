@@ -19,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestComponent;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -92,13 +93,18 @@ class LoginIT {
         assertThat(get("/api/session/csrf", authenticatedCookie).statusCode()).isEqualTo(200);
     }
 
-    @Test
-    void logoutInvalidatesAuthenticatedSession() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"PASSENGER", "STAFF", "ADMINISTRATOR"})
+    void logoutInvalidatesAuthenticatedSession(String role) throws Exception {
+        jdbc.update("UPDATE identity_account SET role = ? WHERE account_id = ?", role, ID);
         var signedIn = login(bootstrap(), EMAIL, PASSWORD);
         assertThat(signedIn.statusCode()).isEqualTo(200);
 
         var sessionCookie = cookie(signedIn);
         assertThat(get(SESSION, sessionCookie).statusCode()).isEqualTo(200);
+        if ("STAFF".equals(role)) {
+            assertThat(get("/api/private/login-role-probe", sessionCookie).statusCode()).isEqualTo(200);
+        }
 
         var csrf = get("/api/session/csrf", sessionCookie);
         assertThat(csrf.statusCode()).isEqualTo(200);
@@ -107,6 +113,9 @@ class LoginIT {
         var signedOut = logout(sessionCookie, token);
         assertThat(signedOut.statusCode()).isEqualTo(204);
         assertThat(get(SESSION, sessionCookie).statusCode()).isEqualTo(401);
+        if ("STAFF".equals(role)) {
+            assertThat(get("/api/private/login-role-probe", sessionCookie).statusCode()).isEqualTo(401);
+        }
     }
 
     @Test
