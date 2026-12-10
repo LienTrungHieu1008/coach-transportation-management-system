@@ -11,8 +11,15 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import vn.edu.team11.coach.ai.application.AiQuotaRepository;
+import vn.edu.team11.coach.ai.application.AiRequestLimiter;
 import vn.edu.team11.coach.ai.application.LlmGateway;
+import vn.edu.team11.coach.ai.application.TripCriteriaDraftParser;
+import vn.edu.team11.coach.ai.application.TripRecommendationPromptBuilder;
+import vn.edu.team11.coach.ai.application.TripRecommendationService;
 import vn.edu.team11.coach.ai.domain.InputSanitizer;
+import vn.edu.team11.coach.ai.domain.TripCriteriaValidator;
+import vn.edu.team11.coach.trip.contract.TripQueryPort;
 
 @Configuration(proxyBeanMethods = false)
 public class AiConfiguration {
@@ -61,5 +68,53 @@ public class AiConfiguration {
             ObjectMapper objectMapper,
             @Qualifier("aiClock") Clock clock) {
         return new GeminiGateway(properties, httpClient, objectMapper, clock);
+    }
+
+    @Bean
+    InMemoryAiQuotaRepository aiQuotaRepository() {
+        return new InMemoryAiQuotaRepository();
+    }
+
+    @Bean
+    AiRequestLimiter aiRequestLimiter(AiQuotaRepository quotaRepository, AiProperties properties) {
+        return new AiRequestLimiter(quotaRepository, properties.quotaPerMinute(), properties.quotaDailyDemo());
+    }
+
+    @Bean
+    TripRecommendationPromptBuilder tripRecommendationPromptBuilder() {
+        return new TripRecommendationPromptBuilder();
+    }
+
+    @Bean
+    TripCriteriaDraftParser tripCriteriaDraftParser(ObjectMapper objectMapper) {
+        return new TripCriteriaDraftParser(objectMapper);
+    }
+
+    @Bean
+    TripCriteriaValidator tripCriteriaValidator() {
+        return new TripCriteriaValidator();
+    }
+
+    @Bean
+    TripRecommendationService tripRecommendationService(
+            AiRequestLimiter requestLimiter,
+            InputSanitizer inputSanitizer,
+            LlmGateway llmGateway,
+            TripRecommendationPromptBuilder promptBuilder,
+            TripCriteriaDraftParser draftParser,
+            TripCriteriaValidator criteriaValidator,
+            TripQueryPort tripQueryPort,
+            AiProperties properties,
+            @Qualifier("aiClock") Clock clock) {
+        return new TripRecommendationService(
+                requestLimiter,
+                inputSanitizer,
+                llmGateway,
+                promptBuilder,
+                draftParser,
+                criteriaValidator,
+                tripQueryPort,
+                properties.timeout(),
+                clock);
     }
 }

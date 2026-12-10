@@ -1,0 +1,60 @@
+package vn.edu.team11.coach.ai.application;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+
+import vn.edu.team11.coach.ai.domain.TripCriteriaDraft;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class TripCriteriaDraftParserTest {
+    private final TripCriteriaDraftParser parser = new TripCriteriaDraftParser(new ObjectMapper());
+
+    @Test
+    void parsesValidIntegerAndNumericStringMaxFare() {
+        TripCriteriaDraft fromInt = parser.parse("""
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"A","toStopName":"B","boardingDate":"2026-11-20","maxFareAmountVnd":350000}
+                """);
+        assertThat(fromInt.maxFareAmountVnd()).isEqualTo(350_000L);
+
+        TripCriteriaDraft fromString = parser.parse("""
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"A","toStopName":"B","boardingDate":"2026-11-20","maxFareAmountVnd":"250000"}
+                """);
+        assertThat(fromString.maxFareAmountVnd()).isEqualTo(250_000L);
+
+        TripCriteriaDraft fromNull = parser.parse("""
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"A","toStopName":"B","boardingDate":"2026-11-20","maxFareAmountVnd":null}
+                """);
+        assertThat(fromNull.maxFareAmountVnd()).isNull();
+    }
+
+    @Test
+    void rejectsMalformedOrWrongTypeMaxFareInsteadOfSilentlyDroppingBudget() {
+        String[] invalidPayloads = {
+                """
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"A","toStopName":"B","boardingDate":"2026-11-20","maxFareAmountVnd":"350k"}
+                """,
+                """
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"A","toStopName":"B","boardingDate":"2026-11-20","maxFareAmountVnd":350000.5}
+                """,
+                """
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"A","toStopName":"B","boardingDate":"2026-11-20","maxFareAmountVnd":true}
+                """,
+                """
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"A","toStopName":"B","boardingDate":"2026-11-20","maxFareAmountVnd":{"max":350000}}
+                """,
+                """
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"A","toStopName":"B","boardingDate":"2026-11-20","maxFareAmountVnd":[350000]}
+                """
+        };
+
+        for (String payload : invalidPayloads) {
+            assertThatThrownBy(() -> parser.parse(payload))
+                    .isInstanceOfSatisfying(AiProviderAccessException.class, ex -> {
+                        assertThat(ex.errorCode()).isEqualTo(AiAccessErrorCode.PROVIDER_INVALID_RESPONSE);
+                        assertThat(ex.upstreamStatus()).isEqualTo("INVALID_MAX_FARE_FORMAT");
+                    });
+        }
+    }
+}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { AiTripAssistantPage } from './features/ai/AiTripAssistantPage'
 import { AuthSlotPage } from './features/auth/AuthSlotPage'
 import { BookingHoldHandoffPage } from './features/booking/BookingHoldHandoffPage'
 import { JourneyIcon } from './features/journey/JourneyIcon'
@@ -155,6 +156,13 @@ function AppShell() {
           >
             Tìm chuyến
           </button>
+          <button
+            type="button"
+            className={effectiveRoute === 'ai-assistant' ? 'nav-active' : undefined}
+            onClick={() => navigation.navigate('ai-assistant')}
+          >
+            Trợ lý AI
+          </button>
           {session.hasRole('PASSENGER') && (
             <button
               type="button"
@@ -297,7 +305,12 @@ function AppShell() {
             <FeatureSlotPage routeId="admin-dashboard" />
           </RouteGuard>
         )}
-        {effectiveRoute === 'ai-assistant' && <FeatureSlotPage routeId="ai-assistant" />}
+        {effectiveRoute === 'ai-assistant' && (
+          <AiTripAssistantPage
+            onSelectTrip={handleSelectTrip}
+            onOpenManualSearch={() => navigateJourney('home')}
+          />
+        )}
       </main>
 
       <footer className="footer">
