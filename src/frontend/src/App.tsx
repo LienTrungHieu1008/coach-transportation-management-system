@@ -29,6 +29,8 @@ function AppShell() {
     setLoggingOut(true)
     try {
       await session.logout()
+      journey.navigate('home')
+      navigation.navigate('home', { replace: true, returnTo: null })
     } catch (error) {
       session.setNotice({
         type: 'error',

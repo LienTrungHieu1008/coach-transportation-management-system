@@ -540,3 +540,33 @@ Kiểm chứng trên Java 21/PostgreSQL 16 riêng, project `team11-huy-ctms17-te
 Còn chờ port Trip/contact Identity, version migration và ghép session/FE thật như
 đã liệt kê. Phiên HTTP trong IT dùng authentication test; chưa nghiệm thu P02/P08 E2E.
 Kết quả trên là checkpoint trước khi tách PR; xem mô tả PR để biết kiểm chứng trên nhánh tách.
+
+## Feedback leader 10/12/2026 — CTMS-16
+
+Huy phụ trách merchant Sandbox và IPN HTTPS. Lần thực thi này theo yêu cầu mới chỉ mô phỏng local; chưa xác minh merchant/IPN HTTPS và chưa nạp cấu hình thật. Không gửi HashSecret qua chat, log hoặc PR. Nạp `VNPAY_ENABLED`, `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_RETURN_URL` qua môi trường riêng. IPN đăng ký với merchant là `https://<host>/api/v1/payments/vnpay/ipn`; đây không phải tham số tự thêm vào PAY checkout. Return URL phải trỏ đúng môi trường frontend/backend đã thống nhất.
+
+Dùng HTTPS hiện có; local + tunnel chỉ là dự phòng. Tunnel chỉ proxy ứng dụng production, không proxy runner `p09-demo` hoặc `/__demo/**`. Không có credentials/IPN được nạp thì chỉ kiểm chứng kỹ thuật, chưa nghiệm thu Sandbox.
+
+Minh chứng giao dịch thật cần: commit, URL môi trường, thời điểm, reference, số tiền, kết quả xác minh IPN, Booking/Ticket và kết quả khách đọc lại sau đăng nhập. Lưu output ngoài source, loại secret/PII. Không coi Return hoặc checkout URL là bằng chứng đã nhận tiền.
+
+### Kiểm chứng local sau feedback 10/12/2026
+
+Bản tích hợp thử gồm CTMS-16/17/18/19/20 trên main `c408807` (các sửa local chưa commit): full Java 21/PostgreSQL 16 verify **391 unit + 471 integration = 862 PASS**, không failure/error/skip. Sau khi chuyển workflow tests sang P09 consolidated DDL, chạy lại 92 ca liên quan, PASS; không cộng chúng thành các ca mới khác nhau. FE Node 24.19.0: 85 tests PASS, lint/typecheck/build PASS; kiểm tra cuối P08 8 tests và build PASS. Đây là kết quả bản tích hợp local, không phải kết quả CI mới của từng PR.
+
+Login/session/CSRF thật đã kiểm chứng bằng hai Passenger; Trip/contact và provider vẫn dùng doubles/HTTP test. Chưa nghiệm thu Sandbox merchant, UI P09, caller S04/A04 hoặc DB chung. Tests/logs chỉ giữ local theo yêu cầu Huy; không commit/push. Bằng chứng ngoài repo: `/home/nagahuy/Documents/Project/.ctms-contract-evidence-20261210/`.
+
+## Feedback leader 10/12/2026 — CTMS-17
+
+Main đã có Login/session, shared FE và A01. P08 lấy UUID từ `Authentication.getName()` và kiểm tra `ROLE_PASSENGER`; không import principal private hoặc đọc bảng Identity. Chưa có contract contact Identity/Trip P08 production trên main.
+
+Contract đề xuất gửi Identity xác nhận: account không tồn tại → 401 `UNAUTHENTICATED`; disabled → 403 `ACCOUNT_DISABLED`; sai role → 403 `ACCESS_DENIED`; thiếu full name/email/phone → 422 `CONTACT_DETAILS_INCOMPLETE`; sai account ID hoặc nguồn lỗi → 503 `BOOKING_UNAVAILABLE`. Port `Passengers.getContact` trả null chỉ khi account thực sự không tồn tại; không dùng null để che lỗi DB.
+
+FE giữ UUID `Idempotency-Key` trong bộ nhớ provider theo account/payload. Mất response và refresh CSRF giữ key cũ; sửa nội dung, logout hoặc đổi account bỏ key cũ. Create và replay P08 cùng trả 201, giữ ID/expiry; nhận Pending/Confirmed/Expired/Cancelled và không cho sang thanh toán khi không còn Pending hoặc đã hết hạn. Replay P09 vẫn 200. Không lưu PII trong localStorage.
+
+Migration đề xuất V8: `booking_p08_schema_proposal.sql`; phụ thuộc V2 Account, V3 Trip và V4 Booking. V5/V6 của Login/A01 giữ nguyên; V7 để A02 phối hợp. Chưa đặt file V8 vào Flyway trước khi leader duyệt. Còn cần Phương bàn giao facts giờ/giá/layout và khóa Trip → Vehicle trong transaction caller; Identity xác nhận contact/mã lỗi.
+
+### Kiểm chứng local sau feedback 10/12/2026
+
+Bản tích hợp thử gồm CTMS-16/17/18/19/20 trên main `c408807` (các sửa local chưa commit): full Java 21/PostgreSQL 16 verify **391 unit + 471 integration = 862 PASS**, không failure/error/skip. Sau khi chuyển workflow tests sang P09 consolidated DDL, chạy lại 92 ca liên quan, PASS; không cộng chúng thành các ca mới khác nhau. FE Node 24.19.0: 85 tests PASS, lint/typecheck/build PASS; kiểm tra cuối P08 8 tests và build PASS. Đây là kết quả bản tích hợp local, không phải kết quả CI mới của từng PR.
+
+Login/session/CSRF thật đã kiểm chứng bằng hai Passenger; Trip/contact và provider vẫn dùng doubles/HTTP test. Chưa nghiệm thu Sandbox merchant, UI P09, caller S04/A04 hoặc DB chung. Tests/logs chỉ giữ local theo yêu cầu Huy; không commit/push. Bằng chứng ngoài repo: `/home/nagahuy/Documents/Project/.ctms-contract-evidence-20261210/`.
