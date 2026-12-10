@@ -1,0 +1,133 @@
+.ai-assistant-section {
+  display: grid;
+  gap: 20px;
+}
+
+.ai-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.ai-header h1 {
+  margin: 6px 0 6px;
+}
+
+.ai-header p {
+  margin: 0;
+  color: var(--ink-muted, #475569);
+  max-width: 68ch;
+}
+
+.ai-form-panel {
+  display: grid;
+  gap: 14px;
+}
+
+.ai-textarea-wrap {
+  display: grid;
+  gap: 8px;
+}
+
+.ai-textarea-wrap label {
+  font-weight: 600;
+}
+
+.ai-textarea {
+  width: 100%;
+  min-height: 108px;
+  padding: 12px 14px;
+  border: 1px solid var(--border, #cbd5e1);
+  border-radius: 12px;
+  font: inherit;
+  resize: vertical;
+  background: #fff;
+  color: inherit;
+}
+
+.ai-textarea:focus {
+  outline: 2px solid var(--accent, #0f766e);
+  outline-offset: 1px;
+}
+
+.ai-form-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.ai-char-count {
+  font-size: 0.875rem;
+  color: var(--ink-muted, #64748b);
+}
+
+.ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ai-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.ai-examples-label {
+  font-size: 0.85rem;
+  color: var(--ink-muted, #64748b);
+}
+
+.ai-chip {
+  border: 1px solid var(--border, #cbd5e1);
+  background: var(--surface-soft, #f8fafc);
+  color: inherit;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.ai-chip:hover {
+  border-color: var(--accent, #0f766e);
+}
+
+.ai-criteria-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ai-criteria-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--surface-soft, #f1f5f9);
+  border: 1px solid var(--border, #e2e8f0);
+  font-size: 0.85rem;
+}
+
+.ai-clarification-panel {
+  border-left: 4px solid #d97706;
+  display: grid;
+  gap: 10px;
+}
+
+.ai-results-list {
+  display: grid;
+  gap: 16px;
+}
+
+.ai-scope-note {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--ink-muted, #64748b);
+}

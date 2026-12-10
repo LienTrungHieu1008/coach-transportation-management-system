@@ -1,0 +1,234 @@
+package vn.edu.team11.coach.ai.application;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.UUID;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import vn.edu.team11.coach.ai.domain.FallbackReason;
+import vn.edu.team11.coach.ai.domain.InputSanitizer;
+import vn.edu.team11.coach.ai.domain.TripCriteriaValidator;
+import vn.edu.team11.coach.ai.infrastructure.InMemoryAiQuotaRepository;
+import vn.edu.team11.coach.trip.contract.SellableTrip;
+import vn.edu.team11.coach.trip.contract.TripQueryErrorCode;
+import vn.edu.team11.coach.trip.contract.TripQueryException;
+import vn.edu.team11.coach.trip.contract.TripQueryPort;
+import vn.edu.team11.coach.trip.contract.TripSearchCatalog;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+class TripRecommendationServiceTest {
+    private static final Instant NOW = Instant.parse("2026-11-20T01:00:00Z");
+    private static final UUID STOP_A = UUID.fromString("11111111-1111-1111-1111-111111111111");
+    private static final UUID STOP_B = UUID.fromString("22222222-2222-2222-2222-222222222222");
+    private static final UUID TRIP_1 = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+
+    private LlmGateway llmGateway;
+    private TripQueryPort tripQueryPort;
+    private InMemoryAiQuotaRepository quotaRepository;
+    private TripRecommendationService service;
+
+    @BeforeEach
+    void setUp() {
+        llmGateway = Mockito.mock(LlmGateway.class);
+        tripQueryPort = Mockito.mock(TripQueryPort.class);
+        quotaRepository = new InMemoryAiQuotaRepository();
+        when(tripQueryPort.getSearchCatalog()).thenReturn(new TripSearchCatalog(
+                List.of(
+                        new TripSearchCatalog.Stop(STOP_A, "Demo Stop A"),
+                        new TripSearchCatalog.Stop(STOP_B, "Demo Stop B")),
+                List.of("Demo coach")));
+
+        service = new TripRecommendationService(
+                new AiRequestLimiter(quotaRepository, 5, 200),
+                new InputSanitizer(),
+                llmGateway,
+                new TripRecommendationPromptBuilder(),
+                new TripCriteriaDraftParser(new ObjectMapper()),
+                new TripCriteriaValidator(),
+                tripQueryPort,
+                Duration.ofSeconds(10),
+                Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    @Test
+    void returnsRealVerifiedTripsFromTripQueryPort() {
+        when(llmGateway.generateText(any(), any(), any())).thenReturn(new LlmGenerationResult(
+                """
+                {
+                  "language": "vi",
+                  "intent": "RECOMMEND_TRIP",
+                  "fromStopName": "Demo Stop A",
+                  "toStopName": "Demo Stop B",
+                  "boardingDate": "2026-11-20",
+                  "earliestBoardingTime": "08:00",
+                  "latestBoardingTime": "12:00",
+                  "maxFareAmountVnd": 200000,
+                  "vehicleType": "Demo coach",
+                  "unsupportedCriteria": [],
+                  "clarificationNote": null
+                }
+                """,
+                "gemini-flash-lite-latest",
+                "STOP",
+                120L));
+        SellableTrip realTrip = new SellableTrip(
+                TRIP_1,
+                "Tuyến A-B",
+                STOP_A,
+                "Demo Stop A",
+                STOP_B,
+                "Demo Stop B",
+                Instant.parse("2026-11-20T02:00:00Z"),
+                Instant.parse("2026-11-20T05:00:00Z"),
+                "Demo coach",
+                150_000L,
+                Instant.parse("2026-11-20T01:30:00Z"));
+        when(tripQueryPort.findSellableTrips(any(), eq(5))).thenReturn(List.of(realTrip));
+
+        TripRecommendationOutcome outcome = service.recommend(
+                "Tìm xe từ Demo Stop A đi Demo Stop B ngày 20/11/2026 dưới 200k",
+                "session:test");
+
+        assertThat(outcome).isInstanceOf(TripRecommendationOutcome.Success.class);
+        var success = (TripRecommendationOutcome.Success) outcome;
+        assertThat(success.reason()).isNull();
+        assertThat(success.trips()).containsExactly(realTrip);
+        assertThat(success.appliedCriteria().fromStopId()).isEqualTo(STOP_A);
+        assertThat(success.appliedCriteria().toStopId()).isEqualTo(STOP_B);
+    }
+
+    @Test
+    void returnsNoResultWithUcP04WhenNoRealTripMatches() {
+        when(llmGateway.generateText(any(), any(), any())).thenReturn(new LlmGenerationResult(
+                """
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"Demo Stop A","toStopName":"Demo Stop B","boardingDate":"2026-11-20","unsupportedCriteria":[]}
+                """,
+                "gemini-flash-lite-latest",
+                "STOP",
+                90L));
+        when(tripQueryPort.findSellableTrips(any(), eq(5))).thenReturn(List.of());
+
+        TripRecommendationOutcome outcome = service.recommend("Tìm xe từ Demo Stop A đi Demo Stop B hôm nay", "session:empty");
+
+        assertThat(outcome).isInstanceOf(TripRecommendationOutcome.Success.class);
+        var success = (TripRecommendationOutcome.Success) outcome;
+        assertThat(success.reason()).isEqualTo(FallbackReason.NO_RESULT);
+        assertThat(success.trips()).isEmpty();
+        assertThat(success.suggestedUseCase()).isEqualTo("UC-P04");
+    }
+
+    @Test
+    void rejectsPiiWithoutCallingGemini() {
+        TripRecommendationOutcome outcome = service.recommend(
+                "Tìm xe đi Đà Lạt ngày mai, liên hệ 0912345678",
+                "session:pii");
+
+        assertThat(outcome).isInstanceOf(TripRecommendationOutcome.Fallback.class);
+        var fallback = (TripRecommendationOutcome.Fallback) outcome;
+        assertThat(fallback.httpStatus()).isEqualTo(422);
+        assertThat(fallback.code()).isEqualTo("AI_UNSAFE_INPUT");
+        assertThat(fallback.reason()).isEqualTo(FallbackReason.UNSAFE_INPUT);
+        verifyNoInteractions(llmGateway);
+    }
+
+    @Test
+    void returns503TimeoutWhenProviderTimesOut() {
+        when(llmGateway.generateText(any(), any(), any())).thenThrow(new AiProviderAccessException(
+                AiAccessErrorCode.PROVIDER_TIMEOUT,
+                "Timed out",
+                null,
+                "HTTP_TIMEOUT"));
+
+        TripRecommendationOutcome outcome = service.recommend("Tìm xe từ Demo Stop A đi Demo Stop B hôm nay", "session:timeout");
+
+        assertThat(outcome).isInstanceOf(TripRecommendationOutcome.Fallback.class);
+        var fallback = (TripRecommendationOutcome.Fallback) outcome;
+        assertThat(fallback.httpStatus()).isEqualTo(503);
+        assertThat(fallback.code()).isEqualTo("AI_TIMEOUT");
+        assertThat(fallback.reason()).isEqualTo(FallbackReason.TIMEOUT);
+        assertThat(fallback.suggestedUseCase()).isEqualTo("UC-P04");
+    }
+
+    @Test
+    void returns503UnavailableWhenTripEssentialDataIsIncomplete() {
+        when(llmGateway.generateText(any(), any(), any())).thenReturn(new LlmGenerationResult(
+                """
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"Demo Stop A","toStopName":"Demo Stop B","boardingDate":"2026-11-20","unsupportedCriteria":[]}
+                """,
+                "gemini-flash-lite-latest",
+                "STOP",
+                80L));
+        when(tripQueryPort.findSellableTrips(any(), eq(5)))
+                .thenThrow(new TripQueryException(TripQueryErrorCode.ESSENTIAL_DATA_INCOMPLETE, "Missing fares"));
+
+        TripRecommendationOutcome outcome = service.recommend("Tìm xe từ Demo Stop A đi Demo Stop B hôm nay", "session:incomplete");
+
+        assertThat(outcome).isInstanceOf(TripRecommendationOutcome.Fallback.class);
+        var fallback = (TripRecommendationOutcome.Fallback) outcome;
+        assertThat(fallback.httpStatus()).isEqualTo(503);
+        assertThat(fallback.code()).isEqualTo("AI_SERVICE_UNAVAILABLE");
+        assertThat(fallback.reason()).isEqualTo(FallbackReason.SERVICE_UNAVAILABLE);
+        assertThat(fallback.suggestedUseCase()).isEqualTo("UC-P04");
+    }
+
+    @Test
+    void returns429WithRetryAfterWhenAppQuotaExceeded() {
+        when(llmGateway.generateText(any(), any(), any())).thenReturn(new LlmGenerationResult(
+                """
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"Demo Stop A","toStopName":"Demo Stop B","boardingDate":"2026-11-20","unsupportedCriteria":[]}
+                """,
+                "gemini-flash-lite-latest",
+                "STOP",
+                50L));
+        when(tripQueryPort.findSellableTrips(any(), eq(5))).thenReturn(List.of());
+
+        for (int i = 0; i < 5; i++) {
+            assertThat(service.recommend("Tìm xe từ Demo Stop A đi Demo Stop B hôm nay", "session:burst"))
+                    .isInstanceOf(TripRecommendationOutcome.Success.class);
+        }
+
+        TripRecommendationOutcome sixth = service.recommend("Tìm xe từ Demo Stop A đi Demo Stop B hôm nay", "session:burst");
+        assertThat(sixth).isInstanceOf(TripRecommendationOutcome.Fallback.class);
+        var fallback = (TripRecommendationOutcome.Fallback) sixth;
+        assertThat(fallback.httpStatus()).isEqualTo(429);
+        assertThat(fallback.code()).isEqualTo("AI_LIMIT_REACHED");
+        assertThat(fallback.reason()).isEqualTo(FallbackReason.LIMIT_REACHED);
+        assertThat(fallback.retryAfterSeconds()).isPositive();
+    }
+
+    @Test
+    void returns503FallbackAndNeverDropsBudgetWhenGeminiReturnsMalformedMaxFare() {
+        when(llmGateway.generateText(any(), any(), any())).thenReturn(new LlmGenerationResult(
+                """
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"Demo Stop A","toStopName":"Demo Stop B","boardingDate":"2026-11-20","maxFareAmountVnd":"350k","unsupportedCriteria":[]}
+                """,
+                "gemini-flash-lite-latest",
+                "STOP",
+                70L));
+
+        TripRecommendationOutcome outcome = service.recommend(
+                "Tìm xe từ Demo Stop A đi Demo Stop B ngày 20/11/2026 dưới 350k",
+                "session:bad-fare");
+
+        assertThat(outcome).isInstanceOf(TripRecommendationOutcome.Fallback.class);
+        var fallback = (TripRecommendationOutcome.Fallback) outcome;
+        assertThat(fallback.httpStatus()).isEqualTo(503);
+        assertThat(fallback.code()).isEqualTo("AI_SERVICE_UNAVAILABLE");
+        verify(tripQueryPort, never()).findSellableTrips(any(), anyInt());
+    }
+}
