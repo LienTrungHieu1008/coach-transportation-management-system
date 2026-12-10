@@ -1,7 +1,23 @@
 import { ApiClientError, apiRequest, csrfManager } from '../api/httpClient'
 import { isSessionUser, type LoginCredentials, type SessionUser } from './sessionTypes'
 
+export type RegistrationInput = {
+  fullName: string
+  email: string
+  phone: string
+  password: string
+  confirmPassword: string
+}
+
 export const authApi = {
+  async register(input: RegistrationInput): Promise<void> {
+    await apiRequest<void>('/auth/register', {
+      method: 'POST',
+      body: input,
+      expectEmpty: true,
+    })
+  },
+
   async getSession(signal?: AbortSignal): Promise<SessionUser | null> {
     try {
       return await apiRequest<SessionUser>('/auth/session', {

@@ -6,6 +6,7 @@ export type AppRoute =
   | 'details'
   | 'seats'
   | 'login'
+  | 'register'
   | 'booking-hold'
   | 'my-bookings'
   | 'payment'
@@ -56,7 +57,14 @@ export const APP_ROUTES: Record<AppRoute, RouteMeta> = {
     hash: '#login',
     label: 'Đăng nhập',
     access: 'public',
-    ownerNote: 'P01/P02/P03 — Trung Hiếu sở hữu hoàn thiện UI đăng ký/đăng nhập/đổi mật khẩu',
+    ownerNote: 'P02 — Đăng nhập',
+  },
+  register: {
+    id: 'register',
+    hash: '#register',
+    label: 'Đăng ký',
+    access: 'public',
+    ownerNote: 'P01 — Đăng ký tài khoản hành khách',
   },
   'booking-hold': {
     id: 'booking-hold',

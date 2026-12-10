@@ -152,10 +152,9 @@ export function AuthSlotPage() {
             </button>
           </div>
         </form>
-        <p className="read-only-note">
-          Khung đăng nhập nối sẵn POST /api/v1/auth/login và tự làm mới X-CSRF-TOKEN. Trung Hiếu
-          hoàn thiện thêm đăng ký (P01) và quản lý tài khoản (P03).
-        </p>
+        <button type="button" className="back-link" onClick={() => navigation.navigate('register')}>
+          Đăng ký tài khoản
+        </button>
       </div>
     </section>
   )
