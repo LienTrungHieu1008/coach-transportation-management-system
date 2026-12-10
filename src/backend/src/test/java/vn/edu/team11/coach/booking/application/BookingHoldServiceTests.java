@@ -137,7 +137,7 @@ class BookingHoldServiceTests {
         verifyNoInteractions(trips);
         when(passengers.getContact(passenger)).thenReturn(new BookingInputs.Contact(passenger,
                 "New name", "", "", false, "PASSENGER"));
-        assertCode(() -> service.create(passenger, selection, 250000, key), "UNAUTHENTICATED");
+        assertCode(() -> service.create(passenger, selection, 250000, key), "ACCOUNT_DISABLED");
     }
 
     @Test
