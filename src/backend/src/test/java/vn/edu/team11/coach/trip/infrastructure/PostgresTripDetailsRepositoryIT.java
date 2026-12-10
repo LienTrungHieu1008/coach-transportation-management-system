@@ -223,7 +223,7 @@ class PostgresTripDetailsRepositoryIT {
     }
     @Test
     void q1MissingLayoutDoesNotEraseVerifiedSegmentPrice() {
-        jdbc.update("DELETE FROM physical_seat WHERE seat_code = 'C2'");
+        prepareIncompleteLayout(DAY);
         var result = details(A, C);
         assertThat(result.facts().vehicle()).isNotNull();
         assertThat(result.segment().fareAmountVnd()).isEqualTo(250_000L);
@@ -236,6 +236,26 @@ class PostgresTripDetailsRepositoryIT {
                 .andExpect(status().isServiceUnavailable()).andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.code").value("TRIP_DATA_UNAVAILABLE"))
                 .andExpect(jsonPath("$.fieldErrors").isEmpty());
+    }
+    private void prepareIncompleteLayout(UUID tripId) {
+        UUID vehicleId = UUID.randomUUID();
+        UUID demoVehicleId = UUID.fromString("66666666-6666-4666-8666-666666666666");
+        jdbc.update("""
+                INSERT INTO vehicle (
+                   vehicle_id, vehicle_code, license_plate, vehicle_type, capacity,
+                   layout_template, seat_layout_id, is_active
+                ) VALUES (?, ?, ?, 'Demo coach', 6, 'SEATED_6_1_DECK', ?, TRUE)
+                """, vehicleId, "INCOMPLETE-" + vehicleId, "TEST-" + vehicleId, UUID.randomUUID());
+        assertThat(jdbc.update("""
+                INSERT INTO physical_seat (
+                   physical_seat_id, vehicle_id, seat_code, deck, seat_row, seat_column
+                )
+                SELECT gen_random_uuid(), ?, seat_code, deck, seat_row, seat_column
+                FROM physical_seat
+                WHERE vehicle_id = ? AND seat_code <> 'C2'
+                """, vehicleId, demoVehicleId)).isEqualTo(5);
+        assertThat(jdbc.update("UPDATE trip SET vehicle_id = ? WHERE trip_id = ?", vehicleId, tripId))
+                .isEqualTo(1);
     }
     private void code(Runnable operation, int status, String code) {
         assertThatThrownBy(operation::run).isInstanceOfSatisfying(TripDetailsException.class, failure -> {
