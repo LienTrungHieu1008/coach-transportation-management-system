@@ -109,7 +109,7 @@ class TripSearchControllerTest {
     void anonymousWritesRemainBlockedBeforeReachingTripSearch(String method) throws Exception {
         mvc.perform(request(HttpMethod.valueOf(method), "/api/v1/trips"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
         mvc.perform(request(HttpMethod.valueOf(method), "/api/v1/trips").with(csrf()))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
