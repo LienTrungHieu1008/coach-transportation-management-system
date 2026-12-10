@@ -15,6 +15,7 @@ servers:
     description: Same-origin API; local Compose uses http://127.0.0.1:8088.
 security: []
 tags:
+  - name: BookingHistory
   - name: Trip
     description: Trip & Operations; owner Minh Phuong.
   - name: Availability
@@ -240,6 +241,217 @@ paths:
           $ref: '#/components/responses/AvailabilityUnavailable'
         '500':
           $ref: '#/components/responses/InternalError'
+  /bookings:
+    post:
+      operationId: createBookingHold
+      tags:
+      - Booking
+      security:
+      - PassengerSession: []
+      x-use-cases:
+      - UC-P08
+      description: Passenger and CSRF required. Create/replay both 201; same key/payload
+        preserves Booking ID and expiry. Changed payload is 409 IDEMPOTENCY_CONFLICT.
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HoldCreateRequest'
+      responses:
+        '400':
+          description: INVALID_REQUEST
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: 'UNAUTHENTICATED: missing account or session'
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: ACCESS_DENIED or ACCOUNT_DISABLED
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: TRIP_NOT_FOUND
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: PRICE_CHANGED, SEAT_CONFLICT, TRIP_NOT_BOOKABLE, ESSENTIAL_DATA_INCOMPLETE
+            or IDEMPOTENCY_CONFLICT
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: INVALID_SELECTION, SEAT_NOT_IN_LAYOUT, STOP_NOT_SERVED, INVALID_SEGMENT
+            or CONTACT_DETAILS_INCOMPLETE
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          description: BOOKING_UNAVAILABLE
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '201':
+          description: Booking created or replayed; current status and original expiry
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HoldConfirmation'
+    get:
+      tags:
+      - BookingHistory
+      operationId: getOwnedBookings
+      summary: Read owned Booking history
+      x-use-cases:
+      - UC-P06
+      security:
+      - PassengerSession: []
+      description: Passenger only. Read-only REPEATABLE_READ; no gateway call, cleanup
+        or status change. Unknown or repeated query parameters are rejected. Snapshot
+        fare and boarding/alighting times are preserved.
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          default: 0
+      - name: size
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      responses:
+        '200':
+          description: Verified owned records; empty history is distinct from retrieval
+            failure
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingHistoryPage'
+        '400':
+          $ref: '#/components/responses/HistoryError'
+          description: INVALID_REQUEST
+        '401':
+          $ref: '#/components/responses/HistoryError'
+          description: UNAUTHENTICATED or LOGIN_REQUIRED
+        '403':
+          $ref: '#/components/responses/HistoryError'
+          description: ACCESS_DENIED
+        '404':
+          $ref: '#/components/responses/HistoryError'
+          description: 'BOOKING_INACCESSIBLE: same result for missing and non-owned
+            Booking'
+        '503':
+          $ref: '#/components/responses/HistoryError'
+          description: BOOKING_HISTORY_UNAVAILABLE
+        '500':
+          $ref: '#/components/responses/HistoryError'
+          description: INTERNAL_ERROR
+  /bookings/{bookingId}:
+    get:
+      tags:
+      - BookingHistory
+      operationId: getOwnedBooking
+      summary: Read owned Booking and electronic tickets
+      x-use-cases:
+      - UC-P06
+      security:
+      - PassengerSession: []
+      description: Passenger only. Read-only REPEATABLE_READ; no gateway call, cleanup
+        or status change. Unknown or repeated query parameters are rejected. Snapshot
+        fare and boarding/alighting times are preserved.
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: Verified owned records; empty history is distinct from retrieval
+            failure
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingHistoryDetail'
+        '400':
+          $ref: '#/components/responses/HistoryError'
+          description: INVALID_REQUEST
+        '401':
+          $ref: '#/components/responses/HistoryError'
+          description: UNAUTHENTICATED or LOGIN_REQUIRED
+        '403':
+          $ref: '#/components/responses/HistoryError'
+          description: ACCESS_DENIED
+        '404':
+          $ref: '#/components/responses/HistoryError'
+          description: 'BOOKING_INACCESSIBLE: same result for missing and non-owned
+            Booking'
+        '503':
+          $ref: '#/components/responses/HistoryError'
+          description: BOOKING_HISTORY_UNAVAILABLE
+        '500':
+          $ref: '#/components/responses/HistoryError'
+          description: INTERNAL_ERROR
+
   /bookings/{bookingId}/payment-attempts:
     post:
       tags:
@@ -605,110 +817,6 @@ paths:
           $ref: '#/components/responses/PaymentError'
           description: INTERNAL_ERROR
 
-  /bookings:
-    post:
-      operationId: createBookingHold
-      tags:
-      - Booking
-      security:
-      - PassengerSession: []
-      x-use-cases:
-      - UC-P08
-      description: Passenger and CSRF required. Create/replay both 201; same key/payload
-        preserves Booking ID and expiry. Changed payload is 409 IDEMPOTENCY_CONFLICT.
-      parameters:
-      - name: X-CSRF-TOKEN
-        in: header
-        required: true
-        schema:
-          type: string
-      - name: Idempotency-Key
-        in: header
-        required: true
-        schema:
-          type: string
-          format: uuid
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/HoldCreateRequest'
-      responses:
-        '400':
-          description: INVALID_REQUEST
-          headers:
-            Cache-Control:
-              $ref: '#/components/headers/NoStore'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-        '401':
-          description: 'UNAUTHENTICATED: missing account or session'
-          headers:
-            Cache-Control:
-              $ref: '#/components/headers/NoStore'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-        '403':
-          description: ACCESS_DENIED or ACCOUNT_DISABLED
-          headers:
-            Cache-Control:
-              $ref: '#/components/headers/NoStore'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-        '404':
-          description: TRIP_NOT_FOUND
-          headers:
-            Cache-Control:
-              $ref: '#/components/headers/NoStore'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-        '409':
-          description: PRICE_CHANGED, SEAT_CONFLICT, TRIP_NOT_BOOKABLE, ESSENTIAL_DATA_INCOMPLETE
-            or IDEMPOTENCY_CONFLICT
-          headers:
-            Cache-Control:
-              $ref: '#/components/headers/NoStore'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-        '422':
-          description: INVALID_SELECTION, SEAT_NOT_IN_LAYOUT, STOP_NOT_SERVED, INVALID_SEGMENT
-            or CONTACT_DETAILS_INCOMPLETE
-          headers:
-            Cache-Control:
-              $ref: '#/components/headers/NoStore'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-        '503':
-          description: BOOKING_UNAVAILABLE
-          headers:
-            Cache-Control:
-              $ref: '#/components/headers/NoStore'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-        '201':
-          description: Booking created or replayed; current status and original expiry
-          headers:
-            Cache-Control:
-              $ref: '#/components/headers/NoStore'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HoldConfirmation'
   /bookings/preview:
     post:
       operationId: previewBookingHold
@@ -941,6 +1049,15 @@ components:
             fieldErrors: []
     PaymentError:
       description: P09 browser error; no internal provider, SQL or contact data.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    HistoryError:
+      description: Booking history error; no private details, SQL or gateway data.
       headers:
         Cache-Control:
           $ref: '#/components/headers/NoStore'
@@ -1458,6 +1575,225 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PaymentRefund'
+    BookingHistoryDetail:
+      type: object
+      required:
+      - booking
+      - seats
+      - refunds
+      - reconciliation
+      - serverTime
+      properties:
+        booking:
+          $ref: '#/components/schemas/BookingHistorySummary'
+        seats:
+          type: array
+          items:
+            $ref: '#/components/schemas/BookingHistorySeat'
+        refunds:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentRefund'
+        reconciliation:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentReview'
+        serverTime:
+          type: string
+          format: date-time
+      additionalProperties: false
+    BookingHistoryPage:
+      type: object
+      required:
+      - items
+      - page
+      - size
+      - totalItems
+      - serverTime
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BookingHistorySummary'
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalItems:
+          type: integer
+          format: int64
+          minimum: 0
+        serverTime:
+          type: string
+          format: date-time
+      additionalProperties: false
+    BookingHistorySeat:
+      type: object
+      required:
+      - physicalSeatId
+      - label
+      - travellerName
+      - fareAmountVnd
+      - ticket
+      properties:
+        physicalSeatId:
+          $ref: '#/components/schemas/Uuid'
+        label:
+          type: string
+        travellerName:
+          type: string
+        fareAmountVnd:
+          type: integer
+          format: int64
+          minimum: 0
+        ticket:
+          anyOf:
+          - $ref: '#/components/schemas/BookingHistoryTicket'
+          - type: 'null'
+      additionalProperties: false
+    BookingHistorySummary:
+      type: object
+      required:
+      - bookingId
+      - bookingReference
+      - bookingStatus
+      - tripId
+      - journey
+      - boardingTime
+      - alightingTime
+      - seatCount
+      - totalAmountVnd
+      - createdAt
+      - expiresAt
+      - paymentStatus
+      - refundStatuses
+      - reconciliationStatuses
+      properties:
+        bookingId:
+          $ref: '#/components/schemas/Uuid'
+        bookingReference:
+          type: string
+        bookingStatus:
+          type: string
+          enum:
+          - Pending
+          - Confirmed
+          - Expired
+          - Cancelled
+        tripId:
+          $ref: '#/components/schemas/Uuid'
+        journey:
+          $ref: '#/components/schemas/BookingJourney'
+        boardingTime:
+          type: string
+          format: date-time
+          description: Stored boarding time rendered with Asia/Ho_Chi_Minh offset; selected
+            Stop date.
+        alightingTime:
+          type: string
+          format: date-time
+        seatCount:
+          type: integer
+          minimum: 1
+          maximum: 6
+        totalAmountVnd:
+          type: integer
+          format: int64
+          minimum: 0
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        paymentStatus:
+          anyOf:
+          - type: string
+            enum:
+            - Pending
+            - Unknown
+            - Succeeded
+            - Failed
+            - Cancelled
+          - type: 'null'
+        refundStatuses:
+          type: array
+          items:
+            type: string
+            enum:
+            - NotRequired
+            - Pending
+            - Completed
+            - Failed
+        reconciliationStatuses:
+          type: array
+          items:
+            type: string
+            enum:
+            - NotRequired
+            - ReviewRequired
+            - Resolved
+      additionalProperties: false
+    BookingHistoryTicket:
+      type: object
+      required:
+      - ticketCode
+      - status
+      - issuedAt
+      - checkedInAt
+      properties:
+        ticketCode:
+          type: string
+        status:
+          type: string
+          enum:
+          - Valid
+          - CheckedIn
+          - Cancelled
+        issuedAt:
+          type: string
+          format: date-time
+        checkedInAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+      additionalProperties: false
+    BookingJourney:
+      type: object
+      required:
+      - key
+      - routeName
+      - fromStopName
+      - toStopName
+      properties:
+        key:
+          $ref: '#/components/schemas/BookingJourneyKey'
+        routeName:
+          type: string
+        fromStopName:
+          type: string
+        toStopName:
+          type: string
+      additionalProperties: false
+    BookingJourneyKey:
+      type: object
+      required:
+      - tripId
+      - fromStopId
+      - toStopId
+      properties:
+        tripId:
+          $ref: '#/components/schemas/Uuid'
+        fromStopId:
+          $ref: '#/components/schemas/Uuid'
+        toStopId:
+          $ref: '#/components/schemas/Uuid'
+      additionalProperties: false
+
     PaymentAttempt:
       type: object
       additionalProperties: false

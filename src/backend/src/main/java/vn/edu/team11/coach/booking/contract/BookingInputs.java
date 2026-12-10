@@ -2,6 +2,8 @@ package vn.edu.team11.coach.booking.contract;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.List;
+import java.util.Map;
 
 import vn.edu.team11.coach.trip.contract.TripSeatFacts;
 import vn.edu.team11.coach.trip.contract.TripStatus;
@@ -16,6 +18,13 @@ public final class BookingInputs {
 
         TripFacts getBookingFacts(UUID tripId, UUID fromStopId, UUID toStopId, Instant asOf);
     }
+
+    public interface HistoryTrips {
+        Map<JourneyKey, Journey> getHistoryFacts(List<JourneyKey> journeys);
+    }
+
+    public record JourneyKey(UUID tripId, UUID fromStopId, UUID toStopId) {}
+    public record Journey(JourneyKey key, String routeName, String fromStopName, String toStopName) {}
 
     public interface Passengers {
         Contact getContact(UUID accountId);

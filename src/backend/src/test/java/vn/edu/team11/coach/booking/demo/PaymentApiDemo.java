@@ -123,6 +123,20 @@ public final class PaymentApiDemo {
             };
         }
 
+        @Bean BookingInputs.HistoryTrips demoHistoryTrips(JdbcTemplate jdbc) {
+            return keys -> keys.stream().collect(java.util.stream.Collectors.toUnmodifiableMap(key -> key, key ->
+                    jdbc.queryForObject("""
+                            select r.route_name, a.stop_name as from_name, b.stop_name as to_name
+                            from trip t join route r on r.route_id=t.route_id
+                            join trip_stop x on x.trip_id=t.trip_id and x.stop_id=?
+                            join trip_stop y on y.trip_id=t.trip_id and y.stop_id=?
+                            join stop a on a.stop_id=x.stop_id join stop b on b.stop_id=y.stop_id
+                            where t.trip_id=?
+                            """, (row,n) -> new BookingInputs.Journey(key, row.getString("route_name"),
+                            row.getString("from_name"), row.getString("to_name")),
+                            key.fromStopId(), key.toStopId(), key.tripId())));
+        }
+
         @Bean BookingInputs.PaymentTrips demoPaymentTrips(JdbcTemplate jdbc) {
             return new BookingInputs.PaymentTrips() {
                 public void lockForPayment(UUID id) { lockTrip(jdbc, id); }
