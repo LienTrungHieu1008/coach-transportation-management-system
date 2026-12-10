@@ -895,3 +895,101 @@ khi được giao xuất bản; chưa phải evidence trên GitHub/Jira.
 Mức đạt: **backend/API testable với PostgreSQL và provider HTTP giả lập**.
 Chưa có giao dịch merchant Sandbox/IPN HTTPS thật, production adapters hoặc migration
 được cấp version; chưa đánh dấu tích hợp production hoặc CTMS-18 Done.
+
+## Feedback leader 10/12/2026 — CTMS-16
+
+Huy phụ trách merchant Sandbox và IPN HTTPS. Lần thực thi này theo yêu cầu mới chỉ mô phỏng local; chưa xác minh merchant/IPN HTTPS và chưa nạp cấu hình thật. Không gửi HashSecret qua chat, log hoặc PR. Nạp `VNPAY_ENABLED`, `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_RETURN_URL` qua môi trường riêng. IPN đăng ký với merchant là `https://<host>/api/v1/payments/vnpay/ipn`; đây không phải tham số tự thêm vào PAY checkout. Return URL phải trỏ đúng môi trường frontend/backend đã thống nhất.
+
+Dùng HTTPS hiện có; local + tunnel chỉ là dự phòng. Tunnel chỉ proxy ứng dụng production, không proxy runner `p09-demo` hoặc `/__demo/**`. Không có credentials/IPN được nạp thì chỉ kiểm chứng kỹ thuật, chưa nghiệm thu Sandbox.
+
+Minh chứng giao dịch thật cần: commit, URL môi trường, thời điểm, reference, số tiền, kết quả xác minh IPN, Booking/Ticket và kết quả khách đọc lại sau đăng nhập. Lưu output ngoài source, loại secret/PII. Không coi Return hoặc checkout URL là bằng chứng đã nhận tiền.
+
+### Kiểm chứng local sau feedback 10/12/2026
+
+Bản tích hợp thử gồm CTMS-16/17/18/19/20 trên main `c408807` (các sửa local chưa commit): full Java 21/PostgreSQL 16 verify **391 unit + 471 integration = 862 PASS**, không failure/error/skip. Sau khi chuyển workflow tests sang P09 consolidated DDL, chạy lại 92 ca liên quan, PASS; không cộng chúng thành các ca mới khác nhau. FE Node 24.19.0: 85 tests PASS, lint/typecheck/build PASS; kiểm tra cuối P08 8 tests và build PASS. Đây là kết quả bản tích hợp local, không phải kết quả CI mới của từng PR.
+
+Login/session/CSRF thật đã kiểm chứng bằng hai Passenger; Trip/contact và provider vẫn dùng doubles/HTTP test. Chưa nghiệm thu Sandbox merchant, UI P09, caller S04/A04 hoặc DB chung. Tests/logs chỉ giữ local theo yêu cầu Huy; không commit/push. Bằng chứng ngoài repo: `/home/nagahuy/Documents/Project/.ctms-contract-evidence-20261210/`.
+
+## Feedback leader 10/12/2026 — CTMS-17
+
+Main đã có Login/session, shared FE và A01. P08 lấy UUID từ `Authentication.getName()` và kiểm tra `ROLE_PASSENGER`; không import principal private hoặc đọc bảng Identity. Chưa có contract contact Identity/Trip P08 production trên main.
+
+Contract đề xuất gửi Identity xác nhận: account không tồn tại → 401 `UNAUTHENTICATED`; disabled → 403 `ACCOUNT_DISABLED`; sai role → 403 `ACCESS_DENIED`; thiếu full name/email/phone → 422 `CONTACT_DETAILS_INCOMPLETE`; sai account ID hoặc nguồn lỗi → 503 `BOOKING_UNAVAILABLE`. Port `Passengers.getContact` trả null chỉ khi account thực sự không tồn tại; không dùng null để che lỗi DB.
+
+FE giữ UUID `Idempotency-Key` trong bộ nhớ provider theo account/payload. Mất response và refresh CSRF giữ key cũ; sửa nội dung, logout hoặc đổi account bỏ key cũ. Create và replay P08 cùng trả 201, giữ ID/expiry; nhận Pending/Confirmed/Expired/Cancelled và không cho sang thanh toán khi không còn Pending hoặc đã hết hạn. Replay P09 vẫn 200. Không lưu PII trong localStorage.
+
+Migration đề xuất V8: `booking_p08_schema_proposal.sql`; phụ thuộc V2 Account, V3 Trip và V4 Booking. V5/V6 của Login/A01 giữ nguyên; V7 để A02 phối hợp. Chưa đặt file V8 vào Flyway trước khi leader duyệt. Còn cần Phương bàn giao facts giờ/giá/layout và khóa Trip → Vehicle trong transaction caller; Identity xác nhận contact/mã lỗi.
+
+### Kiểm chứng local sau feedback 10/12/2026
+
+Bản tích hợp thử gồm CTMS-16/17/18/19/20 trên main `c408807` (các sửa local chưa commit): full Java 21/PostgreSQL 16 verify **391 unit + 471 integration = 862 PASS**, không failure/error/skip. Sau khi chuyển workflow tests sang P09 consolidated DDL, chạy lại 92 ca liên quan, PASS; không cộng chúng thành các ca mới khác nhau. FE Node 24.19.0: 85 tests PASS, lint/typecheck/build PASS; kiểm tra cuối P08 8 tests và build PASS. Đây là kết quả bản tích hợp local, không phải kết quả CI mới của từng PR.
+
+Login/session/CSRF thật đã kiểm chứng bằng hai Passenger; Trip/contact và provider vẫn dùng doubles/HTTP test. Chưa nghiệm thu Sandbox merchant, UI P09, caller S04/A04 hoặc DB chung. Tests/logs chỉ giữ local theo yêu cầu Huy; không commit/push. Bằng chứng ngoài repo: `/home/nagahuy/Documents/Project/.ctms-contract-evidence-20261210/`.
+
+## Feedback leader 10/12/2026 — CTMS-18
+
+### Năm API P09 (prefix `/api/v1`)
+
+| Method/path | Mục đích và response tiêu biểu | Lỗi chính |
+|---|---|---|
+| POST `/bookings/{id}/payment-attempts` | Passenger + CSRF + key; 201 mới/200 replay; `{attemptId,reference,attemptOrdinal,amountVnd,status,expiresAt,checkoutUrl,checkoutMode,created}` | 400 input/key, 401/403, 404 ownership, 409 Pending/limit/expiry/key conflict, 503 gateway/nguồn |
+| GET `/bookings/{id}/payment-status` | Passenger sở hữu; 200 `{bookingId,bookingStatus,paymentStatus,attempts,tickets,refunds,reconciliation,expiresAt,serverTime}`; chỉ đọc DB | 400, 401/403, 404, 503 |
+| POST `/bookings/{id}/payment-reconciliation` | Passenger + CSRF; 202 body rỗng, lên lịch đối soát bền vững | 400, 401/403, 404, 503 |
+| GET `/payments/vnpay/ipn` | Public server-to-server; xác minh rồi commit; 200 `{"RspCode":"00","Message":"Confirm success"}` | Provider codes: 02 đã xử lý, 01 không thấy, 04 sai tiền, 97 sai chữ ký, 99 lỗi xử lý |
+| GET `/payments/vnpay/return` | Public; xác minh, 200 `{"status":"CHECK_PAYMENT_STATUS"}`; không ghi tiền/phát vé; UI đọc status có ownership | 400/503 theo dữ liệu/cấu hình |
+
+Hai callback chỉ mở đúng GET; mọi browser write giữ xác thực/CSRF. Không nhận account, giá hoặc kết quả thanh toán từ client. Return không lộ Booking/PII; không xem redirect là thanh toán thành công.
+
+### Danh sách migration gửi duyệt
+
+| Đề xuất | Nội dung và phụ thuộc |
+|---|---|
+| V8 P08 | Reference/contact/time/key/hash, seat label; cần Account/Trip/Booking V2–V4 |
+| V9 P09 | `src/backend/src/main/resources/db/proposals/booking_p09.sql`: attempts → transactions → liên kết fulfilment → Ticket/audit, inbox, reconciliation, refund; cần P08/BookingSeat |
+| V10 P10 | Cancellation; cần Booking, Ticket và nguồn tiền P09; thuộc PR CTMS-20 |
+
+V5/V6 đã thuộc Login/A01, V7 đang phối hợp A02. Chỉ là version đề xuất, chưa runtime Flyway. DDL P09 consolidated dùng cho DB mới sau V6/P08; các proposal/upgrade cũ vẫn giữ để kiểm thử lịch sử. `refund_request.source_transaction_id` trỏ `payment_transaction.transaction_id`; `idempotency_key` chống trùng nghĩa vụ. Khóa nguồn tiền rồi kiểm tra tổng nghĩa vụ không vượt tiền nhận, kể cả Pending/Completed/Failed. Không sửa migration đã chia sẻ.
+
+### Mẫu bàn giao A04 — chờ owner xác nhận và leader duyệt
+
+Đây là mẫu dữ liệu nội bộ cần thống nhất, không phải API Admin mới hoặc thay response Passenger:
+
+```json
+{"bookingReference":"BK-<UUID_HEX>","payments":[{"reference":"<attempt-reference>","providerTransactionId":"<provider-id>","status":"Succeeded","amountVnd":300000,"paidAt":"<UTC>","verifiedAt":"<UTC>"}],"refunds":[{"refundId":"<UUID>","sourceTransactionId":"<payment-transaction-UUID>","requestedAmountVnd":270000,"completedAmountVnd":0,"status":"Pending"}],"reconciliation":[]}
+```
+
+Payment lấy `payment_attempt`/`payment_transaction`; Refund lấy từng `refund_request` theo giao dịch gốc; completedAmount bằng requestedAmount chỉ khi nghĩa vụ Completed, không hỗ trợ suy đoán hoàn một phần. Reconciliation lấy từng `reconciliation_case` (reason/status/affectedAmountVnd), không suy Resolved từ Payment Succeeded. Chưa phát sinh: mảng rỗng và payment summary null; nguồn đọc lỗi: unavailable, không trả mảng rỗng/0. Chưa có luồng A04 tiếp nhận/cập nhật hoàn ngoài ứng dụng.
+
+Phiên kiểm thử thật phải gọi Login rồi P08/P09, kiểm tra account thứ hai bị 404; test doubles Trip/contact vẫn phải ghi rõ. Sandbox thật cần credentials/HTTPS được nạp, không dùng provider giả lập làm bằng chứng merchant.
+
+Các query đọc mẫu cho owner A04, chạy cùng transaction read-only REPEATABLE READ trên schema đã được duyệt (không truy cập Identity/Trip):
+
+```sql
+SELECT b.booking_reference, a.reference, t.transaction_id, t.provider_transaction_id,
+       CASE WHEN t.transaction_id IS NOT NULL THEN 'Succeeded'
+            WHEN a.status='Pending' AND (a.result_unknown OR a.expires_at<=CURRENT_TIMESTAMP) THEN 'Unknown'
+            ELSE a.status END AS status,
+       a.amount_vnd, t.paid_at, t.verified_at
+FROM booking b JOIN payment_attempt a USING (booking_id)
+LEFT JOIN payment_transaction t USING (attempt_id);
+
+SELECT b.booking_reference, r.refund_id, r.source_transaction_id, t.provider_transaction_id,
+       r.requested_amount_vnd,
+       CASE WHEN r.status='Completed' THEN r.requested_amount_vnd ELSE 0 END AS completed_amount_vnd,
+       r.status, r.created_at
+FROM refund_request r JOIN booking b USING (booking_id)
+JOIN payment_transaction t ON t.transaction_id=r.source_transaction_id;
+
+SELECT b.booking_reference, c.reconciliation_id, c.source_transaction_id,
+       c.reason, c.status, c.affected_amount_vnd, c.created_at
+FROM reconciliation_case c JOIN payment_attempt a USING (attempt_id)
+JOIN booking b USING (booking_id);
+```
+
+Các hàng Payment theo từng attempt/khoản tiền, không phải summary lấy lần thử cuối. Chỉ hiển thị tổng hợp theo quy tắc P09 đã chốt. Query lỗi phải báo unavailable; không dùng catch trả mảng rỗng. SQL là mẫu đối chiếu cho owner A04, chưa phải adapter/query contract production.
+
+### Kiểm chứng local sau feedback 10/12/2026
+
+Bản tích hợp thử gồm CTMS-16/17/18/19/20 trên main `c408807` (các sửa local chưa commit): full Java 21/PostgreSQL 16 verify **391 unit + 471 integration = 862 PASS**, không failure/error/skip. Sau khi chuyển workflow tests sang P09 consolidated DDL, chạy lại 92 ca liên quan, PASS; không cộng chúng thành các ca mới khác nhau. FE Node 24.19.0: 85 tests PASS, lint/typecheck/build PASS; kiểm tra cuối P08 8 tests và build PASS. Đây là kết quả bản tích hợp local, không phải kết quả CI mới của từng PR.
+
+Login/session/CSRF thật đã kiểm chứng bằng hai Passenger; Trip/contact và provider vẫn dùng doubles/HTTP test. Chưa nghiệm thu Sandbox merchant, UI P09, caller S04/A04 hoặc DB chung. Tests/logs chỉ giữ local theo yêu cầu Huy; không commit/push. Bằng chứng ngoài repo: `/home/nagahuy/Documents/Project/.ctms-contract-evidence-20261210/`.

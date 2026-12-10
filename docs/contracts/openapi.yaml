@@ -605,6 +605,208 @@ paths:
           $ref: '#/components/responses/PaymentError'
           description: INTERNAL_ERROR
 
+  /bookings:
+    post:
+      operationId: createBookingHold
+      tags:
+      - Booking
+      security:
+      - PassengerSession: []
+      x-use-cases:
+      - UC-P08
+      description: Passenger and CSRF required. Create/replay both 201; same key/payload
+        preserves Booking ID and expiry. Changed payload is 409 IDEMPOTENCY_CONFLICT.
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HoldCreateRequest'
+      responses:
+        '400':
+          description: INVALID_REQUEST
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: 'UNAUTHENTICATED: missing account or session'
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: ACCESS_DENIED or ACCOUNT_DISABLED
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: TRIP_NOT_FOUND
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: PRICE_CHANGED, SEAT_CONFLICT, TRIP_NOT_BOOKABLE, ESSENTIAL_DATA_INCOMPLETE
+            or IDEMPOTENCY_CONFLICT
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: INVALID_SELECTION, SEAT_NOT_IN_LAYOUT, STOP_NOT_SERVED, INVALID_SEGMENT
+            or CONTACT_DETAILS_INCOMPLETE
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          description: BOOKING_UNAVAILABLE
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '201':
+          description: Booking created or replayed; current status and original expiry
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HoldConfirmation'
+  /bookings/preview:
+    post:
+      operationId: previewBookingHold
+      tags:
+      - Booking
+      security:
+      - PassengerSession: []
+      x-use-cases:
+      - UC-P08
+      description: Passenger and CSRF required. Read-only preview; no hold or Booking
+        is created.
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HoldPreviewRequest'
+      responses:
+        '400':
+          description: INVALID_REQUEST
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: 'UNAUTHENTICATED: missing account or session'
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: ACCESS_DENIED or ACCOUNT_DISABLED
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: TRIP_NOT_FOUND
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: PRICE_CHANGED, SEAT_CONFLICT, TRIP_NOT_BOOKABLE, ESSENTIAL_DATA_INCOMPLETE
+            or IDEMPOTENCY_CONFLICT
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: INVALID_SELECTION, SEAT_NOT_IN_LAYOUT, STOP_NOT_SERVED, INVALID_SEGMENT
+            or CONTACT_DETAILS_INCOMPLETE
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          description: BOOKING_UNAVAILABLE
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '200':
+          description: Verified preview without writes
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HoldPreview'
 components:
   securitySchemes:
     PassengerSession:
@@ -747,6 +949,132 @@ components:
           schema:
             $ref: '#/components/schemas/ApiError'
   schemas:
+    HoldPreviewRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - tripId
+      - fromStopId
+      - toStopId
+      - seats
+      properties:
+        tripId: &id001
+          type: string
+          format: uuid
+        fromStopId: *id001
+        toStopId: *id001
+        seats: &id002
+          type: array
+          minItems: 1
+          maxItems: 6
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - physicalSeatId
+            - travellerName
+            properties:
+              physicalSeatId: *id001
+              travellerName:
+                type: string
+                minLength: 1
+    HoldCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - tripId
+      - fromStopId
+      - toStopId
+      - seats
+      - expectedTotalAmountVnd
+      properties:
+        tripId: *id001
+        fromStopId: *id001
+        toStopId: *id001
+        seats: *id002
+        expectedTotalAmountVnd:
+          type: integer
+          format: int64
+          minimum: 0
+    HoldConfirmation:
+      type: object
+      required:
+      - bookingId
+      - bookingReference
+      - status
+      - totalAmountVnd
+      - serverTime
+      - expiresAt
+      properties:
+        bookingId: *id001
+        bookingReference:
+          type: string
+        status:
+          type: string
+          enum:
+          - Pending
+          - Confirmed
+          - Expired
+          - Cancelled
+        totalAmountVnd:
+          type: integer
+          format: int64
+          minimum: 0
+        serverTime:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+    HoldPreview:
+      type: object
+      required:
+      - tripId
+      - fromStopId
+      - toStopId
+      - boardingTime
+      - alightingTime
+      - contactFullName
+      - contactEmail
+      - contactPhone
+      - seats
+      - totalAmountVnd
+      - serverTime
+      properties:
+        tripId: *id001
+        fromStopId: *id001
+        toStopId: *id001
+        boardingTime:
+          type: string
+          format: date-time
+        alightingTime:
+          type: string
+          format: date-time
+        serverTime:
+          type: string
+          format: date-time
+        contactFullName:
+          type: string
+        contactEmail:
+          type: string
+        contactPhone:
+          type: string
+        totalAmountVnd:
+          type: integer
+          format: int64
+        seats:
+          type: array
+          items:
+            type: object
+            properties:
+              physicalSeatId: *id001
+              label:
+                type: string
+              travellerName:
+                type: string
+              fareAmountVnd:
+                type: integer
+                format: int64
     Uuid:
       type: string
       format: uuid

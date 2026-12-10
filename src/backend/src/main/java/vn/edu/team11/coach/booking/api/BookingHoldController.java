@@ -142,7 +142,7 @@ public class BookingHoldController {
         int status = switch (failure.code()) {
             case "INVALID_REQUEST" -> 400;
             case "UNAUTHENTICATED" -> 401;
-            case "ACCESS_DENIED" -> 403;
+            case "ACCESS_DENIED", "ACCOUNT_DISABLED" -> 403;
             case "TRIP_NOT_FOUND" -> 404;
             case "INVALID_SELECTION", "SEAT_NOT_IN_LAYOUT", "STOP_NOT_SERVED", "INVALID_SEGMENT",
                     "CONTACT_DETAILS_INCOMPLETE" -> 422;
@@ -155,6 +155,8 @@ public class BookingHoldController {
             case "PRICE_CHANGED" -> "Giá vé đã thay đổi. Vui lòng xem lại trước khi xác nhận.";
             case "SEAT_CONFLICT" -> "Ít nhất một ghế không còn trống. Vui lòng chọn lại.";
             case "IDEMPOTENCY_CONFLICT" -> "Lần xác nhận này đã được dùng với thông tin khác.";
+            case "ACCOUNT_DISABLED" -> "Tài khoản đã bị vô hiệu hóa, không thể đặt vé.";
+            case "UNAUTHENTICATED" -> "Vui lòng đăng nhập lại.";
             case "CONTACT_DETAILS_INCOMPLETE" -> "Tài khoản chưa có đủ thông tin liên hệ.";
             case "INVALID_REQUEST", "INVALID_SELECTION" -> "Thông tin giữ ghế chưa hợp lệ.";
             default -> "Không thể hoàn tất yêu cầu giữ ghế.";
