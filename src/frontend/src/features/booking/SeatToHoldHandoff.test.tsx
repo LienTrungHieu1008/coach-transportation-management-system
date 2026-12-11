@@ -249,7 +249,7 @@ describe('P07 → P08 seat-to-hold handoff with session, CSRF, and role guard', 
     await waitFor(() => expect(window.location.hash).toBe('#home'))
   })
 
-  it('clears draft and lastBooking on logout so a subsequent account never sees prior state', async () => {
+  it('returns home on logout and clears protected state before another account signs in', async () => {
     const passengerB = {
       accountId: '00000000-0000-0000-0000-000000000303',
       fullName: 'Trần Thị B',
@@ -290,8 +290,24 @@ describe('P07 → P08 seat-to-hold handoff with session, CSRF, and role guard', 
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận giữ ghế/ }))
     expect(await screen.findByRole('heading', { name: /BK-20261120-001/ })).toBeTruthy()
 
-    // Account A logs out -> draft & lastBooking must be cleared.
     fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }))
+    await waitFor(() => expect(window.location.hash).toBe('#home'))
+    expect(screen.queryByText(/BK-20261120-001/)).toBeNull()
+    expect(screen.queryByText(passengerUser.fullName, { exact: false })).toBeNull()
+    expect(screen.getByText('Bạn đã đăng xuất khỏi hệ thống.')).toBeTruthy()
+
+    window.history.replaceState(null, '', '#booking-hold')
+    fireEvent(window, new HashChangeEvent('hashchange'))
+    expect(await screen.findByRole('heading', { name: 'Đăng nhập để giữ ghế' })).toBeTruthy()
+    expect(screen.queryByText('Bạn đã đăng xuất khỏi hệ thống.')).toBeNull()
+
+    // Returning to #home keeps the dismissed logout notice hidden.
+    fireEvent.click(screen.getByRole('button', { name: 'Về trang tìm chuyến' }))
+    await waitFor(() => expect(window.location.hash).toBe('#home'))
+    expect(screen.queryByText('Bạn đã đăng xuất khỏi hệ thống.')).toBeNull()
+
+    window.history.replaceState(null, '', '#booking-hold')
+    fireEvent(window, new HashChangeEvent('hashchange'))
     expect(await screen.findByRole('heading', { name: 'Đăng nhập để giữ ghế' })).toBeTruthy()
 
     // Account B logs in -> automatically returns to booking-hold, must NOT see Account A's booking.

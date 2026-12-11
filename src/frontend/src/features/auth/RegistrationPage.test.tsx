@@ -31,7 +31,7 @@ function mockRegistration(result: Response) {
     if (path === '/api/session/csrf') {
       return response({ headerName: 'X-CSRF-TOKEN', token: 'guest-csrf' })
     }
-    if (path === '/api/v1/auth/register') return result
+    if (path === '/api/v1/auth/register') return result.clone()
     throw new Error('Unexpected request: ' + path)
   })
 }
