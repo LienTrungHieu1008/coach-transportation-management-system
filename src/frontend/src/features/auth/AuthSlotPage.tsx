@@ -5,7 +5,11 @@ import { APP_ROUTES } from '../../shared/navigation/navigationTypes'
 import { useSession } from '../../shared/session/sessionContext'
 import { formatRoleLabel } from '../../shared/session/sessionTypes'
 
-export function AuthSlotPage() {
+type AuthSlotPageProps = {
+  onLogoutSuccess?: () => void
+}
+
+export function AuthSlotPage({ onLogoutSuccess }: AuthSlotPageProps = {}) {
   const session = useSession()
   const navigation = useNavigation()
   const [email, setEmail] = useState('')
@@ -23,7 +27,8 @@ export function AuthSlotPage() {
     setErrorMessage(null)
     try {
       await session.login({ email, password })
-      const destination = navigation.returnTo ?? 'home'
+      const destination =
+        navigation.returnTo && navigation.returnTo !== 'login' ? navigation.returnTo : 'home'
       navigation.clearReturnTo()
       navigation.navigate(destination, { replace: true })
     } catch (error) {
@@ -53,6 +58,11 @@ export function AuthSlotPage() {
     setErrorMessage(null)
     try {
       await session.logout()
+      if (onLogoutSuccess) {
+        onLogoutSuccess()
+      } else {
+        navigation.navigate('home', { replace: true, returnTo: null })
+      }
     } catch (error) {
       setErrorMessage(
         error instanceof Error && error.message

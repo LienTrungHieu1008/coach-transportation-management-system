@@ -65,13 +65,13 @@ export const authApi = {
       if (!(error instanceof ApiClientError && error.status === 401)) {
         throw error
       }
-    } finally {
-      // Per PA5 C1_DECISIONS: refresh CSRF token after logout so the new anonymous session is valid.
-      try {
-        await csrfManager.refreshToken(signal)
-      } catch {
-        csrfManager.clearToken()
-      }
+    }
+
+    // Per PA5 C1_DECISIONS: refresh CSRF token after logout so the new anonymous session is valid.
+    try {
+      await csrfManager.refreshToken(signal)
+    } catch {
+      csrfManager.clearToken()
     }
   },
 }
