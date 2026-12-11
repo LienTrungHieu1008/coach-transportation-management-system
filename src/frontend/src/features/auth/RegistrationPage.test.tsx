@@ -85,7 +85,7 @@ it.each([
   { status: 503, code: 'REGISTRATION_UNAVAILABLE', message: 'Chưa thể lưu tài khoản. Vui lòng thử lại sau.', fieldErrors: [], expected: 'Chưa thể lưu tài khoản. Vui lòng thử lại sau.' },
   { status: 403, code: 'CSRF_INVALID', message: 'CSRF token is missing or invalid.', fieldErrors: [], expected: 'Yêu cầu đăng ký bị từ chối (lỗi quyền hoặc mã bảo vệ phiên CSRF).' },
 ])('shows a localized $status error and preserves registration input', async ({ status, code, message, fieldErrors, expected }) => {
-  mockRegistration(response({ code, message, fieldErrors }, status))
+  mockRegistration(new Response(JSON.stringify({ code, message, fieldErrors }), { status }))
   await submitRegistration()
   expect((await screen.findByRole('alert')).textContent).toContain(expected)
   expect(window.location.hash).toBe('#register')
@@ -101,7 +101,7 @@ it('does not return to registration when using header login', async () => {
   mockRegistration(new Response(null, { status: 201 }))
   render(<App />)
   fireEvent.click(await screen.findByRole('button', { name: 'Đăng ký tài khoản' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập', exact: true }))
+  fireEvent.click(screen.getByRole('button', { name: /^Đăng nhập$/ }))
   await screen.findByRole('heading', { name: 'Đăng nhập tài khoản' })
   expect(screen.queryByText(/Sau khi đăng nhập, bạn sẽ quay lại/)).toBeNull()
 })
