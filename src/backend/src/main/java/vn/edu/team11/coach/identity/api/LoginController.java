@@ -1,11 +1,9 @@
 package vn.edu.team11.coach.identity.api;
 
 import java.io.Serializable;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.HttpServletRequest;
@@ -33,9 +31,6 @@ import vn.edu.team11.coach.identity.application.LoginService.Identity;
 @RestController
 @RequestMapping("/api/v1/auth")
 public class LoginController {
-    private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
-    private static final int BCRYPT_PASSWORD_MAX_BYTES = 72;
-
     private final LoginService loginService;
     private final SessionAuthenticationStrategy sessions;
     private final SecurityContextRepository contexts;
@@ -57,11 +52,10 @@ public class LoginController {
         String password = body == null ? null : body.path("password").textValue();
         email = email == null ? "" : email.strip();
         var fieldErrors = new ArrayList<FieldError>(2);
-        if (email.length() > 254 || !EMAIL.matcher(email).matches()) {
+        if (!CredentialInput.validEmail(email)) {
             fieldErrors.add(new FieldError("email", "Enter a valid email address."));
         }
-        if (password == null || password.isBlank()
-                || password.getBytes(StandardCharsets.UTF_8).length > BCRYPT_PASSWORD_MAX_BYTES) {
+        if (!CredentialInput.validPassword(password)) {
             fieldErrors.add(new FieldError("password", "Enter a password no longer than 72 UTF-8 bytes."));
         }
         if (!fieldErrors.isEmpty()) {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AuthSlotPage } from './features/auth/AuthSlotPage'
+import { RegistrationPage } from './features/auth/RegistrationPage'
 import { BookingHoldHandoffPage } from './features/booking/BookingHoldHandoffPage'
 import { JourneyIcon } from './features/journey/JourneyIcon'
 import { DetailsPage, HomePage, ResultsPage, SeatsPage } from './features/journey/JourneyPages'
@@ -109,6 +110,7 @@ function AppShell() {
 
   // Fallback to 'home' if the hash points to a mid-journey step without in-memory journey state.
   const effectiveRoute =
+    (navigation.route === 'register' && !!session.user) ||
     (navigation.route === 'results' && !journey.submittedCriteria) ||
     (navigation.route === 'details' && !journey.selectedTrip) ||
     (navigation.route === 'seats' && (!journey.selectedTrip || !selected))
@@ -214,7 +216,7 @@ function AppShell() {
             <button
               type="button"
               className="outline-button session-btn"
-              onClick={() => navigation.navigate('login', { returnTo: effectiveRoute })}
+              onClick={() => navigation.navigate('login', { returnTo: effectiveRoute === 'register' ? null : effectiveRoute })}
             >
               Đăng nhập
             </button>
@@ -285,6 +287,7 @@ function AppShell() {
             }}
           />
         )}
+        {effectiveRoute === 'register' && <RegistrationPage />}
         {effectiveRoute === 'booking-hold' && (
           <RouteGuard
             allowedRoles={['PASSENGER']}

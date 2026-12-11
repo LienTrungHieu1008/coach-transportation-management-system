@@ -28,7 +28,7 @@ export function AuthSlotPage({ onLogoutSuccess }: AuthSlotPageProps = {}) {
     try {
       await session.login({ email, password })
       const destination =
-        navigation.returnTo && navigation.returnTo !== 'login' ? navigation.returnTo : 'home'
+        navigation.returnTo && navigation.returnTo !== 'login' && navigation.returnTo !== 'register' ? navigation.returnTo : 'home'
       navigation.clearReturnTo()
       navigation.navigate(destination, { replace: true })
     } catch (error) {
@@ -93,7 +93,7 @@ export function AuthSlotPage({ onLogoutSuccess }: AuthSlotPageProps = {}) {
               type="button"
               className="primary-button"
               disabled={submitting}
-              onClick={() => navigation.navigate(navigation.returnTo ?? 'home')}
+              onClick={() => navigation.navigate(navigation.returnTo && navigation.returnTo !== 'register' && navigation.returnTo !== 'login' ? navigation.returnTo : 'home')}
             >
               Tiếp tục
             </button>
@@ -121,7 +121,7 @@ export function AuthSlotPage({ onLogoutSuccess }: AuthSlotPageProps = {}) {
       <div className="panel handoff-card">
         <span className="section-kicker">ĐĂNG NHẬP · P02</span>
         <h1>Đăng nhập tài khoản</h1>
-        {navigation.returnTo && (
+        {navigation.returnTo && navigation.returnTo !== 'register' && navigation.returnTo !== 'login' && (
           <p className="state-message" role="status">
             Sau khi đăng nhập, bạn sẽ quay lại màn hình <b>{APP_ROUTES[navigation.returnTo].label}</b>.
           </p>
@@ -162,10 +162,9 @@ export function AuthSlotPage({ onLogoutSuccess }: AuthSlotPageProps = {}) {
             </button>
           </div>
         </form>
-        <p className="read-only-note">
-          Khung đăng nhập nối sẵn POST /api/v1/auth/login và tự làm mới X-CSRF-TOKEN. Trung Hiếu
-          hoàn thiện thêm đăng ký (P01) và quản lý tài khoản (P03).
-        </p>
+        <button type="button" className="back-link" onClick={() => navigation.navigate('register')}>
+          Đăng ký tài khoản
+        </button>
       </div>
     </section>
   )
