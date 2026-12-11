@@ -206,7 +206,7 @@ function AppShell() {
             <button
               type="button"
               className="outline-button session-btn"
-              onClick={() => navigation.navigate('login', { returnTo: effectiveRoute })}
+              onClick={() => navigation.navigate('login', { returnTo: effectiveRoute === 'register' || effectiveRoute === 'login' ? null : effectiveRoute })}
             >
               Đăng nhập
             </button>

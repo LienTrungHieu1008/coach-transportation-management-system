@@ -23,7 +23,7 @@ export function AuthSlotPage() {
     setErrorMessage(null)
     try {
       await session.login({ email, password })
-      const destination = navigation.returnTo ?? 'home'
+      const destination = navigation.returnTo && navigation.returnTo !== 'register' && navigation.returnTo !== 'login' ? navigation.returnTo : 'home'
       navigation.clearReturnTo()
       navigation.navigate(destination, { replace: true })
     } catch (error) {
@@ -83,7 +83,7 @@ export function AuthSlotPage() {
               type="button"
               className="primary-button"
               disabled={submitting}
-              onClick={() => navigation.navigate(navigation.returnTo ?? 'home')}
+              onClick={() => navigation.navigate(navigation.returnTo && navigation.returnTo !== 'register' && navigation.returnTo !== 'login' ? navigation.returnTo : 'home')}
             >
               Tiếp tục
             </button>
@@ -111,7 +111,7 @@ export function AuthSlotPage() {
       <div className="panel handoff-card">
         <span className="section-kicker">ĐĂNG NHẬP · P02</span>
         <h1>Đăng nhập tài khoản</h1>
-        {navigation.returnTo && (
+        {navigation.returnTo && navigation.returnTo !== 'register' && navigation.returnTo !== 'login' && (
           <p className="state-message" role="status">
             Sau khi đăng nhập, bạn sẽ quay lại màn hình <b>{APP_ROUTES[navigation.returnTo].label}</b>.
           </p>

@@ -123,6 +123,58 @@ class RegistrationIT {
                 .isEmpty();
     }
 
+    @Test
+    void authenticatedPassengerCannotRegisterAnotherAccount() throws Exception {
+        var guest = bootstrap();
+        assertThat(post(REGISTER, guest, registration(EMAIL, PASSWORD, PASSWORD)).statusCode()).isEqualTo(201);
+        var login = post("/api/v1/auth/login", guest, Map.of("email", EMAIL, "password", PASSWORD));
+        assertThat(login.statusCode()).isEqualTo(200);
+        var cookie = login.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
+        var csrf = send(request("/api/session/csrf").header("Cookie", cookie).GET().build());
+        assertThat(csrf.statusCode()).isEqualTo(200);
+        var authenticated = new GuestSession(cookie, json.readTree(csrf.body()).path("token").asText());
+        var rejected = post(REGISTER, authenticated, registration(EMAIL, PASSWORD, PASSWORD));
+        assertThat(rejected.statusCode()).isEqualTo(403);
+        assertThat(json.readTree(rejected.body()).path("code").asText()).isEqualTo("ACCESS_DENIED");
+    }
+
+    @Test
+    void missingOrInvalidCsrfIsForbidden() throws Exception {
+        var guest = bootstrap();
+        var body = json.writeValueAsString(registration(EMAIL, PASSWORD, PASSWORD));
+        var missing = send(request(REGISTER).header("Cookie", guest.cookie())
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body)).build());
+        var invalid = post(REGISTER, new GuestSession(guest.cookie(), "invalid"), registration(EMAIL, PASSWORD, PASSWORD));
+        for (var rejected : java.util.List.of(missing, invalid)) {
+            assertThat(rejected.statusCode()).isEqualTo(403);
+            assertThat(json.readTree(rejected.body()).path("code").asText()).isEqualTo("CSRF_INVALID");
+        }
+    }
+
+    @Test
+    void invalidFieldsAreRejected() throws Exception {
+        var guest = bootstrap();
+        for (String field : java.util.List.of("fullName", "email", "phone", "password", "confirmPassword")) {
+            var input = new java.util.HashMap<>(registration(EMAIL, PASSWORD, PASSWORD));
+            input.remove(field);
+            assertInvalidField(guest, input, field);
+        }
+        assertInvalidField(guest, registration("not-an-email", PASSWORD, PASSWORD), "email");
+        assertInvalidField(guest, registration(EMAIL, "é".repeat(37), "é".repeat(37)), "password");
+        assertThat(jdbc.queryForList("SELECT account_id FROM identity_account WHERE lower(email) = lower(?)", EMAIL))
+                .isEmpty();
+    }
+
+    private void assertInvalidField(GuestSession guest, Map<String, String> input, String field) throws Exception {
+        var rejected = post(REGISTER, guest, input);
+        assertThat(rejected.statusCode()).isEqualTo(400);
+        var errors = json.readTree(rejected.body()).path("fieldErrors");
+        var fields = new java.util.ArrayList<String>();
+        errors.forEach(error -> fields.add(error.path("field").asText()));
+        assertThat(fields).contains(field);
+    }
+
     private Map<String, String> registration(String email, String password, String confirmation) {
         return Map.of("fullName", FULL_NAME, "email", email, "phone", PHONE, "password", password,
                 "confirmPassword", confirmation);

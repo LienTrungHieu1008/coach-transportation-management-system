@@ -37,7 +37,9 @@ export function RegistrationPage() {
       setNotice({ type: 'info', message: 'Đăng ký thành công. Bạn có thể đăng nhập.' })
       navigation.navigate('login', { replace: true })
     } catch (error) {
-      if (error instanceof ApiClientError && error.body) {
+      if (error instanceof ApiClientError && error.status === 403) {
+        setErrorMessage('Yêu cầu đăng ký bị từ chối (lỗi quyền hoặc mã bảo vệ phiên CSRF).')
+      } else if (error instanceof ApiClientError && error.body) {
         setErrorMessage(error.body.message)
         setFieldErrors(error.body.fieldErrors)
       } else {

@@ -79,3 +79,29 @@ it('shows the duplicate email error at the email field and stays on registration
   expect(email.getAttribute('aria-describedby')).toBe(message.id)
   expect(window.location.hash).toBe('#register')
 })
+
+it.each([
+  { status: 400, code: 'INVALID_REGISTRATION_INPUT', message: 'Kiểm tra lại thông tin đăng ký.', fieldErrors: [{ field: 'phone', message: 'Nhập số điện thoại.' }], expected: 'Kiểm tra lại thông tin đăng ký.' },
+  { status: 503, code: 'REGISTRATION_UNAVAILABLE', message: 'Chưa thể lưu tài khoản. Vui lòng thử lại sau.', fieldErrors: [], expected: 'Chưa thể lưu tài khoản. Vui lòng thử lại sau.' },
+  { status: 403, code: 'CSRF_INVALID', message: 'CSRF token is missing or invalid.', fieldErrors: [], expected: 'Yêu cầu đăng ký bị từ chối (lỗi quyền hoặc mã bảo vệ phiên CSRF).' },
+])('shows a localized $status error and preserves registration input', async ({ status, code, message, fieldErrors, expected }) => {
+  mockRegistration(response({ code, message, fieldErrors }, status))
+  await submitRegistration()
+  expect((await screen.findByRole('alert')).textContent).toContain(expected)
+  expect(window.location.hash).toBe('#register')
+  expect((screen.getByLabelText('Họ và tên') as HTMLInputElement).value).toBe(registration.fullName)
+  expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe(registration.email)
+  expect((screen.getByLabelText('Số điện thoại') as HTMLInputElement).value).toBe(registration.phone)
+  expect((screen.getByLabelText('Mật khẩu', { exact: true }) as HTMLInputElement).value).toBe(registration.password)
+  expect((screen.getByLabelText('Xác nhận mật khẩu') as HTMLInputElement).value).toBe(registration.confirmPassword)
+  if (status === 400) expect(screen.getByLabelText('Số điện thoại').getAttribute('aria-invalid')).toBe('true')
+})
+
+it('does not return to registration when using header login', async () => {
+  mockRegistration(new Response(null, { status: 201 }))
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Đăng ký tài khoản' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập', exact: true }))
+  await screen.findByRole('heading', { name: 'Đăng nhập tài khoản' })
+  expect(screen.queryByText(/Sau khi đăng nhập, bạn sẽ quay lại/)).toBeNull()
+})
