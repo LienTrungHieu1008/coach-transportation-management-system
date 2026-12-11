@@ -219,3 +219,24 @@ rollback khi lỗi; không suy dữ liệu thiếu thành FREE. Kết quả back
 
 Contract: OpenAPI, TripQueryPort, C1, UC-P07/BR-P07-01–04; manifest tại `docs/test/p1-trip-demo-manifest.md`.
 PR #5 đã merge H1/V4/H2/H3 và tests; thay đổi này bàn giao public GET và các bước demo còn lại.
+
+## S02/S03 — tra cứu Booking và check-in (CTMS-30/31, Đức Hiếu)
+
+Contract đề xuất: `pa/PA5/ctms-30-31-ticket-lookup-checkin-contract-proposal.md` (chờ Huy/Phương/Trung Hiếu xác nhận).
+
+| Method/path | UC | Ghi chú |
+|---|---|---|
+| `GET /api/v1/staff/booking-lookup?bookingReference=\|ticketCode=\|contactPhone=` | S02 | Đúng một khóa; chỉ đọc; tối đa 50 Booking, `truncated` khi nhiều hơn. |
+| `GET /api/v1/staff/trips/{tripId}/tickets/{ticketCode}/check-in-eligibility` | S03 bước 3–5, C01 lần 1 | Chỉ đọc; trả Stop lên đang lưu để Staff đối chiếu. |
+| `GET /api/v1/staff/trips/{tripId}/bookings/{bookingReference}/tickets` | S03 A7 | Liệt kê vé để Staff chọn một vé; không check-in cả Booking. |
+| `POST /api/v1/staff/trips/{tripId}/check-ins` | S03 bước 6–8, C01 lần 2 | Body `ticketCode`, `reviewedBoardingStopId`; cần CSRF; `201` khi ghi. |
+
+Controller → `StaffLookupService` / `TicketCheckInService` → `CheckInEligibilityPolicy` (C01, domain thuần)
+→ port `StaffTicketRecords`. Quyền: route `/api/v1/staff/**` đã yêu cầu đăng nhập qua security chung;
+controller kiểm tra authority `ROLE_STAFF` và principal name là `accountId` UUID (giả định chờ P02).
+
+**Chưa có adapter PostgreSQL** vì bảng `ticket` thuộc migration P09 của Huy. Khi chưa có bean
+`StaffTicketRecords`, các endpoint trả `503 LOOKUP_UNAVAILABLE` / `CHECK_IN_UNAVAILABLE`, không bịa dữ liệu.
+Tests dùng vé fixture trong bộ nhớ `StaffTicketFixture` (Trip/Stop của seed PA5, mã Booking/vé tổng hợp):
+`CheckInEligibilityPolicyTests`, `TicketCheckInServiceTests`, `StaffLookupServiceTests`,
+`StaffOperationsControllerTests` (security thật: 401/403/CSRF).
