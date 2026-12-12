@@ -39,12 +39,15 @@ public final class TripCriteriaValidator {
                     List.of());
         }
 
-        if (draft.language() != null && !"vi".equalsIgnoreCase(draft.language())) {
+        if (draft.language() == null || !"vi".equalsIgnoreCase(draft.language())) {
+            String message = draft.language() == null
+                    ? "Chưa thể xác nhận ngôn ngữ tiếng Việt của yêu cầu. Vui lòng mô tả lại hành trình bằng tiếng Việt."
+                    : "Trợ lý gợi ý chuyến hiện chỉ hỗ trợ yêu cầu bằng tiếng Việt. Vui lòng mô tả hành trình bằng tiếng Việt.";
             return new ClarificationNeeded(
                     FallbackReason.UNSUPPORTED_LANGUAGE,
-                    "Trợ lý gợi ý chuyến hiện chỉ hỗ trợ yêu cầu bằng tiếng Việt. Vui lòng mô tả hành trình bằng tiếng Việt.",
+                    message,
                     understoodFromDraft(draft, null, null, null),
-                    List.of(),
+                    draft.language() == null ? List.of("language") : List.of(),
                     List.of("language"));
         }
 
@@ -58,9 +61,13 @@ public final class TripCriteriaValidator {
                 toMatch.stop() != null ? toMatch.stop().name() : null,
                 matchedVehicleType);
 
-        if ("UNCLEAR".equalsIgnoreCase(draft.intent())
-                || (draft.intent() != null && !"RECOMMEND_TRIP".equalsIgnoreCase(draft.intent()))) {
+        if (draft.intent() == null
+                || "UNCLEAR".equalsIgnoreCase(draft.intent())
+                || !"RECOMMEND_TRIP".equalsIgnoreCase(draft.intent())) {
             List<String> unclearMissing = new ArrayList<>();
+            if (draft.intent() == null) {
+                unclearMissing.add("intent");
+            }
             if (draft.fromStopName() == null) {
                 unclearMissing.add("fromStop");
             }

@@ -149,6 +149,10 @@ public final class TripRecommendationService {
             return mapTripQueryFailure(requestId, ex, valid.summary());
         }
 
+        if (!clock.instant().isBefore(deadline)) {
+            return timeoutFallback(requestId);
+        }
+
         if (trips.isEmpty()) {
             return new TripRecommendationOutcome.Success(
                     requestId,

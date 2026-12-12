@@ -57,4 +57,45 @@ class TripCriteriaDraftParserTest {
                     });
         }
     }
+
+    @Test
+    void failsClosedWhenLanguageOrIntentIsMissingOrInvalid() {
+        String[] badLanguagePayloads = {
+                """
+                {"intent":"RECOMMEND_TRIP","fromStopName":"A","toStopName":"B","boardingDate":"2026-11-20"}
+                """,
+                """
+                {"language":null,"intent":"RECOMMEND_TRIP","fromStopName":"A","toStopName":"B","boardingDate":"2026-11-20"}
+                """,
+                """
+                {"language":"en","intent":"RECOMMEND_TRIP","fromStopName":"A","toStopName":"B","boardingDate":"2026-11-20"}
+                """
+        };
+        for (String payload : badLanguagePayloads) {
+            assertThatThrownBy(() -> parser.parse(payload))
+                    .isInstanceOfSatisfying(AiProviderAccessException.class, ex -> {
+                        assertThat(ex.errorCode()).isEqualTo(AiAccessErrorCode.PROVIDER_INVALID_RESPONSE);
+                        assertThat(ex.upstreamStatus()).isEqualTo("MISSING_OR_INVALID_LANGUAGE");
+                    });
+        }
+
+        String[] badIntentPayloads = {
+                """
+                {"language":"vi","fromStopName":"A","toStopName":"B","boardingDate":"2026-11-20"}
+                """,
+                """
+                {"language":"vi","intent":null,"fromStopName":"A","toStopName":"B","boardingDate":"2026-11-20"}
+                """,
+                """
+                {"language":"vi","intent":"BOOK_NOW","fromStopName":"A","toStopName":"B","boardingDate":"2026-11-20"}
+                """
+        };
+        for (String payload : badIntentPayloads) {
+            assertThatThrownBy(() -> parser.parse(payload))
+                    .isInstanceOfSatisfying(AiProviderAccessException.class, ex -> {
+                        assertThat(ex.errorCode()).isEqualTo(AiAccessErrorCode.PROVIDER_INVALID_RESPONSE);
+                        assertThat(ex.upstreamStatus()).isEqualTo("MISSING_OR_INVALID_INTENT");
+                    });
+        }
+    }
 }

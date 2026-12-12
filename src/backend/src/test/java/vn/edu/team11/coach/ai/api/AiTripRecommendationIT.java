@@ -36,6 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static vn.edu.team11.coach.trip.TripSearchTestData.A;
 import static vn.edu.team11.coach.trip.TripSearchTestData.B;
 import static vn.edu.team11.coach.trip.TripSearchTestData.C;
+import static vn.edu.team11.coach.trip.TripSearchTestData.CUTOFF;
 import static vn.edu.team11.coach.trip.TripSearchTestData.DAY;
 import static vn.edu.team11.coach.trip.TripSearchTestData.NIGHT;
 import static vn.edu.team11.coach.trip.TripSearchTestData.NOW;
@@ -266,6 +267,71 @@ class AiTripRecommendationIT {
                 .andReturn();
 
         assertThat(Long.parseLong(limited.getResponse().getHeader("Retry-After"))).isPositive();
+    }
+
+    @Test
+    void excludesClosedTripsAtBookingCutoffFromRecommendations() throws Exception {
+        when(tripSearchClock.instant()).thenReturn(CUTOFF);
+        when(tripDetailsClock.instant()).thenReturn(CUTOFF);
+        when(aiClock.instant()).thenReturn(CUTOFF);
+
+        // At exact cutoff for DAY (01:30Z), DAY must be excluded while NIGHT remains sellable.
+        when(llmGateway.generateText(any(), any(), any())).thenReturn(new LlmGenerationResult(
+                """
+                {
+                  "language": "vi",
+                  "intent": "RECOMMEND_TRIP",
+                  "fromStopName": "Demo Stop A",
+                  "toStopName": "Demo Stop C",
+                  "boardingDate": "2026-11-20",
+                  "unsupportedCriteria": []
+                }
+                """,
+                "gemini-flash-lite-latest",
+                "STOP",
+                80L));
+
+        CsrfSession csrf = startAnonymousSession();
+        mockMvc.perform(post("/api/v1/ai/trip-recommendations")
+                        .cookie(csrf.sessionCookie())
+                        .header(csrf.headerName(), csrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "message", "Tìm xe từ Demo Stop A đi Demo Stop C ngày 20/11/2026"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("Success"))
+                .andExpect(jsonPath("$.trips.length()").value(1))
+                .andExpect(jsonPath("$.trips[0].tripId").value(NIGHT.toString()));
+
+        // When filtering to the morning window where only closed DAY would match, return NO_RESULT.
+        when(llmGateway.generateText(any(), any(), any())).thenReturn(new LlmGenerationResult(
+                """
+                {
+                  "language": "vi",
+                  "intent": "RECOMMEND_TRIP",
+                  "fromStopName": "Demo Stop A",
+                  "toStopName": "Demo Stop C",
+                  "boardingDate": "2026-11-20",
+                  "earliestBoardingTime": "08:00",
+                  "latestBoardingTime": "12:00",
+                  "unsupportedCriteria": []
+                }
+                """,
+                "gemini-flash-lite-latest",
+                "STOP",
+                80L));
+
+        mockMvc.perform(post("/api/v1/ai/trip-recommendations")
+                        .cookie(csrf.sessionCookie())
+                        .header(csrf.headerName(), csrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "message", "Tìm xe buổi sáng từ Demo Stop A đi Demo Stop C ngày 20/11/2026"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("Success"))
+                .andExpect(jsonPath("$.reason").value("NO_RESULT"))
+                .andExpect(jsonPath("$.trips").isEmpty())
+                .andExpect(jsonPath("$.suggestedUseCase").value("UC-P04"));
     }
 
     private record CsrfSession(Cookie sessionCookie, String headerName, String token) {

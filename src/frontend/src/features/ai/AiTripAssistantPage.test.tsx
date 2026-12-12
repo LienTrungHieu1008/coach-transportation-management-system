@@ -214,4 +214,10 @@ describe('UC-P11 AI Trip Assistant UI', () => {
     expect(within(alert).getByRole('heading', { name: /chạm giới hạn yêu cầu AI/ })).toBeTruthy()
     expect(alert.textContent).toContain('45 giây')
   })
+
+  it('uses relative dates in example prompts instead of expired hardcoded dates', async () => {
+    await openAssistant()
+    expect(screen.queryByText(/20\/11\/2026/)).toBeNull()
+    expect(screen.getAllByRole('button', { name: /ngày mai/ }).length).toBeGreaterThan(0)
+  })
 })

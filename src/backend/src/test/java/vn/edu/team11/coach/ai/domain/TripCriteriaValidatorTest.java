@@ -191,4 +191,42 @@ class TripCriteriaValidatorTest {
         assertThat(clarification.understood().toStopName()).isEqualTo("Bến xe Đà Lạt");
         assertThat(clarification.understood().boardingDate()).isEqualTo("2026-11-21");
     }
+
+    @Test
+    void failsClosedWhenLanguageOrIntentIsMissing() {
+        TripCriteriaDraft missingLanguage = new TripCriteriaDraft(
+                null,
+                "RECOMMEND_TRIP",
+                "Bến xe Miền Đông",
+                "Bến xe Đà Lạt",
+                "2026-11-21",
+                null,
+                null,
+                null,
+                null,
+                List.of(),
+                null);
+        CriteriaValidationResult langResult = validator.validate(missingLanguage, catalog, TODAY);
+        assertThat(langResult).isInstanceOf(ClarificationNeeded.class);
+        assertThat(((ClarificationNeeded) langResult).reason()).isEqualTo(FallbackReason.UNSUPPORTED_LANGUAGE);
+
+        TripCriteriaDraft missingIntent = new TripCriteriaDraft(
+                "vi",
+                null,
+                "Bến xe Miền Đông",
+                "Bến xe Đà Lạt",
+                "2026-11-21",
+                null,
+                null,
+                null,
+                null,
+                List.of(),
+                null);
+        CriteriaValidationResult intentResult = validator.validate(missingIntent, catalog, TODAY);
+        assertThat(intentResult).isInstanceOf(ClarificationNeeded.class);
+        ClarificationNeeded clarification = (ClarificationNeeded) intentResult;
+        assertThat(clarification.reason()).isEqualTo(FallbackReason.INVALID_CRITERIA);
+        assertThat(clarification.invalidFields()).containsExactly("intent");
+        assertThat(clarification.missingFields()).contains("intent");
+    }
 }

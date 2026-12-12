@@ -231,4 +231,89 @@ class TripRecommendationServiceTest {
         assertThat(fallback.code()).isEqualTo("AI_SERVICE_UNAVAILABLE");
         verify(tripQueryPort, never()).findSellableTrips(any(), anyInt());
     }
+
+    @Test
+    void failsClosedAndNeverQueriesTripsWhenDraftMissingLanguageOrIntent() {
+        when(llmGateway.generateText(any(), any(), any())).thenReturn(
+                new LlmGenerationResult(
+                        """
+                        {"intent":"RECOMMEND_TRIP","fromStopName":"Demo Stop A","toStopName":"Demo Stop B","boardingDate":"2026-11-20"}
+                        """,
+                        "gemini-flash-lite-latest",
+                        "STOP",
+                        60L),
+                new LlmGenerationResult(
+                        """
+                        {"language":"vi","fromStopName":"Demo Stop A","toStopName":"Demo Stop B","boardingDate":"2026-11-20"}
+                        """,
+                        "gemini-flash-lite-latest",
+                        "STOP",
+                        60L));
+
+        TripRecommendationOutcome missingLang = service.recommend(
+                "Tìm xe từ Demo Stop A đi Demo Stop B hôm nay", "session:missing-lang");
+        assertThat(missingLang).isInstanceOf(TripRecommendationOutcome.Fallback.class);
+        assertThat(((TripRecommendationOutcome.Fallback) missingLang).httpStatus()).isEqualTo(503);
+
+        TripRecommendationOutcome missingIntent = service.recommend(
+                "Tìm xe từ Demo Stop A đi Demo Stop B hôm nay", "session:missing-intent");
+        assertThat(missingIntent).isInstanceOf(TripRecommendationOutcome.Fallback.class);
+        assertThat(((TripRecommendationOutcome.Fallback) missingIntent).httpStatus()).isEqualTo(503);
+
+        verify(tripQueryPort, never()).findSellableTrips(any(), anyInt());
+    }
+
+    @Test
+    void returns503TimeoutWhenTripQueryExceedsTenSecondDeadline() {
+        Clock slowTripQueryClock = Mockito.mock(Clock.class);
+        // Calls: 1) now, 2) after catalog, 3) todayVietnam, 4) after LLM, 5) after findSellableTrips (exceeds 10s).
+        when(slowTripQueryClock.instant()).thenReturn(
+                NOW,
+                NOW.plusSeconds(1),
+                NOW.plusSeconds(1),
+                NOW.plusSeconds(4),
+                NOW.plusSeconds(11));
+
+        TripRecommendationService timedService = new TripRecommendationService(
+                new AiRequestLimiter(quotaRepository, 5, 200),
+                new InputSanitizer(),
+                llmGateway,
+                new TripRecommendationPromptBuilder(),
+                new TripCriteriaDraftParser(new ObjectMapper()),
+                new TripCriteriaValidator(),
+                tripQueryPort,
+                Duration.ofSeconds(10),
+                slowTripQueryClock);
+
+        when(llmGateway.generateText(any(), any(), any())).thenReturn(new LlmGenerationResult(
+                """
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"Demo Stop A","toStopName":"Demo Stop B","boardingDate":"2026-11-20","unsupportedCriteria":[]}
+                """,
+                "gemini-flash-lite-latest",
+                "STOP",
+                2000L));
+        SellableTrip realTrip = new SellableTrip(
+                TRIP_1,
+                "Tuyến A-B",
+                STOP_A,
+                "Demo Stop A",
+                STOP_B,
+                "Demo Stop B",
+                Instant.parse("2026-11-20T02:00:00Z"),
+                Instant.parse("2026-11-20T05:00:00Z"),
+                "Demo coach",
+                150_000L,
+                Instant.parse("2026-11-20T01:30:00Z"));
+        when(tripQueryPort.findSellableTrips(any(), eq(5))).thenReturn(List.of(realTrip));
+
+        TripRecommendationOutcome outcome = timedService.recommend(
+                "Tìm xe từ Demo Stop A đi Demo Stop B hôm nay", "session:slow-trip-query");
+
+        assertThat(outcome).isInstanceOf(TripRecommendationOutcome.Fallback.class);
+        var fallback = (TripRecommendationOutcome.Fallback) outcome;
+        assertThat(fallback.httpStatus()).isEqualTo(503);
+        assertThat(fallback.code()).isEqualTo("AI_TIMEOUT");
+        assertThat(fallback.reason()).isEqualTo(FallbackReason.TIMEOUT);
+        assertThat(fallback.suggestedUseCase()).isEqualTo("UC-P04");
+    }
 }

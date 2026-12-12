@@ -7,17 +7,17 @@ import type {
   UnderstoodCriteria,
 } from '../../shared/api/aiTypes'
 import { ApiClientError, isAbortError } from '../../shared/api/httpClient'
-import type { TripSearchItem } from '../../shared/api/journeyTypes'
 import { JourneyIcon } from '../journey/JourneyIcon'
+import type { SelectedTripSummary } from '../journey/useJourneyState'
 import './ai.css'
 
 const MAX_INPUT_LENGTH = 500
 const ZONE = 'Asia/Ho_Chi_Minh'
 
 const EXAMPLE_PROMPTS = [
-  'Tìm xe từ Demo Stop A đi Demo Stop B ngày 20/11/2026',
-  'Tìm xe buổi sáng dưới 200k từ Demo Stop A đến Demo Stop B ngày 20/11/2026',
-  'Gợi ý chuyến xe ghế ngồi từ Demo Stop A đi Demo Stop C ngày 20/11/2026',
+  'Tìm xe từ Bến xe Miền Đông đi Đà Lạt ngày mai',
+  'Tìm xe buổi sáng dưới 350k từ Bến xe Miền Đông đi Đà Lạt ngày mai',
+  'Gợi ý chuyến xe giường nằm từ Bến xe Miền Đông đi Nha Trang cuối tuần này',
 ]
 
 const money = (amount: number) => `${new Intl.NumberFormat('vi-VN').format(amount)}đ`
@@ -35,17 +35,12 @@ const formatFullTime = (iso: string) =>
     timeStyle: 'medium',
   }).format(new Date(iso))
 
-function toTripSearchItem(trip: RecommendedTrip): TripSearchItem {
+function toSelectedTripSummary(trip: RecommendedTrip): SelectedTripSummary {
   return {
     tripId: trip.tripId,
-    route: { id: trip.tripId, name: trip.routeName },
+    route: { name: trip.routeName },
     fromStop: { id: trip.fromStopId, name: trip.fromStopName },
     toStop: { id: trip.toStopId, name: trip.toStopName },
-    boardingTime: trip.boardingTime,
-    alightingTime: trip.alightingTime,
-    vehicleType: trip.vehicleType,
-    fareAmountVnd: trip.fareAmountVnd,
-    bookingClosesAt: trip.bookingClosesAt,
   }
 }
 
@@ -192,7 +187,7 @@ export function AiTripAssistantPage({
   onSelectTrip,
   onOpenManualSearch,
 }: {
-  onSelectTrip: (trip: TripSearchItem) => void
+  onSelectTrip: (trip: SelectedTripSummary) => void
   onOpenManualSearch: () => void
 }) {
   const [prompt, setPrompt] = useState('')
@@ -268,7 +263,7 @@ export function AiTripAssistantPage({
             maxLength={MAX_INPUT_LENGTH}
             value={prompt}
             onChange={e => setPrompt(e.target.value)}
-            placeholder="Ví dụ: Tìm xe giường nằm từ Bến xe Miền Đông đi Đà Lạt ngày 20/11/2026 buổi sáng dưới 350k"
+            placeholder="Ví dụ: Tìm xe giường nằm từ Bến xe Miền Đông đi Đà Lạt ngày mai buổi sáng dưới 350k"
             disabled={loading}
           />
         </div>
@@ -424,7 +419,7 @@ export function AiTripAssistantPage({
                   <button
                     type="button"
                     className="primary-button"
-                    onClick={() => onSelectTrip(toTripSearchItem(trip))}
+                    onClick={() => onSelectTrip(toSelectedTripSummary(trip))}
                   >
                     Xem chi tiết <span>→</span>
                   </button>

@@ -3,7 +3,9 @@ package vn.edu.team11.coach.ai.application;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -11,6 +13,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import vn.edu.team11.coach.ai.domain.TripCriteriaDraft;
 
 public final class TripCriteriaDraftParser {
+    private static final Set<String> SUPPORTED_LANGUAGES = Set.of("vi", "other");
+    private static final Set<String> SUPPORTED_INTENTS = Set.of(
+            "RECOMMEND_TRIP",
+            "OUT_OF_SCOPE_ACTION",
+            "OUT_OF_SCOPE_PRIVATE_DATA",
+            "UNCLEAR");
+
     private final ObjectMapper objectMapper;
 
     public TripCriteriaDraftParser(ObjectMapper objectMapper) {
@@ -46,11 +55,13 @@ public final class TripCriteriaDraftParser {
                 }
             }
 
+            String language = parseRequiredLanguage(root.path("language"));
+            String intent = parseRequiredIntent(root.path("intent"));
             Long maxFare = parseMaxFareVnd(root.path("maxFareAmountVnd"));
 
             return new TripCriteriaDraft(
-                    textOrNull(root.path("language")),
-                    textOrNull(root.path("intent")),
+                    language,
+                    intent,
                     textOrNull(root.path("fromStopName")),
                     textOrNull(root.path("toStopName")),
                     textOrNull(root.path("boardingDate")),
@@ -70,6 +81,30 @@ public final class TripCriteriaDraftParser {
                     "UNREADABLE_CRITERIA_JSON",
                     ex);
         }
+    }
+
+    private static String parseRequiredLanguage(JsonNode languageNode) {
+        String value = textOrNull(languageNode);
+        if (value == null || !SUPPORTED_LANGUAGES.contains(value.toLowerCase(Locale.ROOT))) {
+            throw new AiProviderAccessException(
+                    AiAccessErrorCode.PROVIDER_INVALID_RESPONSE,
+                    "AI provider returned missing or invalid language.",
+                    200,
+                    "MISSING_OR_INVALID_LANGUAGE");
+        }
+        return value.toLowerCase(Locale.ROOT);
+    }
+
+    private static String parseRequiredIntent(JsonNode intentNode) {
+        String value = textOrNull(intentNode);
+        if (value == null || !SUPPORTED_INTENTS.contains(value.toUpperCase(Locale.ROOT))) {
+            throw new AiProviderAccessException(
+                    AiAccessErrorCode.PROVIDER_INVALID_RESPONSE,
+                    "AI provider returned missing or invalid intent.",
+                    200,
+                    "MISSING_OR_INVALID_INTENT");
+        }
+        return value.toUpperCase(Locale.ROOT);
     }
 
     private static Long parseMaxFareVnd(JsonNode maxFareNode) {
