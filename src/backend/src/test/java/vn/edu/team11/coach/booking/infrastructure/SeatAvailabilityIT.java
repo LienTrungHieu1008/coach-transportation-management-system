@@ -247,8 +247,6 @@ class SeatAvailabilityIT {
                             update trip_stop set planned_departure_time = planned_departure_time + interval '1 hour'
                             where trip_id = ? and stop_id = ?
                             """, TRIP, A)).isEqualTo(1);
-                    assertThat(jdbc.update("update physical_seat set seat_code = 'A1-updated' where physical_seat_id = ?",
-                            SEATS.getFirst())).isEqualTo(1);
                     assertThat(jdbc.update("""
                             update seat_allocation set released_at = timestamptz '2026-11-19T00:08:00Z'
                             where physical_seat_id = ?
@@ -273,7 +271,7 @@ class SeatAvailabilityIT {
             afterFacts = null;
             var fresh = service.getSeatAvailability(TRIP, A, C);
             assertMap(fresh, "FREE", "FREE", "UNAVAILABLE", "UNAVAILABLE", "FREE", "FREE");
-            assertThat(fresh.layout().seats().getFirst().label()).isEqualTo("A1-updated");
+            assertThat(fresh.layout().seats().getFirst().label()).isEqualTo("A1");
             assertThat(fresh.bookingClosesAt()).isEqualTo(Instant.parse("2026-11-20T02:30:00Z"));
             assertThat(fresh.serverTime()).isEqualTo(AS_OF);
             assertReadOnlySnapshot();

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Project>
+   <description>CTMS-33: Katalon WebUI automation for UC-P04 (search) and UC-P07 (seat availability) on the PA4 A/B/C runtime fixture.</description>
+   <defaultProfile>default</defaultProfile>
+   <name>CTMS-Katalon</name>
+   <tag></tag>
+   <UUID>93863551-8b10-4c43-8cfe-8f673ac60604</UUID>
+   <migratedVersion>5.9.0</migratedVersion>
+   <pageLoadTimeout>30</pageLoadTimeout>
+   <sourceContent>
+      <sourceFolderList>
+         <sourceFolderConfiguration>
+            <url>Include/scripts/groovy</url>
+         </sourceFolderConfiguration>
+      </sourceFolderList>
+      <systemFolderList>
+         <systemFolderConfiguration>
+            <url>Include/features</url>
+         </systemFolderConfiguration>
+         <systemFolderConfiguration>
+            <url>Include/config</url>
+         </systemFolderConfiguration>
+      </systemFolderList>
+   </sourceContent>
+   <type>WEBUI</type>
+</Project>

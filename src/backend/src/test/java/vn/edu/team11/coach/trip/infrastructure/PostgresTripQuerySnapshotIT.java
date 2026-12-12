@@ -1,6 +1,7 @@
 package vn.edu.team11.coach.trip.infrastructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -15,7 +16,11 @@ import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.support.EncodedResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.init.ScriptStatementFailedException;
+import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.jdbc.SqlConfig;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -38,6 +43,8 @@ class PostgresTripQuerySnapshotIT {
     private static final UUID STOP_B = UUID.fromString("33333333-3333-4333-8333-333333333333");
     private static final UUID SEAT_A1 = UUID.fromString("77777777-7777-4777-8777-777777777777");
     private static final Instant AS_OF = Instant.parse("2026-11-20T00:00:00Z");
+    private static final Instant ORIGINAL_CUTOFF = Instant.parse("2026-11-20T01:30:00Z");
+    private static final Instant UPDATED_CUTOFF = Instant.parse("2026-11-20T02:30:00Z");
 
     @Autowired
     private TripQueryPort port;
@@ -66,9 +73,10 @@ class PostgresTripQuerySnapshotIT {
                     jdbc.execute("SET LOCAL statement_timeout = '10s'");
                     Integer connectionId = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
                     assertThat(jdbc.update("""
-                            UPDATE physical_seat SET seat_code = 'A1-updated'
-                            WHERE physical_seat_id = ?
-                            """, SEAT_A1)).isEqualTo(1);
+                            UPDATE trip_stop
+                            SET planned_departure_time = planned_departure_time + INTERVAL '1 hour'
+                            WHERE trip_id = ? AND stop_id = ?
+                            """, TRIP, STOP_A)).isEqualTo(1);
                     return connectionId;
                 });
             });
@@ -76,18 +84,14 @@ class PostgresTripQuerySnapshotIT {
             try {
                 reader.executeWithoutResult(status -> {
                     Integer readerConnection = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
-                    assertThat(readSeatLabel()).isEqualTo("A1");
+                    assertSnapshot("A1", ORIGINAL_CUTOFF);
                     snapshotRead.countDown();
                     assertThat(awaitCommit(writer)).as("writer uses a different PostgreSQL connection")
                             .isNotNull().isNotEqualTo(readerConnection);
-                    assertThat(readSeatLabel()).as("same caller snapshot after writer commit")
-                            .isEqualTo("A1");
+                    assertSnapshot("A1", ORIGINAL_CUTOFF);
                 });
 
-                String newLabel = reader.execute(status -> readSeatLabel());
-                assertThat(newLabel)
-                        .as("new caller transaction sees committed layout data")
-                        .isEqualTo("A1-updated");
+                reader.executeWithoutResult(status -> assertSnapshot("A1", UPDATED_CUTOFF));
             } finally {
                 // Unblock the worker on an early assertion failure before executor.close joins it.
                 snapshotRead.countDown();
@@ -95,11 +99,40 @@ class PostgresTripQuerySnapshotIT {
         }
     }
 
-    private String readSeatLabel() {
-        return port.getSeatAvailabilityFacts(TRIP, STOP_A, STOP_B, AS_OF)
-                .seatLayout().seats().stream()
-                .filter(seat -> seat.physicalSeatId().equals(SEAT_A1))
-                .findFirst().orElseThrow().label();
+    @Test
+    void cleanupAbortsWithoutDeletingFixtureOrUnrelatedData() {
+        UUID unrelatedStop = UUID.randomUUID();
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            jdbc.update("INSERT INTO stop(stop_id, stop_name, address) VALUES (?, 'Unrelated', 'Must remain')",
+                    unrelatedStop);
+            jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) connection -> {
+                var savepoint = connection.setSavepoint();
+                try {
+                    assertThatThrownBy(() -> ScriptUtils.executeSqlScript(connection,
+                            new EncodedResource(new ClassPathResource("fixtures/trip_snapshot_cleanup.sql"))))
+                            .isInstanceOf(ScriptStatementFailedException.class);
+                } finally {
+                    connection.rollback(savepoint);
+                    connection.releaseSavepoint(savepoint);
+                }
+                return null;
+            });
+
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM trip", Integer.class)).isEqualTo(2);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM physical_seat", Integer.class)).isEqualTo(6);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM stop WHERE stop_id = ?",
+                    Integer.class, unrelatedStop)).isEqualTo(1);
+            jdbc.update("DELETE FROM stop WHERE stop_id = ?", unrelatedStop);
+        });
+    }
+
+    private void assertSnapshot(String label, Instant cutoff) {
+        var facts = port.getSeatAvailabilityFacts(TRIP, STOP_A, STOP_B, AS_OF);
+        assertThat(facts.seatLayout().seats())
+                .filteredOn(seat -> seat.physicalSeatId().equals(SEAT_A1))
+                .extracting(seat -> seat.label())
+                .containsExactly(label);
+        assertThat(facts.bookingClosesAt()).isEqualTo(cutoff);
     }
 
     private static Integer awaitCommit(Future<Integer> writer) {

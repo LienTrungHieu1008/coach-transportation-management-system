@@ -74,7 +74,8 @@ public class PostgresTripSearchRepository implements TripSearchRepository {
         if (!Boolean.TRUE.equals(ordered)) return new ReadData(true, true, false, List.of());
 
         // LEFT joins and null-inclusive filters retain candidates that cannot be excluded
-        // authoritatively. No paging occurs before full candidate validation.
+        // authoritatively; only explicitly inactive vehicles are excluded. No paging occurs
+        // before full candidate validation.
         List<Candidate> heads = jdbc.query("""
                 SELECT t.trip_id, t.route_id, r.route_name, t.status, t.vehicle_id,
                        v.vehicle_type, v.is_active AS vehicle_active, v.seat_layout_id, v.capacity
@@ -86,6 +87,7 @@ public class PostgresTripSearchRepository implements TripSearchRepository {
                 LEFT JOIN trip_stop first_time ON first_time.trip_id = t.trip_id AND first_time.stop_id = first_stop.stop_id
                 LEFT JOIN vehicle v ON v.vehicle_id = t.vehicle_id
                 WHERE t.status = 'Scheduled' AND a.stop_order < b.stop_order
+                  AND v.is_active IS DISTINCT FROM FALSE
                   AND (board.planned_departure_time IS NULL OR
                        (board.planned_departure_time >= :dayStart AND board.planned_departure_time < :dayEnd))
                   AND (first_time.planned_departure_time IS NULL OR
@@ -101,7 +103,7 @@ public class PostgresTripSearchRepository implements TripSearchRepository {
         parameters.addValue("tripIds", heads.stream().map(Candidate::id).toList());
         Map<UUID, List<StopFact>> stops = new HashMap<>();
         jdbc.query("""
-                SELECT t.trip_id, s.stop_id, s.stop_name, rs.stop_order,
+                SELECT t.trip_id, s.stop_id, s.stop_name, rs.stop_order, s.is_active,
                        ts.trip_id AS configured_trip, ts.planned_arrival_time, ts.planned_departure_time
                 FROM trip t JOIN route_stop rs ON rs.route_id = t.route_id
                 JOIN stop s ON s.stop_id = rs.stop_id
@@ -110,7 +112,8 @@ public class PostgresTripSearchRepository implements TripSearchRepository {
                 """, parameters, (rs, row) -> {
                     stops.computeIfAbsent(rs.getObject("trip_id", UUID.class), ignored -> new ArrayList<>())
                             .add(new StopFact(rs.getObject("stop_id", UUID.class), rs.getString("stop_name"),
-                                    rs.getInt("stop_order"), rs.getObject("configured_trip") != null,
+                                    rs.getInt("stop_order"), rs.getBoolean("is_active"),
+                                    rs.getObject("configured_trip") != null,
                                     instant(rs, "planned_arrival_time"), instant(rs, "planned_departure_time")));
                     return 0;
                 });

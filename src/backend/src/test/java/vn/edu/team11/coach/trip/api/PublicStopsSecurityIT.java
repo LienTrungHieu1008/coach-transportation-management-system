@@ -65,7 +65,7 @@ class PublicStopsSecurityIT {
     @ParameterizedTest
     @ValueSource(strings = {"POST", "PUT", "PATCH", "DELETE"})
     void anonymousWritesRequireRealCsrfSessionAndStillRequireAuthentication(String method) throws Exception {
-        assertSecurityError(sendWrite(method, null, null), 403, "ACCESS_DENIED");
+        assertSecurityError(sendWrite(method, null, null), 403, "CSRF_INVALID");
 
         var bootstrap = get("/api/session/csrf");
         assertThat(bootstrap.statusCode()).isEqualTo(200);
@@ -74,7 +74,7 @@ class PublicStopsSecurityIT {
         assertThat(token.path("token").asText()).isNotBlank();
         String cookie = bootstrap.headers().firstValue("set-cookie").orElseThrow().split(";", 2)[0];
 
-        assertSecurityError(sendWrite(method, cookie, "invalid-token"), 403, "ACCESS_DENIED");
+        assertSecurityError(sendWrite(method, cookie, "invalid-token"), 403, "CSRF_INVALID");
         assertSecurityError(sendWrite(method, cookie, token.path("token").asText()), 401, "UNAUTHENTICATED");
     }
 
