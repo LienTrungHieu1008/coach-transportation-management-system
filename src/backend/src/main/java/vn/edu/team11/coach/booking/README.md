@@ -395,8 +395,8 @@ application, JDBC persistence, HTTP và tests. **Chưa nghiệm thu tích hợp 
   chưa phải contract Trip/Identity đã được owner công bố. Adapter sau này gọi port
   công bố của owner; Booking không query trực tiếp bảng Trip/Identity.
 - Thiếu adapter trả `503 BOOKING_UNAVAILABLE`, không dùng dữ liệu demo/fake production.
-- `src/test/resources/fixtures/booking_p08_schema_proposal.sql` chỉ là DDL đề xuất
-  được IT áp dụng trong schema test riêng sau V1–V4. Chưa được Flyway/runtime nạp.
+- Flyway nạp `V8__booking_hold_snapshots.sql` cho P08. Test nâng cấp tạo dữ liệu cũ
+  trước khi chạy migration và kiểm tra mã Booking được backfill.
   Sau khi Trung Hiếu cấp version, chuyển DDL này thành migration mới và cho IT dùng
   migration đó; không giữ hai bản DDL hoặc sửa V1–V4.
 - Chưa sửa FE: các file P08 của Hoàng chưa có trên main; không copy PR chưa merge.
@@ -563,7 +563,7 @@ Contract đề xuất gửi Identity xác nhận: account không tồn tại →
 
 FE giữ UUID `Idempotency-Key` trong bộ nhớ provider theo account/payload. Mất response và refresh CSRF giữ key cũ; sửa nội dung, logout hoặc đổi account bỏ key cũ. Create và replay P08 cùng trả 201, giữ ID/expiry; nhận Pending/Confirmed/Expired/Cancelled và không cho sang thanh toán khi không còn Pending hoặc đã hết hạn. Replay P09 vẫn 200. Không lưu PII trong localStorage.
 
-Migration đề xuất V8: `booking_p08_schema_proposal.sql`; phụ thuộc V2 Account, V3 Trip và V4 Booking. V5/V6 của Login/A01 giữ nguyên; V7 để A02 phối hợp. Chưa đặt file V8 vào Flyway trước khi leader duyệt. Còn cần Phương bàn giao facts giờ/giá/layout và khóa Trip → Vehicle trong transaction caller; Identity xác nhận contact/mã lỗi.
+Migration V8 (`V8__booking_hold_snapshots.sql`) dùng dữ liệu từ V2 Account, V3 Trip và V4 Booking. Chuỗi tích hợp giữ V7 cho A02 trước V8. Caller tích hợp P08 cần nối Trip Operations (#48) với thứ tự khóa Vehicle → Trip và nối nguồn contact từ Identity. Các adapter fixture vẫn thuộc phạm vi test.
 
 ### Kiểm chứng local sau feedback 10/12/2026
 

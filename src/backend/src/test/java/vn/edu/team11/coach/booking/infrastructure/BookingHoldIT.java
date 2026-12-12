@@ -19,6 +19,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,7 +52,8 @@ import static org.mockito.Mockito.when;
 
 @SpringBootTest(properties = {
         "spring.flyway.schemas=booking_p08_test", "spring.flyway.default-schema=booking_p08_test",
-        "spring.datasource.hikari.schema=booking_p08_test", "booking.expiry.cleanup.enabled=false"
+        "spring.datasource.hikari.schema=booking_p08_test", "spring.flyway.target=6",
+        "booking.expiry.cleanup.enabled=false"
 })
 @AutoConfigureMockMvc
 @Import(BookingHoldIT.Inputs.class)
@@ -80,14 +82,25 @@ class BookingHoldIT {
     @MockitoBean(name = "bookingClock") Clock clock;
 
     @BeforeAll
-    void applyProposalAfterExistingV4DataWithoutChangingHistory() {
+    void migrateAfterSeedingLegacyBookingsWithoutChangingHistory() {
         new ResourceDatabasePopulator(new ClassPathResource("fixtures/identity_accounts.sql"),
                 new ClassPathResource("fixtures/trip_demo.sql"),
                 new ClassPathResource("fixtures/booking_availability.sql")).execute(dataSource);
         long before = jdbc.queryForObject("select count(*) from booking", Long.class);
-        new ResourceDatabasePopulator(new ClassPathResource("fixtures/booking_p08_schema_proposal.sql")).execute(dataSource);
+        assertThat(before).isPositive();
+        Flyway.configure()
+                .dataSource(dataSource)
+                .schemas("booking_p08_test")
+                .defaultSchema("booking_p08_test")
+                .target("8")
+                .load()
+                .migrate();
         assertThat(jdbc.queryForObject("select count(*) from booking where booking_reference is not null", Long.class))
                 .isEqualTo(before);
+        assertThat(jdbc.queryForObject("""
+                select count(*) from booking
+                where booking_reference = 'BK-' || upper(replace(booking_id::text, '-', ''))
+                """, Long.class)).isEqualTo(before);
         assertThat(jdbc.queryForObject("select count(*) from booking where contact_name is not null", Long.class)).isZero();
     }
 
