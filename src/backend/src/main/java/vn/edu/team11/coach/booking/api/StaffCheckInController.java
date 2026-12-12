@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.UUID;
 
 import org.springframework.http.CacheControl;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -68,7 +67,7 @@ public class StaffCheckInController {
             throw new StaffRequests.InvalidStaffRequestException(fields);
         }
         var result = service.checkIn(trip, code, reviewedStop, staff);
-        return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore())
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(StaffOperationsResponses.CheckInResponse.of(result));
     }
 }

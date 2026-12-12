@@ -175,7 +175,7 @@ class StaffOperationsControllerTests {
     @Test
     void eligibilityFailuresUseExplicitCodes() throws Exception {
         expectEligibility("TK-UNKNOWN-01", 404, "TICKET_NOT_FOUND");
-        expectEligibility("TK-OTHER-0001", 409, "WRONG_TRIP");
+        expectEligibility("TK-OTHER-0001", 422, "WRONG_TRIP");
         expectEligibility("TK-CANCEL-0001", 409, "TICKET_NOT_VALID");
         expectEligibility("TK-PENDING-0001", 409, "BOOKING_NOT_CONFIRMED");
         mvc.perform(get("/api/v1/staff/trips/" + TRIP + "/tickets/TK-CHECKED-0001/check-in-eligibility")
@@ -196,7 +196,7 @@ class StaffOperationsControllerTests {
                 .andExpect(jsonPath("$.tickets[0].ticketStatus").value("Valid"));
         mvc.perform(get("/api/v1/staff/trips/" + StaffTicketFixture.TRIP_OTHER + "/bookings/BK-PA5A01/tickets")
                         .with(staff()))
-                .andExpect(status().isConflict())
+                .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("WRONG_TRIP"));
         assertThat(fixture.writeAttempts()).isZero();
     }
@@ -214,7 +214,7 @@ class StaffOperationsControllerTests {
     void confirmedCheckInRecordsOnlySelectedTicketWithStaffAndTime() throws Exception {
         mvc.perform(post(CHECK_INS).with(staff()).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content(body("tk-valid-0001", StaffTicketFixture.STOP_1.toString())))
-                .andExpect(status().isCreated())
+                .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", containsString("no-store")))
                 .andExpect(jsonPath("$.ticketCode").value("TK-VALID-0001"))
                 .andExpect(jsonPath("$.ticketStatus").value("CheckedIn"))
@@ -234,8 +234,12 @@ class StaffOperationsControllerTests {
     @Test
     void checkInRejectsStopMismatchInvalidBodyAndSaveFailure() throws Exception {
         mvc.perform(post(CHECK_INS).with(staff()).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(body("TK-OTHER-0001", StaffTicketFixture.STOP_1.toString())))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("WRONG_TRIP"));
+        mvc.perform(post(CHECK_INS).with(staff()).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content(body("TK-VALID-0001", StaffTicketFixture.STOP_0.toString())))
-                .andExpect(status().isConflict())
+                .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("BOARDING_STOP_MISMATCH"));
         mvc.perform(post(CHECK_INS).with(staff()).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"ticketCode\":\"\",\"reviewedBoardingStopId\":\"x\"}"))
@@ -262,7 +266,7 @@ class StaffOperationsControllerTests {
                 .andExpect(jsonPath("$.code").value("FIRST_STOP_AFTER_DEPARTURE"));
         mvc.perform(post(departed).with(staff()).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content(body("TK-DEP-MID-01", StaffTicketFixture.STOP_2.toString())))
-                .andExpect(status().isCreated());
+                .andExpect(status().isOk());
     }
 
     private void expectEligibility(String code, int status, String errorCode) throws Exception {

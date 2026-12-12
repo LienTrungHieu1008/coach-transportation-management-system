@@ -229,7 +229,7 @@ Contract đề xuất: `pa/PA5/ctms-30-31-ticket-lookup-checkin-contract-proposa
 | `GET /api/v1/staff/booking-lookup?bookingReference=\|ticketCode=\|contactPhone=` | S02 | Đúng một khóa; chỉ đọc; tối đa 50 Booking, `truncated` khi nhiều hơn. |
 | `GET /api/v1/staff/trips/{tripId}/tickets/{ticketCode}/check-in-eligibility` | S03 bước 3–5, C01 lần 1 | Chỉ đọc; trả Stop lên đang lưu để Staff đối chiếu. |
 | `GET /api/v1/staff/trips/{tripId}/bookings/{bookingReference}/tickets` | S03 A7 | Liệt kê vé để Staff chọn một vé; không check-in cả Booking. |
-| `POST /api/v1/staff/trips/{tripId}/check-ins` | S03 bước 6–8, C01 lần 2 | Body `ticketCode`, `reviewedBoardingStopId`; cần CSRF; `201` khi ghi. |
+| `POST /api/v1/staff/trips/{tripId}/check-ins` | S03 bước 6–8, C01 lần 2 | Body `ticketCode`, `reviewedBoardingStopId`; cần CSRF; `200` khi ghi, `422` sai chuyến/điểm lên, `409` đã check-in. |
 
 Controller → `StaffLookupService` / `TicketCheckInService` → `CheckInEligibilityPolicy` (C01, domain thuần)
 → port `StaffTicketRecords`. Quyền: route `/api/v1/staff/**` đã yêu cầu đăng nhập qua security chung;

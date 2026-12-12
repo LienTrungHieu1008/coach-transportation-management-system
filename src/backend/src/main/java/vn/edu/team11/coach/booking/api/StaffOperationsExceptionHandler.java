@@ -41,7 +41,7 @@ public class StaffOperationsExceptionHandler {
         return switch (failure.reason()) {
             case TICKET_NOT_FOUND -> error(404, "TICKET_NOT_FOUND", "Không tìm thấy vé hoặc Booking với mã đã nhập",
                     List.of(), null);
-            case WRONG_TRIP -> error(409, "WRONG_TRIP", "Vé không thuộc chuyến đã chọn", List.of(), null);
+            case WRONG_TRIP -> error(422, "WRONG_TRIP", "Vé không thuộc chuyến đã chọn", List.of(), null);
             case ALREADY_CHECKED_IN -> error(409, "ALREADY_CHECKED_IN", "Vé đã được check-in trước đó", List.of(),
                     failure.existingCheckedInAt());
             case TICKET_NOT_VALID -> error(409, "TICKET_NOT_VALID", "Vé đã bị hủy", List.of(), null);
@@ -50,7 +50,7 @@ public class StaffOperationsExceptionHandler {
             case TRIP_NOT_ACTIVE -> error(409, "TRIP_NOT_ACTIVE", "Chuyến đã hủy hoặc đã hoàn thành", List.of(), null);
             case FIRST_STOP_AFTER_DEPARTURE -> error(409, "FIRST_STOP_AFTER_DEPARTURE",
                     "Chuyến đã khởi hành, không thể check-in tại điểm đầu tuyến", List.of(), null);
-            case BOARDING_STOP_MISMATCH -> error(409, "BOARDING_STOP_MISMATCH",
+            case BOARDING_STOP_MISMATCH -> error(422, "BOARDING_STOP_MISMATCH",
                     "Điểm lên đã xem không khớp điểm lên ghi trên vé", List.of(), null);
         };
     }

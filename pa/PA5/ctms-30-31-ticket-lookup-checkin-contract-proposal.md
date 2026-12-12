@@ -135,7 +135,7 @@ Không đủ điều kiện → lỗi theo bảng 3.4, không thay đổi dữ l
 
 Backend gọi lại C01 **trong transaction ghi, sau khi khóa vé**, so `reviewedBoardingStopId` với Stop
 lên đang lưu, rồi ghi `status=CheckedIn`, `checked_in_at`, `checked_in_by_staff_id` và một dòng audit.
-Thành công `201`:
+Thành công `200`:
 
 ```json
 {"ticketCode": "TK-AB12CD34EF", "ticketStatus": "CheckedIn", "bookingReference": "BK-7Q2M9X",
@@ -158,13 +158,13 @@ gọi 3.2; chọn Booking không check-in cả Booking.
 | 401 | `UNAUTHENTICATED` | Thiếu/hết phiên, kể cả phiên hết hạn giữa bước xem và bước lưu | A1 |
 | 403 | `ACCESS_DENIED` | Không phải Staff hoặc CSRF sai | A1 |
 | 404 | `TICKET_NOT_FOUND` | Không có vé/Booking với mã đó | A2 |
-| 409 | `WRONG_TRIP` | Vé thuộc Trip khác Trip đã chọn | A2 |
+| 422 | `WRONG_TRIP` | Vé thuộc Trip khác Trip đã chọn | A2 |
 | 409 | `ALREADY_CHECKED_IN` | Vé đã `CheckedIn`; body có thêm `checkedInAt` của lần check-in hiện có | A3 |
 | 409 | `TICKET_NOT_VALID` | Vé `Cancelled` | A4 |
 | 409 | `BOOKING_NOT_CONFIRMED` | Booking không `Confirmed` (Payment Succeeded một mình không đủ) | A4 |
 | 409 | `TRIP_NOT_ACTIVE` | Trip `Cancelled` hoặc `Completed` | A4 |
 | 409 | `FIRST_STOP_AFTER_DEPARTURE` | Trip `Departed` và vé lên ở Stop đầu tuyến | A2 |
-| 409 | `BOARDING_STOP_MISMATCH` | Lần lưu: `reviewedBoardingStopId` khác Stop lên đang lưu | A2 |
+| 422 | `BOARDING_STOP_MISMATCH` | Lần lưu: `reviewedBoardingStopId` khác Stop lên đang lưu | A2 |
 | 503 | `CHECK_IN_UNAVAILABLE` | Không đọc/ghi được dữ liệu; rollback, không báo thành công | A6 |
 
 Thứ tự kiểm tra của C01: vé tồn tại → đúng Trip → đã check-in → vé hủy → Booking Confirmed → Trip
@@ -179,7 +179,7 @@ khách của Trip khác.
   Ticket; khóa Trip đi qua port của Trip (không query bảng Trip từ Booking), Booking/Ticket dùng
   `SELECT … FOR UPDATE`, lấy giờ server sau khi có khóa, chạy lại C01 với dữ liệu vừa khóa rồi
   mới ghi. Cập nhật vé có điều kiện `WHERE status = 'Valid'`; audit có `UNIQUE (ticket_id)`.
-- Hai Staff xác nhận cùng vé: một request `201`, request còn lại `409 ALREADY_CHECKED_IN`, chỉ một audit.
+- Hai Staff xác nhận cùng vé: một request `200`, request còn lại `409 ALREADY_CHECKED_IN`, chỉ một audit.
 - P10/S04 chạy song song: dùng cùng thứ tự khóa. P10 thắng → S03 thấy `Cancelled` → `409
   TICKET_NOT_VALID`. S03 thắng → P10 thấy vé đã check-in và từ chối hủy theo C1 mục 6; S04 vẫn hủy vé.
 - Lỗi khi ghi → rollback toàn bộ, trả `503`, không để vé `CheckedIn` mà thiếu audit.
