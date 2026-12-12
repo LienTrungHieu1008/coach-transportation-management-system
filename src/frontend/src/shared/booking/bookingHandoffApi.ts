@@ -50,7 +50,7 @@ function isBookingConfirmResponse(value: unknown): value is BookingConfirmRespon
   return (
     isNonEmptyString(value.bookingId) &&
     isNonEmptyString(value.bookingReference) &&
-    value.status === 'Pending' &&
+    ['Pending', 'Confirmed', 'Expired', 'Cancelled'].includes(String(value.status)) &&
     isInteger(value.totalAmountVnd) &&
     isNonEmptyString(value.serverTime) &&
     isNonEmptyString(value.expiresAt)
@@ -81,6 +81,13 @@ export function classifyHoldError(error: unknown): {
   }
 
   if (error.status === 403) {
+    if (code === 'ACCOUNT_DISABLED') {
+      return {
+        category: 'forbidden',
+        title: 'Tài khoản không thể đặt vé',
+        message: 'Tài khoản đã bị vô hiệu hóa. Vui lòng liên hệ người quản trị.',
+      }
+    }
     if (error.kind === 'csrf' || code.includes('CSRF')) {
       return {
         category: 'csrf',
@@ -96,6 +103,13 @@ export function classifyHoldError(error: unknown): {
   }
 
   if (error.status === 409) {
+    if (code === 'IDEMPOTENCY_CONFLICT') {
+      return {
+        category: 'idempotency_conflict',
+        title: 'Lần xác nhận không khớp',
+        message: 'Lần xác nhận đã được dùng với nội dung khác. Hãy kiểm tra lại thông tin đặt chỗ.',
+      }
+    }
     if (code === 'PRICE_CHANGED') {
       return {
         category: 'price_changed',
@@ -158,10 +172,12 @@ export const bookingHandoffApi = {
 
   async confirmBooking(
     request: BookingConfirmRequest,
+    key: string,
     signal?: AbortSignal,
   ): Promise<BookingConfirmResponse> {
     return apiRequest<BookingConfirmResponse>('/bookings', {
       method: 'POST',
+      headers: { 'Idempotency-Key': key },
       body: request,
       signal,
       guard: isBookingConfirmResponse,
