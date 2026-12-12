@@ -206,7 +206,7 @@ class StaffOperationsControllerTests {
         mvc.perform(post(CHECK_INS).with(staff()).contentType(MediaType.APPLICATION_JSON)
                         .content(body("TK-VALID-0001", StaffTicketFixture.STOP_1.toString())))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
         assertThat(fixture.writeAttempts()).isZero();
     }
 
