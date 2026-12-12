@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AuthSlotPage } from './features/auth/AuthSlotPage'
 import { RegistrationPage } from './features/auth/RegistrationPage'
+import { StaffTripStatusPage } from './features/staff/StaffTripStatusPage'
 import { BookingHoldHandoffPage } from './features/booking/BookingHoldHandoffPage'
 import { JourneyIcon } from './features/journey/JourneyIcon'
 import { DetailsPage, HomePage, ResultsPage, SeatsPage } from './features/journey/JourneyPages'
@@ -185,6 +186,15 @@ function AppShell() {
               Soát vé
             </button>
           )}
+          {session.hasRole('STAFF') && (
+            <button
+              type="button"
+              className={effectiveRoute === 'staff-trip-status' ? 'nav-active' : undefined}
+              onClick={() => navigation.navigate('staff-trip-status')}
+            >
+              Trạng thái chuyến
+            </button>
+          )}
           {session.hasRole('ADMINISTRATOR') && (
             <button
               type="button"
@@ -305,6 +315,11 @@ function AppShell() {
         {effectiveRoute === 'payment' && (
           <RouteGuard allowedRoles={['PASSENGER']} returnToRoute="payment">
             <FeatureSlotPage routeId="payment" />
+          </RouteGuard>
+        )}
+        {effectiveRoute === 'staff-trip-status' && (
+          <RouteGuard allowedRoles={['STAFF']} returnToRoute="staff-trip-status">
+            <StaffTripStatusPage />
           </RouteGuard>
         )}
         {effectiveRoute === 'staff-checkin' && (

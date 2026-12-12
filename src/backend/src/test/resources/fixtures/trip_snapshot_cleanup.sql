@@ -114,6 +114,7 @@ END;
 -- Include every table participating in the V3/V4 foreign-key graph explicitly.
 -- No CASCADE is used, and row triggers remain enabled for normal DML.
 TRUNCATE TABLE
+    trip_status_history,
     seat_allocation,
     booking_seat,
     booking,

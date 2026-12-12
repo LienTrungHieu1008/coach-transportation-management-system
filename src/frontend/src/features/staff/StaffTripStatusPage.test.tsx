@@ -1,0 +1,34 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { expect, it, vi } from 'vitest'
+import { csrfManager } from '../../shared/api/httpClient'
+import { details } from '../../test/journeyFixtures'
+import { StaffTripStatusPage } from './StaffTripStatusPage'
+
+it.each([200, 409])('handles HTTP %i when staff starts a trip', async status => {
+  csrfManager.clearToken()
+  const fetcher = vi.fn()
+    .mockResolvedValueOnce(Response.json({ ...details, selectedSegment: null }))
+    .mockResolvedValueOnce(Response.json({ token: 'test-token', headerName: 'X-CSRF-TOKEN' }))
+    .mockResolvedValueOnce(status === 200
+      ? Response.json({ tripId: details.tripId, status: 'Departed' })
+      : Response.json({ code: 'STATUS_CHANGED', message: 'Changed', fieldErrors: [] }, { status }))
+  vi.stubGlobal('fetch', fetcher)
+
+  render(<StaffTripStatusPage />)
+  fireEvent.change(screen.getByLabelText('Mã chuyến (UUID)'), { target: { value: details.tripId } })
+  fireEvent.click(screen.getByRole('button', { name: 'Xem chuyến' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Khởi hành' }))
+
+  if (status === 200) {
+    expect(await screen.findByText('Đã khởi hành')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Hoàn thành' })).toBeTruthy()
+  } else {
+    expect((await screen.findByRole('alert')).textContent).toContain('Bấm Xem chuyến để tải lại')
+    expect(screen.queryByRole('button', { name: 'Khởi hành' })).toBeNull()
+  }
+  const [path, request] = fetcher.mock.calls[2]
+  expect(path).toBe(`/api/v1/staff/trips/${details.tripId}/status`)
+  expect(request.method).toBe('PATCH')
+  expect(new Headers(request.headers).get('X-CSRF-TOKEN')).toBe('test-token')
+  expect(JSON.parse(request.body)).toEqual({ reviewedStatus: 'Scheduled', nextStatus: 'Departed' })
+})
