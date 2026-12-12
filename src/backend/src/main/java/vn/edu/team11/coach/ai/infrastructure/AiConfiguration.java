@@ -8,11 +8,21 @@ import java.time.Duration;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import vn.edu.team11.coach.ai.application.AiQuotaRepository;
+import vn.edu.team11.coach.ai.application.AiRequestLimiter;
+import vn.edu.team11.coach.ai.application.CustomerSupportPromptBuilder;
+import vn.edu.team11.coach.ai.application.CustomerSupportService;
+import vn.edu.team11.coach.ai.application.FaqRepository;
 import vn.edu.team11.coach.ai.application.LlmGateway;
+import vn.edu.team11.coach.ai.application.OwnedBookingFactsReader;
+import vn.edu.team11.coach.ai.application.SupportContactConfig;
+import vn.edu.team11.coach.ai.application.SupportIntentParser;
 import vn.edu.team11.coach.ai.domain.InputSanitizer;
+import vn.edu.team11.coach.trip.contract.TripQueryPort;
 
 @Configuration(proxyBeanMethods = false)
 public class AiConfiguration {
@@ -61,5 +71,68 @@ public class AiConfiguration {
             ObjectMapper objectMapper,
             @Qualifier("aiClock") Clock clock) {
         return new GeminiGateway(properties, httpClient, objectMapper, clock);
+    }
+
+    @Bean
+    InMemoryAiQuotaRepository aiQuotaRepository() {
+        return new InMemoryAiQuotaRepository();
+    }
+
+    @Bean
+    AiRequestLimiter aiRequestLimiter(AiQuotaRepository quotaRepository, AiProperties properties) {
+        return new AiRequestLimiter(quotaRepository, properties.quotaPerMinute(), properties.quotaDailyDemo());
+    }
+
+    @Bean
+    FaqRepository faqRepository() {
+        return new StaticApprovedFaqRepository();
+    }
+
+    @Bean
+    SupportContactConfig supportContactConfig(AiProperties properties) {
+        return new SupportContactConfig(properties.supportContactChannel());
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(OwnedBookingFactsReader.class)
+    OwnedBookingFactsReader ownedBookingFactsReader() {
+        return new UnavailableOwnedBookingFactsReader();
+    }
+
+    @Bean
+    CustomerSupportPromptBuilder customerSupportPromptBuilder() {
+        return new CustomerSupportPromptBuilder();
+    }
+
+    @Bean
+    SupportIntentParser supportIntentParser(ObjectMapper objectMapper) {
+        return new SupportIntentParser(objectMapper);
+    }
+
+    @Bean
+    CustomerSupportService customerSupportService(
+            AiRequestLimiter requestLimiter,
+            InputSanitizer inputSanitizer,
+            LlmGateway llmGateway,
+            CustomerSupportPromptBuilder promptBuilder,
+            SupportIntentParser intentParser,
+            FaqRepository faqRepository,
+            SupportContactConfig contactConfig,
+            TripQueryPort tripQueryPort,
+            OwnedBookingFactsReader bookingFactsReader,
+            AiProperties properties,
+            @Qualifier("aiClock") Clock clock) {
+        return new CustomerSupportService(
+                requestLimiter,
+                inputSanitizer,
+                llmGateway,
+                promptBuilder,
+                intentParser,
+                faqRepository,
+                contactConfig,
+                tripQueryPort,
+                bookingFactsReader,
+                properties.timeout(),
+                clock);
     }
 }
