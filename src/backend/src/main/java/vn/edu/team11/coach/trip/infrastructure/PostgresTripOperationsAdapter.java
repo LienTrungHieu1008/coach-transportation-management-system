@@ -183,9 +183,18 @@ public class PostgresTripOperationsAdapter implements TripOperationsPort {
         if (state == null) {
             state = new LockState();
             TransactionSynchronizationManager.bindResource(LOCK_STATE_KEY, state);
+            LockState transactionState = state;
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override public void suspend() {
+                    TransactionSynchronizationManager.unbindResource(LOCK_STATE_KEY);
+                }
+
+                @Override public void resume() {
+                    TransactionSynchronizationManager.bindResource(LOCK_STATE_KEY, transactionState);
+                }
+
                 @Override public void afterCompletion(int status) {
-                    TransactionSynchronizationManager.unbindResourceIfPossible(LOCK_STATE_KEY);
+                    TransactionSynchronizationManager.unbindResource(LOCK_STATE_KEY);
                 }
             });
         }
