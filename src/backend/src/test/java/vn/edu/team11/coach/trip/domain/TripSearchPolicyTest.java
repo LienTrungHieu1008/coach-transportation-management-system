@@ -105,7 +105,7 @@ class TripSearchPolicyTest {
     void routeOrderGapFailsClosedForSeatAvailabilityAndSearch() {
         var routeStops = new ArrayList<>(stops());
         var last = routeStops.get(2);
-        routeStops.set(2, new StopFact(C, "C", 3, true, last.arrival(), last.departure()));
+        routeStops.set(2, new StopFact(C, "C", 3, true, true, last.arrival(), last.departure()));
         assertThatThrownBy(() -> policy.evaluate(trip(routeStops, fares(), "Scheduled"), A, B, DATE, NOW))
                 .isInstanceOf(IncompleteTripException.class);
     }
@@ -115,8 +115,8 @@ class TripSearchPolicyTest {
         var routeStops = new ArrayList<>(stops());
         var middle = routeStops.get(1);
         var last = routeStops.get(2);
-        routeStops.set(1, new StopFact(B, "B", 2, true, middle.arrival(), middle.departure()));
-        routeStops.set(2, new StopFact(C, "C", 1, true, last.arrival(), last.departure()));
+        routeStops.set(1, new StopFact(B, "B", 2, true, true, middle.arrival(), middle.departure()));
+        routeStops.set(2, new StopFact(C, "C", 1, true, true, last.arrival(), last.departure()));
         assertThatThrownBy(() -> policy.evaluate(trip(routeStops, fares(), "Scheduled"), A, B, DATE, NOW))
                 .isInstanceOf(IncompleteTripException.class);
     }
