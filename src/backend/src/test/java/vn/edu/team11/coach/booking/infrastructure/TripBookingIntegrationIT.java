@@ -1,0 +1,358 @@
+package vn.edu.team11.coach.booking.infrastructure;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.Future;
+import java.util.concurrent.locks.LockSupport;
+
+import javax.sql.DataSource;
+
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import vn.edu.team11.coach.booking.application.BookingHoldService;
+import vn.edu.team11.coach.booking.contract.BookingInputs;
+import vn.edu.team11.coach.booking.domain.BookingProblem;
+import vn.edu.team11.coach.booking.domain.BookingSelection;
+import vn.edu.team11.coach.trip.contract.TripOperationsErrorCode;
+import vn.edu.team11.coach.trip.contract.TripOperationsException;
+import vn.edu.team11.coach.trip.contract.TripOperationsPort;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.when;
+
+@SpringBootTest(properties = {
+        "spring.flyway.schemas=p08_trip_real_test", "spring.flyway.default-schema=p08_trip_real_test",
+        "spring.datasource.hikari.schema=p08_trip_real_test", "booking.expiry.cleanup.enabled=false"
+})
+@Import(TripBookingIntegrationIT.ContactInput.class)
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class TripBookingIntegrationIT {
+    private static final UUID PASSENGER = UUID.fromString("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1");
+    private static final UUID OTHER = UUID.fromString("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2");
+    private static final UUID TRIP = UUID.fromString("11111111-1111-4111-8111-111111111111");
+    private static final UUID A = UUID.fromString("22222222-2222-4222-8222-222222222222");
+    private static final UUID B = UUID.fromString("33333333-3333-4333-8333-333333333333");
+    private static final UUID C = UUID.fromString("99999999-9999-4999-8999-999999999999");
+    private static final UUID SEAT = UUID.fromString("77777777-7777-4777-8777-777777777777");
+    private static final UUID VEHICLE = UUID.fromString("66666666-6666-4666-8666-666666666666");
+    private static final Instant NOW = Instant.parse("2026-11-19T00:08:00Z");
+
+    @Autowired DataSource dataSource;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired BookingHoldService service;
+    @Autowired TripOperationsPort operations;
+    @Autowired PlatformTransactionManager transactions;
+    @MockitoBean(name = "bookingClock") Clock clock;
+    private final AtomicReference<Instant> time = new AtomicReference<>(NOW);
+
+    @BeforeEach
+    void seed() {
+        jdbc.execute("truncate identity_account, route, stop, vehicle cascade");
+        new ResourceDatabasePopulator(new ClassPathResource("fixtures/identity_accounts.sql"),
+                new ClassPathResource("fixtures/trip_demo.sql")).execute(dataSource);
+        time.set(NOW);
+        when(clock.instant()).thenAnswer(invocation -> time.get());
+    }
+
+    @AfterAll
+    void dropOwnedSchema() {
+        jdbc.execute("drop schema p08_trip_real_test cascade");
+    }
+
+    @Test
+    void previewUsesProductionTripFactsWithoutWriting() {
+        var preview = service.preview(PASSENGER, selection(A, C, SEAT));
+        assertThat(preview.totalAmountVnd()).isEqualTo(250000);
+        assertThat(preview.seats()).singleElement().satisfies(seat -> assertThat(seat.label()).isEqualTo("A1"));
+        assertThat(count("booking")).isZero();
+        assertThat(count("seat_allocation")).isZero();
+    }
+
+    @Test
+    void tripPreviewRequiresActualReadOnlyRepeatableReadTransaction() {
+        var transaction = new TransactionTemplate(transactions);
+        transaction.setReadOnly(true);
+        transaction.setIsolationLevel(Isolation.REPEATABLE_READ.value());
+        transaction.executeWithoutResult(status -> {
+            var facts = operations.readNewSalePreview(TRIP, A, C, List.of(SEAT), NOW);
+            assertThat(facts.segmentFareAmountVnd()).isEqualTo(250000);
+            assertThat(facts.selectedSeats()).singleElement()
+                    .satisfies(seat -> assertThat(seat.label()).isEqualTo("A1"));
+            assertThat(count("booking")).isZero();
+        });
+    }
+
+    @Test
+    void tripPreviewRejectsReadOnlyReadCommittedTransaction() {
+        assertPreviewTransactionRejected(true, Isolation.READ_COMMITTED);
+    }
+
+    @Test
+    void tripPreviewRejectsWritableReadCommittedTransaction() {
+        assertPreviewTransactionRejected(false, Isolation.READ_COMMITTED);
+    }
+
+    @Test
+    void tripPreviewRejectsPostgresIsolationMismatchDespiteSpringReadOnlyMetadata() {
+        var transaction = new TransactionTemplate(transactions);
+        transaction.setReadOnly(true);
+        transaction.setIsolationLevel(Isolation.REPEATABLE_READ.value());
+        assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
+            jdbc.execute("set transaction isolation level read committed");
+            operations.readNewSalePreview(TRIP, A, C, List.of(SEAT), NOW);
+        })).isInstanceOfSatisfying(TripOperationsException.class,
+                failure -> assertThat(failure.getCode())
+                        .isEqualTo(TripOperationsErrorCode.INVALID_TRANSACTION));
+    }
+
+    @Test
+    void tripPreviewRejectsMissingTransactionAndCannotUseWriteVerification() {
+        assertThatThrownBy(() -> operations.readNewSalePreview(TRIP, A, C, List.of(SEAT), NOW))
+                .isInstanceOf(IllegalTransactionStateException.class);
+        var transaction = new TransactionTemplate(transactions);
+        transaction.setReadOnly(true);
+        transaction.setIsolationLevel(Isolation.REPEATABLE_READ.value());
+        transaction.executeWithoutResult(status -> {
+            assertThatThrownBy(() ->
+                    operations.verifyNewSaleAfterLocks(TRIP, VEHICLE, A, C, List.of(SEAT), NOW))
+                    .isInstanceOfSatisfying(TripOperationsException.class,
+                            failure -> assertThat(failure.getCode())
+                                    .isEqualTo(TripOperationsErrorCode.INVALID_TRANSACTION));
+            status.setRollbackOnly();
+        });
+    }
+
+    private void assertPreviewTransactionRejected(boolean readOnly, Isolation isolation) {
+        var transaction = new TransactionTemplate(transactions);
+        transaction.setReadOnly(readOnly);
+        transaction.setIsolationLevel(isolation.value());
+        assertThatThrownBy(() -> transaction.executeWithoutResult(status ->
+                operations.readNewSalePreview(TRIP, A, C, List.of(SEAT), NOW)))
+                .isInstanceOfSatisfying(TripOperationsException.class,
+                        failure -> assertThat(failure.getCode())
+                                .isEqualTo(TripOperationsErrorCode.INVALID_TRANSACTION));
+    }
+
+    @Test
+    void createPersistsBookingAndHoldAndReplayDoesNotDuplicate() {
+        UUID key = UUID.randomUUID();
+        var first = service.create(PASSENGER, selection(A, C, SEAT), 250000, key);
+        var replay = service.create(PASSENGER, selection(A, C, SEAT), 250000, key);
+        assertThat(first.created()).isTrue();
+        assertThat(replay.created()).isFalse();
+        assertThat(replay.booking().bookingId()).isEqualTo(first.booking().bookingId());
+        assertThat(replay.booking().expiresAt()).isEqualTo(first.booking().expiresAt());
+        assertThat(count("booking")).isEqualTo(1);
+        assertThat(count("seat_allocation")).isEqualTo(1);
+    }
+
+    @Test
+    void overlappingSeatConflictsButAdjacentSegmentIsAllowed() {
+        service.create(PASSENGER, selection(A, B, SEAT), 100000, UUID.randomUUID());
+        assertCode(() -> service.create(OTHER, selection(A, C, SEAT), 250000, UUID.randomUUID()),
+                "SEAT_CONFLICT");
+        service.create(OTHER, selection(B, C, SEAT), 150000, UUID.randomUUID());
+        assertThat(count("booking")).isEqualTo(2);
+    }
+
+    @Test
+    void changedFareRequiresFreshConfirmationPrice() {
+        assertThat(service.preview(PASSENGER, selection(A, C, SEAT)).totalAmountVnd()).isEqualTo(250000);
+        jdbc.update("update leg_fare set fare_amount_vnd = fare_amount_vnd + 1000 where trip_id = ? and from_stop_id = ?",
+                TRIP, A);
+        assertCode(() -> service.create(PASSENGER, selection(A, C, SEAT), 250000, UUID.randomUUID()),
+                "PRICE_CHANGED");
+        assertThat(count("booking")).isZero();
+    }
+
+    @Test
+    void inactiveVehicleAndForeignPhysicalSeatAreRejected() {
+        jdbc.update("update vehicle set is_active = false where vehicle_id = ?", VEHICLE);
+        assertCode(() -> service.create(PASSENGER, selection(A, C, SEAT), 250000, UUID.randomUUID()),
+                "TRIP_NOT_BOOKABLE");
+        jdbc.update("update vehicle set is_active = true where vehicle_id = ?", VEHICLE);
+        UUID otherVehicle = UUID.randomUUID();
+        UUID foreignSeat = UUID.randomUUID();
+        jdbc.update("""
+                insert into vehicle (vehicle_id, vehicle_code, license_plate, vehicle_type,
+                    capacity, layout_template, seat_layout_id, is_active)
+                select ?, 'FOREIGN-P08', '47B-999.99', vehicle_type, capacity,
+                    layout_template, ?, true from vehicle where vehicle_id = ?
+                """, otherVehicle, UUID.randomUUID(), VEHICLE);
+        jdbc.update("""
+                insert into physical_seat (physical_seat_id, vehicle_id, seat_code, deck, seat_row, seat_column)
+                values (?, ?, 'Z1', 0, 0, 0)
+                """, foreignSeat, otherVehicle);
+        assertCode(() -> service.create(PASSENGER, selection(A, C, foreignSeat),
+                250000, UUID.randomUUID()), "SEAT_NOT_IN_LAYOUT");
+        assertThat(count("booking")).isZero();
+    }
+
+    @Test
+    void unservedStopAndReversedSegmentKeepDistinctBookingErrors() {
+        assertCode(() -> service.preview(PASSENGER, selection(UUID.randomUUID(), C, SEAT)),
+                "STOP_NOT_SERVED");
+        assertCode(() -> service.preview(PASSENGER, selection(C, A, SEAT)),
+                "INVALID_SEGMENT");
+        assertThat(count("booking")).isZero();
+    }
+
+    @Test
+    void twoPassengersCompetingForOneSeatCreateOnlyOneHold() throws Exception {
+        var start = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(() -> createAfter(start, PASSENGER));
+            var second = executor.submit(() -> createAfter(start, OTHER));
+            start.countDown();
+            assertThat(List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder("CREATED", "SEAT_CONFLICT");
+        }
+        assertThat(count("booking")).isEqualTo(1);
+        assertThat(count("seat_allocation")).isEqualTo(1);
+    }
+
+    @Test
+    void cutoffReachedDuringVehicleLockWaitRejectsNewSale() throws Exception {
+        time.set(Instant.parse("2026-11-20T01:29:59Z"));
+        var vehicleLocked = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var holderPid = new AtomicInteger();
+        var executor = Executors.newFixedThreadPool(2, task -> {
+            var thread = new Thread(task, "p08-cutoff-lock-test");
+            thread.setDaemon(true);
+            return thread;
+        });
+        try {
+            var holder = executor.submit(() -> {
+                new TransactionTemplate(transactions).executeWithoutResult(status -> {
+                    holderPid.set(jdbc.queryForObject("select pg_backend_pid()", Integer.class));
+                    jdbc.queryForObject("select vehicle_id from vehicle where vehicle_id = ? for update",
+                            UUID.class, VEHICLE);
+                    vehicleLocked.countDown();
+                    await(release);
+                });
+            });
+            assertThat(vehicleLocked.await(5, TimeUnit.SECONDS)).isTrue();
+            var booking = executor.submit(() -> createAfter(new CountDownLatch(0), PASSENGER));
+            try {
+                assertBookingBlockedByVehicleHolder(holderPid.get(), booking);
+                time.set(Instant.parse("2026-11-20T01:30:00Z"));
+            } finally {
+                release.countDown();
+            }
+            holder.get(5, TimeUnit.SECONDS);
+            assertThat(booking.get(5, TimeUnit.SECONDS)).isEqualTo("TRIP_NOT_BOOKABLE");
+        } finally {
+            release.countDown();
+            executor.shutdownNow();
+            assertThat(executor.awaitTermination(10, TimeUnit.SECONDS)).isTrue();
+        }
+        assertThat(count("booking")).isZero();
+    }
+
+    private void assertBookingBlockedByVehicleHolder(int holderPid, Future<String> booking) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            var blockedPids = jdbc.queryForList("""
+                    select pid from pg_stat_activity
+                    where pid <> ? and query ilike '%from vehicle%'
+                      and query ilike '%for update%'
+                      and ? = any(pg_blocking_pids(pid))
+                    """, Integer.class, holderPid, holderPid);
+            if (!blockedPids.isEmpty()) {
+                assertThat(booking.isDone()).isFalse();
+                return;
+            }
+            if (booking.isDone()) break;
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(10));
+        }
+        throw new AssertionError("Booking never blocked on the held Vehicle row (holder PID "
+                + holderPid + ")");
+    }
+
+    @Test
+    void failedHoldInsertRollsBackBookingAndSeat() {
+        jdbc.execute("""
+                create function p08_reject_hold() returns trigger language plpgsql as $$
+                begin raise exception 'test hold insert failure'; end $$
+                """);
+        jdbc.execute("create trigger p08_reject_hold before insert on seat_allocation "
+                + "for each row execute function p08_reject_hold()");
+        try {
+            assertThatThrownBy(() -> service.create(PASSENGER, selection(A, C, SEAT),
+                    250000, UUID.randomUUID())).isInstanceOf(RuntimeException.class);
+            assertThat(count("booking")).isZero();
+            assertThat(count("booking_seat")).isZero();
+            assertThat(count("seat_allocation")).isZero();
+        } finally {
+            jdbc.execute("drop trigger p08_reject_hold on seat_allocation");
+            jdbc.execute("drop function p08_reject_hold()");
+        }
+    }
+
+    private String createAfter(CountDownLatch start, UUID passenger) {
+        await(start);
+        try {
+            service.create(passenger, selection(A, C, SEAT), 250000, UUID.randomUUID());
+            return "CREATED";
+        } catch (BookingProblem failure) {
+            return failure.code();
+        }
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            if (!latch.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Timed out waiting for test gate");
+        } catch (InterruptedException failure) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(failure);
+        }
+    }
+
+    private BookingSelection selection(UUID from, UUID to, UUID seat) {
+        return new BookingSelection(TRIP, from, to, List.of(new BookingSelection.Seat(seat, "Huy")));
+    }
+
+    private long count(String table) {
+        return jdbc.queryForObject("select count(*) from " + table, Long.class);
+    }
+
+    private void assertCode(Runnable action, String code) {
+        assertThatThrownBy(action::run).isInstanceOf(BookingProblem.class)
+                .satisfies(error -> assertThat(((BookingProblem) error).code()).isEqualTo(code));
+    }
+
+    @TestConfiguration
+    static class ContactInput {
+        @Bean BookingInputs.Passengers passengerInput() {
+            return account -> new BookingInputs.Contact(account, "Huy", "huy@example.invalid",
+                    "0901234567", true, "PASSENGER");
+        }
+    }
+}

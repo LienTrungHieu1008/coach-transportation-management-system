@@ -5,9 +5,12 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Write coordination contract. Every method joins the caller's READ COMMITTED write transaction.
+ * Trip sale facts and write coordination. Preview joins the caller's read-only
+ * REPEATABLE READ transaction; all other methods require a READ COMMITTED write transaction.
  */
 public interface TripOperationsPort {
+    NewSaleTripFacts readNewSalePreview(UUID tripId, UUID fromStopId, UUID toStopId,
+            List<UUID> selectedSeatIds, Instant asOf);
     UUID discoverAssignedVehicleId(UUID tripId);
     void lockVehicle(UUID vehicleId);
     void lockTrip(UUID tripId);
