@@ -39,10 +39,10 @@ describe('public journey connected to API', () => {
     await within(screen.getByLabelText('Điểm đón')).findByRole('option', { name: 'Demo Stop C' })
     expect(screen.queryByRole('heading', { name: 'Quản lý tuyến và điểm dừng' })).toBeNull()
   })
-  it.each(['/admin', '/admin/routes'])('routes %s to administration', path => {
+  it.each(['/admin', '/admin/routes'])('does not bypass administrator session at %s', path => {
     window.history.replaceState(null, '', path)
     render(<App />)
-    expect(screen.getByRole('heading', { name: 'Quản lý tuyến và điểm dừng' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Quản lý tuyến và điểm dừng' })).toBeNull()
   })
   it('loads three Stops and hides Schedule and prototype controls', async () => {
     render(<App />)
