@@ -40,6 +40,102 @@ class PostgresTripOperationsLocksIT {
     @Autowired private VehicleManagementService vehicleManagement;
 
     @Test
+    void requiresNewDoesNotReuseOuterVehicleRowLock() {
+        String schema = "trip_ops_" + UUID.randomUUID().toString().replace("-", "");
+        UUID vehicleId = UUID.randomUUID();
+        try {
+            Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).load().migrate();
+            inTransaction(schema, () -> insertVehicle(vehicleId));
+
+            inTransaction(schema, () -> {
+                port.lockVehicle(vehicleId);
+                int outerPid = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
+                var inner = new TransactionTemplate(transactionManager);
+                inner.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+                inner.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+                assertThatThrownBy(() -> inner.executeWithoutResult(status -> {
+                    jdbc.execute("SET LOCAL search_path TO " + schema + ", public");
+                    assertThat(jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class))
+                            .isNotEqualTo(outerPid);
+                    jdbc.execute("SET LOCAL lock_timeout = '200ms'");
+                    port.lockVehicle(vehicleId);
+                })).isInstanceOfSatisfying(TripOperationsException.class,
+                        failure -> {
+                            assertThat(failure.getCode()).isEqualTo(TripOperationsErrorCode.TRIP_DATA_UNAVAILABLE);
+                            assertThat(sqlState(failure)).isEqualTo("55P03");
+                        });
+                port.lockVehicle(vehicleId); // Resume restores the outer transaction's held row.
+            });
+        } finally {
+            jdbc.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+        }
+    }
+
+    @Test
+    void requiresNewLocksIndependentlyAndRestoresOuterLockState() {
+        String schema = "trip_ops_" + UUID.randomUUID().toString().replace("-", "");
+        UUID outerVehicle = UUID.fromString("10000000-0000-4000-8000-000000000001");
+        UUID innerVehicle = UUID.fromString("20000000-0000-4000-8000-000000000002");
+        UUID routeId = UUID.randomUUID();
+        UUID scheduleId = UUID.randomUUID();
+        UUID tripId = UUID.randomUUID();
+        try {
+            Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).load().migrate();
+            inTransaction(schema, () -> {
+                insertVehicle(outerVehicle);
+                insertVehicle(innerVehicle);
+                jdbc.update("INSERT INTO route (route_id, route_code, route_name) VALUES (?, ?, 'Test route')",
+                        routeId, "R-" + routeId);
+                jdbc.update("""
+                        INSERT INTO schedule (schedule_id, route_id, operating_days, first_stop_departure_time)
+                        VALUES (?, ?, 'DAILY', TIME '08:00')
+                        """, scheduleId, routeId);
+                jdbc.update("""
+                        INSERT INTO trip (trip_id, route_id, schedule_id, vehicle_id, departure_date, status)
+                        VALUES (?, ?, ?, ?, DATE '2026-11-20', 'Scheduled')
+                        """, tripId, routeId, scheduleId, outerVehicle);
+            });
+
+            var outer = new TransactionTemplate(transactionManager);
+            outer.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+            outer.executeWithoutResult(outerStatus -> {
+                jdbc.execute("SET LOCAL search_path TO " + schema + ", public");
+                port.lockVehicle(outerVehicle);
+                port.lockTrip(tripId);
+                int outerPid = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
+
+                var inner = new TransactionTemplate(transactionManager);
+                inner.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+                inner.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+                assertThatThrownBy(() -> inner.executeWithoutResult(status -> {
+                    jdbc.execute("SET LOCAL search_path TO " + schema + ", public");
+                    assertThat(jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class))
+                            .isNotEqualTo(outerPid);
+                    jdbc.execute("SET LOCAL lock_timeout = '200ms'");
+                    port.lockTrip(tripId); // The outer transaction still owns this row.
+                })).isInstanceOfSatisfying(TripOperationsException.class,
+                        failure -> {
+                            assertThat(failure.getCode()).isEqualTo(TripOperationsErrorCode.TRIP_DATA_UNAVAILABLE);
+                            assertThat(sqlState(failure)).isEqualTo("55P03");
+                        });
+
+                inner.executeWithoutResult(status -> {
+                    jdbc.execute("SET LOCAL search_path TO " + schema + ", public");
+                    port.lockVehicle(innerVehicle); // Must start with a fresh ordering state.
+                });
+                port.lockVehicle(outerVehicle); // The restored outer state remains idempotent.
+                assertThatThrownBy(() -> port.lockVehicle(innerVehicle))
+                        .isInstanceOfSatisfying(TripOperationsException.class,
+                                failure -> assertThat(failure.getCode())
+                                        .isEqualTo(TripOperationsErrorCode.LOCK_ORDER_VIOLATION));
+                outerStatus.setRollbackOnly();
+            });
+        } finally {
+            jdbc.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+        }
+    }
+
+    @Test
     void a01DeactivationWaitsForP08WriteAndThenClosesNewSales() throws Exception {
         String schema = "trip_ops_" + UUID.randomUUID().toString().replace("-", "");
         UUID routeId = UUID.randomUUID();
