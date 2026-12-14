@@ -12,6 +12,7 @@ export type AppRoute =
   | 'payment'
   | 'staff-checkin'
   | 'admin-dashboard'
+  | 'admin-routes'
   | 'ai-assistant'
 
 export type RouteMeta = {
@@ -105,6 +106,14 @@ export const APP_ROUTES: Record<AppRoute, RouteMeta> = {
     access: 'authenticated',
     allowedRoles: ['ADMINISTRATOR'],
     ownerNote: 'A01–A04/S04 — Phương & owner quản trị nối giao diện',
+  },
+  'admin-routes': {
+    id: 'admin-routes',
+    hash: '#admin-routes',
+    label: 'Tuy\u1ebfn v\u00e0 tr\u1ea1m',
+    access: 'authenticated',
+    allowedRoles: ['ADMINISTRATOR'],
+    ownerNote: 'A02 \u2014 Qu\u1ea3n l\u00fd tuy\u1ebfn v\u00e0 tr\u1ea1m',
   },
   'ai-assistant': {
     id: 'ai-assistant',
