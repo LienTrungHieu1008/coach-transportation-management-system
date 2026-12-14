@@ -36,14 +36,21 @@ class TripAiReadIT {
         return new TripSearchCriteria(from, to, date, null, null, null, null);
     }
 
-    @Test void catalogUsesServedStopsAndActiveVehicleTypesOnly() {
+    @Test void catalogExcludesInactiveServedStopsAndVehicleTypes() {
         UUID inactiveServed = UUID.randomUUID();
+        UUID servedRoute = UUID.randomUUID();
         UUID activeOnInactiveRoute = UUID.randomUUID();
         UUID inactiveRoute = UUID.randomUUID();
         UUID inactiveVehicle = UUID.randomUUID();
-        jdbc.update("INSERT INTO stop(stop_id, stop_name, address, is_active) VALUES (?, 'Inactive served', 'Test', false)",
+        jdbc.update("INSERT INTO stop(stop_id, stop_name, address, is_active) VALUES (?, 'Inactive served', 'Test', true)",
                 inactiveServed);
-        jdbc.update("INSERT INTO route_stop(route_id, stop_id, stop_order) VALUES (?, ?, 3)", ROUTE, inactiveServed);
+        jdbc.update("INSERT INTO route(route_id, route_code, route_name) VALUES (?, ?, 'Served route')",
+                servedRoute, "AI-SERVED-" + servedRoute);
+        jdbc.update("INSERT INTO route_stop(route_id, stop_id, stop_order) VALUES (?, ?, 0)", servedRoute, A);
+        jdbc.update("INSERT INTO route_stop(route_id, stop_id, stop_order) VALUES (?, ?, 1)", servedRoute, inactiveServed);
+        jdbc.update("UPDATE stop SET is_active = false WHERE stop_id = ?", inactiveServed);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM route_stop WHERE stop_id = ?", Integer.class, inactiveServed))
+                .isEqualTo(1);
         jdbc.update("INSERT INTO stop(stop_id, stop_name, address, is_active) VALUES (?, 'Active on inactive route', 'Test', true)",
                 activeOnInactiveRoute);
         jdbc.update("INSERT INTO route(route_id, route_code, route_name, is_active) VALUES (?, 'AI-INACTIVE', 'Inactive route', false)",

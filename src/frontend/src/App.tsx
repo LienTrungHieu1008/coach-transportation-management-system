@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AuthSlotPage } from './features/auth/AuthSlotPage'
 import { RegistrationPage } from './features/auth/RegistrationPage'
 import { BookingHoldHandoffPage } from './features/booking/BookingHoldHandoffPage'
+import { AdminScheduleTripPage } from './features/admin/AdminScheduleTripPage'
 import { JourneyIcon } from './features/journey/JourneyIcon'
 import { DetailsPage, HomePage, ResultsPage, SeatsPage } from './features/journey/JourneyPages'
 import { useJourneyState, type JourneyPage } from './features/journey/useJourneyState'
@@ -314,7 +315,7 @@ function AppShell() {
         )}
         {effectiveRoute === 'admin-dashboard' && (
           <RouteGuard allowedRoles={['ADMINISTRATOR']} returnToRoute="admin-dashboard">
-            <FeatureSlotPage routeId="admin-dashboard" />
+            <AdminScheduleTripPage />
           </RouteGuard>
         )}
         {effectiveRoute === 'ai-assistant' && <FeatureSlotPage routeId="ai-assistant" />}

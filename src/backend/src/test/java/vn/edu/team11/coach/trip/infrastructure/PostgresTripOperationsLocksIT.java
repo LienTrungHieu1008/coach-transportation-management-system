@@ -86,6 +86,7 @@ class PostgresTripOperationsLocksIT {
                 insertVehicle(innerVehicle);
                 jdbc.update("INSERT INTO route (route_id, route_code, route_name) VALUES (?, ?, 'Test route')",
                         routeId, "R-" + routeId);
+                insertRouteStops(routeId);
                 jdbc.update("""
                         INSERT INTO schedule (schedule_id, route_id, operating_days, first_stop_departure_time)
                         VALUES (?, ?, 'DAILY', TIME '08:00')
@@ -294,6 +295,7 @@ class PostgresTripOperationsLocksIT {
                 insertVehicle(newVehicle);
                 jdbc.update("INSERT INTO route (route_id, route_code, route_name) VALUES (?, ?, 'Test route')",
                         routeId, "R-" + routeId);
+                insertRouteStops(routeId);
                 jdbc.update("""
                         INSERT INTO schedule (schedule_id, route_id, operating_days, first_stop_departure_time)
                         VALUES (?, ?, 'DAILY', TIME '08:00')
@@ -370,6 +372,7 @@ class PostgresTripOperationsLocksIT {
                         """, vehicleId, "V-" + vehicleId, "P-" + vehicleId, UUID.randomUUID());
                 jdbc.update("INSERT INTO route (route_id, route_code, route_name) VALUES (?, ?, 'Test route')",
                         routeId, "R-" + routeId);
+                insertRouteStops(routeId);
                 jdbc.update("""
                         INSERT INTO schedule (schedule_id, route_id, operating_days, first_stop_departure_time)
                         VALUES (?, ?, 'DAILY', TIME '08:00')
@@ -451,6 +454,15 @@ class PostgresTripOperationsLocksIT {
                     capacity, layout_template, seat_layout_id)
                 VALUES (?, ?, ?, 'Test', 1, 'TEST_LAYOUT', ?)
                 """, vehicleId, "V-" + vehicleId, "P-" + vehicleId, UUID.randomUUID());
+    }
+
+    private void insertRouteStops(UUID routeId) {
+        UUID firstStop = UUID.randomUUID();
+        UUID lastStop = UUID.randomUUID();
+        jdbc.update("INSERT INTO stop (stop_id, stop_name, address) VALUES (?, 'First', 'Test')", firstStop);
+        jdbc.update("INSERT INTO stop (stop_id, stop_name, address) VALUES (?, 'Last', 'Test')", lastStop);
+        jdbc.update("INSERT INTO route_stop (route_id, stop_id, stop_order) VALUES (?, ?, 0)", routeId, firstStop);
+        jdbc.update("INSERT INTO route_stop (route_id, stop_id, stop_order) VALUES (?, ?, 1)", routeId, lastStop);
     }
 
     private static void await(CountDownLatch latch) {

@@ -76,6 +76,10 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register").anonymous()
                         .requestMatchers("/api/v1/admin/routes", "/api/v1/admin/routes/**",
                                 "/api/v1/admin/stops", "/api/v1/admin/stops/**").hasRole("ADMINISTRATOR")
+                        .requestMatchers("/api/v1/admin/schedules", "/api/v1/admin/schedules/**",
+                                "/api/v1/admin/trips", "/api/v1/admin/trips/**",
+                                "/api/v1/admin/trip-generations", "/api/v1/admin/trip-generations/**")
+                                .hasRole("ADMINISTRATOR")
                         .anyRequest().authenticated())
                 .sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .securityContext(security -> security.securityContextRepository(contexts))

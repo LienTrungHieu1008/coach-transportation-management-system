@@ -223,13 +223,16 @@ class VehicleAssignmentGuardsIT {
         UUID tripId = UUID.randomUUID();
         try {
             Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).load().migrate();
-            insertVehicle(schema, vehicleId);
-            insertRouteAndSchedule(schema, routeId, scheduleId);
+            var transactions = new TransactionTemplate(transactionManager);
+            transactions.executeWithoutResult(status -> {
+                useSchema(schema);
+                insertVehicle(schema, vehicleId);
+                insertRouteAndSchedule(schema, routeId, scheduleId);
+            });
 
             var assignmentLockedVehicle = new CountDownLatch(1);
             var allowAssignmentCommit = new CountDownLatch(1);
             var updateStarted = new CountDownLatch(1);
-            var transactions = new TransactionTemplate(transactionManager);
             try (var executor = Executors.newFixedThreadPool(2)) {
                 Future<?> assignment = executor.submit(() -> transactions.executeWithoutResult(status -> {
                     useSchema(schema);
@@ -303,6 +306,12 @@ class VehicleAssignmentGuardsIT {
         UUID scheduleId = UUID.randomUUID();
         jdbc.update("INSERT INTO route (route_id, route_code, route_name) VALUES (?, ?, ?)",
                 routeId, "R-" + routeId, "Test Route");
+        UUID firstStop = UUID.randomUUID();
+        UUID lastStop = UUID.randomUUID();
+        jdbc.update("INSERT INTO stop (stop_id, stop_name, address) VALUES (?, 'First', 'Test')", firstStop);
+        jdbc.update("INSERT INTO stop (stop_id, stop_name, address) VALUES (?, 'Last', 'Test')", lastStop);
+        jdbc.update("INSERT INTO route_stop (route_id, stop_id, stop_order) VALUES (?, ?, 0)", routeId, firstStop);
+        jdbc.update("INSERT INTO route_stop (route_id, stop_id, stop_order) VALUES (?, ?, 1)", routeId, lastStop);
         jdbc.update("""
                 INSERT INTO schedule
                     (schedule_id, route_id, operating_days, first_stop_departure_time)
@@ -327,6 +336,12 @@ class VehicleAssignmentGuardsIT {
     private void insertRouteAndSchedule(String schema, UUID routeId, UUID scheduleId) {
         jdbc.update("INSERT INTO " + schema + ".route (route_id, route_code, route_name) VALUES (?, ?, ?)",
                 routeId, "R-" + routeId, "Test Route");
+        UUID firstStop = UUID.randomUUID();
+        UUID lastStop = UUID.randomUUID();
+        jdbc.update("INSERT INTO " + schema + ".stop (stop_id, stop_name, address) VALUES (?, 'First', 'Test')", firstStop);
+        jdbc.update("INSERT INTO " + schema + ".stop (stop_id, stop_name, address) VALUES (?, 'Last', 'Test')", lastStop);
+        jdbc.update("INSERT INTO " + schema + ".route_stop (route_id, stop_id, stop_order) VALUES (?, ?, 0)", routeId, firstStop);
+        jdbc.update("INSERT INTO " + schema + ".route_stop (route_id, stop_id, stop_order) VALUES (?, ?, 1)", routeId, lastStop);
         jdbc.update("INSERT INTO " + schema
                 + ".schedule (schedule_id, route_id, operating_days, first_stop_departure_time) "
                 + "VALUES (?, ?, 'DAILY', TIME '08:00')",
