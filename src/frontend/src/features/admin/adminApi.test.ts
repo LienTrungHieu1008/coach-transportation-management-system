@@ -1,21 +1,31 @@
-import { describe, expect, it, vi } from 'vitest'
+﻿import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { apiRequest } from '../../shared/api/httpClient'
 import { adminApi } from './adminApi'
 
+vi.mock('../../shared/api/httpClient', () => ({ apiRequest: vi.fn() }))
+
+const request = vi.mocked(apiRequest)
+
 describe('admin Route and Stop API', () => {
-  it('sends session CSRF token with a Stop write', async () => {
-    const fetcher = vi.fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ headerName: 'X-CSRF-TOKEN', token: 'token' }) })
-      .mockResolvedValueOnce({ ok: true, status: 201, json: async () => ({ id: 'id', name: 'A' }) })
-    vi.stubGlobal('fetch', fetcher)
-    await adminApi.saveStop(null, { name: 'A', address: 'Street', active: true })
-    expect(fetcher.mock.calls[1][0]).toBe('/api/v1/admin/stops')
-    expect(fetcher.mock.calls[1][1]).toMatchObject({ method: 'POST', credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': 'token' } })
+  beforeEach(() => request.mockReset())
+
+  it('uses the shared session and CSRF client for Stop and Route writes', async () => {
+    request.mockResolvedValue({ id: 'created' })
+    const stop = { name: 'A', address: 'Street', active: true }
+    const route = { code: 'A-B', name: 'A to B', stopIds: ['a', 'b'], active: true }
+    await adminApi.saveStop(null, stop)
+    await adminApi.saveRoute('route-id', route)
+    await adminApi.deleteStop('stop-id')
+    expect(request).toHaveBeenNthCalledWith(1, '/api/v1/admin/stops', { method: 'POST', body: stop })
+    expect(request).toHaveBeenNthCalledWith(2, '/api/v1/admin/routes/route-id', { method: 'PUT', body: route })
+    expect(request).toHaveBeenNthCalledWith(3, '/api/v1/admin/stops/stop-id', { method: 'DELETE', expectEmpty: true })
   })
 
-  it('shows the permission error from an admin read', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403,
-      json: async () => ({ code: 'ACCESS_DENIED' }) }))
-    await expect(adminApi.routes()).rejects.toThrow(/Quản trị viên/)
+  it('uses the shared client for Administrator reads', async () => {
+    request.mockResolvedValue([])
+    await adminApi.routes()
+    await adminApi.stops()
+    expect(request).toHaveBeenNthCalledWith(1, '/api/v1/admin/routes')
+    expect(request).toHaveBeenNthCalledWith(2, '/api/v1/admin/stops')
   })
 })

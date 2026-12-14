@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.ZoneOffset;
 import java.util.Map;
+import java.time.Instant;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -18,6 +19,7 @@ import org.springframework.scheduling.config.FixedRateTask;
 import vn.edu.team11.coach.booking.application.BookingExpiryService;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -28,6 +30,38 @@ class BookingConfigurationTests {
             .withUserConfiguration(BookingConfiguration.class)
             .withBean(BookingExpiryService.class, () -> service)
             .withBean("taskScheduler", TaskScheduler.class, () -> mock(TaskScheduler.class));
+
+    @Test
+    void vnpayDefaultsAreDisabledAndMissingCredentialsDoNotPreventStartup() {
+        runner.run(context -> {
+            assertThat(context).hasNotFailed().hasSingleBean(VnpayGateway.class);
+            var properties = context.getBean(VnpayProperties.class);
+            assertThat(properties.enabled()).isFalse();
+            assertThat(properties.configured()).isFalse();
+            assertThat(properties.timeout()).isEqualTo(Duration.ofSeconds(10));
+            assertThatThrownBy(() -> context.getBean(VnpayGateway.class).createPaymentUrl(
+                    new VnpayGateway.Checkout("PAY0001", 250_000, Instant.EPOCH,
+                            Instant.EPOCH.plusSeconds(600), "127.0.0.1")))
+                    .isInstanceOf(VnpayGateway.UnavailableException.class);
+        });
+        runner.withPropertyValues("booking.vnpay.enabled=true").run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(VnpayProperties.class).configured()).isFalse();
+        });
+    }
+
+    @Test
+    void vnpayBindsConfigurationWithoutExposingSecretInDiagnostics() {
+        runner.withPropertyValues("booking.vnpay.enabled=true", "booking.vnpay.tmn-code=TESTCODE",
+                "booking.vnpay.hash-secret=test-secret", "booking.vnpay.return-url=https://merchant.example/return",
+                "booking.vnpay.timeout=PT3S").run(context -> {
+            assertThat(context).hasNotFailed();
+            var properties = context.getBean(VnpayProperties.class);
+            assertThat(properties.configured()).isTrue();
+            assertThat(properties.timeout()).isEqualTo(Duration.ofSeconds(3));
+            assertThat(properties.toString()).doesNotContain("test-secret");
+        });
+    }
 
     @Test
     void defaultsEnableFixedRateCleanupEveryFiveSecondsAndProvideNamedUtcClock() {

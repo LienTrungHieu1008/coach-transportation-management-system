@@ -1,5 +1,69 @@
 # TripQueryPort — điểm ghép P07, contract 0.1
 
+## PA5 AI read extension — contract 0.2 (05/12/2026)
+
+Contract 0.1/P07 below remains unchanged, including the signature and behavior of
+`getSeatAvailabilityFacts`. This extension is owned by Trip & Operations for
+UC-P11 and UC-P12 A8. It exposes no HTTP endpoint and performs no writes.
+
+```java
+TripSearchCatalog getSearchCatalog();
+List<SellableTrip> findSellableTrips(TripSearchCriteria criteria, int limit);
+PublicTripFacts getPublicTripFacts(UUID tripId);
+```
+
+`TripSearchCatalog` contains immutable `stops` (`UUID id`, display `name`) and
+immutable `vehicleTypes` (`String`). Stops are active and served by an active
+Route, ordered by display name and ID. V3 has no canonical vehicle-type table;
+types come from distinct, nonblank `vehicle.vehicle_type` on active Vehicles,
+ordered lexically. This is a contract decision for maintainer confirmation.
+
+`TripSearchCriteria` has required `fromStopId`, `toStopId` and `boardingDate`,
+optional inclusive `earliestBoardingTime` and `latestBoardingTime` (`LocalTime`),
+optional `maxFareAmountVnd` (`Long`, nonnegative VND), and optional exact
+`vehicleType` from the catalog. A single time bound is allowed; when both are
+present the start must not exceed the end. The local date and time are read at
+the selected boarding Stop in `Asia/Ho_Chi_Minh`. A date before today's Vietnam
+date, missing required criteria, invalid limit (valid range 1–5), invalid
+budget, inverted time range or unsupported vehicle type is rejected as
+`TripQueryException(INVALID_SEARCH_CRITERIA)`. Equal/reversed Stops use
+`INVALID_SEGMENT`, and unserved Stops use `STOP_NOT_SERVED`.
+
+`SellableTrip` contains `tripId`, route display name, selected Stop IDs/names,
+verified boarding/alighting `Instant`s, vehicle type, verified consecutive-leg
+segment fare (`long`, VND), and `bookingClosesAt`. The result is immutable and
+contains at most `limit` (never more than five) actual Scheduled Trips. The
+whole Trip must pass `TripSearchPolicy` essential-data verification, and
+every Stop on its Route must be active, including outside the selected segment. The
+booking cutoff is first-Stop departure minus 30 minutes; exact cutoff is
+excluded. Results sort by boarding time then canonical Trip UUID text.
+Missing or invalid essential data excludes that Trip. If every candidate
+remaining after the inactive-Stop exclusion fails essential-data verification,
+the port throws `TripQueryException(ESSENTIAL_DATA_INCOMPLETE)`. With a mix of
+complete and incomplete candidates, the port returns only verified matches.
+No candidates or no matches after ordinary filtering returns an empty list.
+These AI-specific semantics do not alter P04's public response.
+
+`getPublicTripFacts` identifies one Trip by UUID and returns `PublicTripFacts`:
+Trip ID, current `TripStatus`, route display name, verified active vehicle
+type when available, ordered verified Stop IDs/names/indices and planned
+`Instant`s, verified adjacent-leg fares, cutoff when verifiable, and immutable
+booking reasons (`TRIP_NOT_SCHEDULED`, `BOOKING_CLOSED`,
+`ESSENTIAL_DATA_INCOMPLETE`). It uses P05 `TripDetailsPolicy`, so a closed or
+incomplete Trip can still disclose verified partial facts. Missing Trip maps to
+`TRIP_NOT_FOUND`; read failure maps to `TRIP_DATA_UNAVAILABLE`. Whether a route
+name on an inactive Route should be returned as a historical fact needs
+maintainer confirmation.
+
+All three reads enter a read-only PostgreSQL `REPEATABLE_READ` transaction at
+the application service and repositories join that snapshot; no
+`REQUIRES_NEW`. The 0.1 availability method still joins its caller's
+transaction with `MANDATORY`. DTOs exclude vehicle code/plate, physical seats
+and layout, passenger and account data, Booking/Hold/Ticket/Payment/Refund, and
+all persistence entities. Infrastructure errors are wrapped, not returned as
+SQL or stack traces. AI callers must treat results as a snapshot, not a seat
+reservation or guarantee.
+
 Trạng thái cập nhật 16/11/2026: **leader Trung Hiếu đã duyệt contract 0.1 tại C1**, cùng [OpenAPI](openapi.yaml) và [quyết định C1](../../pa/PA4/C1_DECISIONS.md). Interface/DTO production đã merge qua PR #3; schema V3 và manifest đã merge qua PR #4. Adapter PostgreSQL nằm ở PR #6, còn chờ review/merge; chưa coi P3 runtime hoặc H2 đã hoàn thành. Không ghi approval thay thành viên. Phương sở hữu port tại `vn.edu.team11.coach.trip.contract`; Huy chỉ import contract, không entity/repository Trip. Tên `TripQueryPort` theo SAD, chưa mở rộng sang AI ngoài task.
 
 ## Giao diện cần thống nhất

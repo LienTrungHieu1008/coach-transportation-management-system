@@ -50,9 +50,8 @@ export function AdminRouteStopPage() {
   const selectedRoute = routes.find(route => route.id === routeId)
   const selectedStop = stops.find(stop => stop.id === stopId)
 
-  return <div className="admin-shell">
-    <header><a href="/">BusTrip</a><h1>Quản lý tuyến và điểm dừng</h1><p>Chỉ dành cho Quản trị viên</p></header>
-    <main>
+  return <section className="admin-shell" aria-label="Route and Stop management">
+    <h1>Quản lý tuyến và điểm dừng</h1>
       {message && <p role="status" className="admin-message">{message}</p>}
       <div className="admin-grid">
         <section aria-labelledby="stops-heading">
@@ -88,6 +87,5 @@ export function AdminRouteStopPage() {
           </form>
         </section>
       </div>
-    </main>
-  </div>
+  </section>
 }

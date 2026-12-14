@@ -22,15 +22,33 @@ import vn.edu.team11.coach.trip.contract.TripQueryException;
 import vn.edu.team11.coach.trip.contract.TripQueryPort;
 import vn.edu.team11.coach.trip.contract.TripSeatFacts;
 import vn.edu.team11.coach.trip.contract.TripStatus;
+import vn.edu.team11.coach.trip.application.TripAiReadService;
+import vn.edu.team11.coach.trip.contract.PublicTripFacts;
+import vn.edu.team11.coach.trip.contract.SellableTrip;
+import vn.edu.team11.coach.trip.contract.TripSearchCatalog;
+import vn.edu.team11.coach.trip.contract.TripSearchCriteria;
 
 @Repository
 public class PostgresTripQueryAdapter implements TripQueryPort {
 
     private final JdbcTemplate jdbc;
+    private final TripAiReadService aiReads;
 
-    public PostgresTripQueryAdapter(JdbcTemplate jdbc) {
+    public PostgresTripQueryAdapter(JdbcTemplate jdbc, TripAiReadService aiReads) {
         this.jdbc = Objects.requireNonNull(jdbc, "jdbc");
+        this.aiReads = Objects.requireNonNull(aiReads, "aiReads");
     }
+
+    @Override
+    public TripSearchCatalog getSearchCatalog() { return aiReads.getSearchCatalog(); }
+
+    @Override
+    public List<SellableTrip> findSellableTrips(TripSearchCriteria criteria, int limit) {
+        return aiReads.findSellableTrips(criteria, limit);
+    }
+
+    @Override
+    public PublicTripFacts getPublicTripFacts(UUID tripId) { return aiReads.getPublicTripFacts(tripId); }
 
     @Override
     @Transactional(

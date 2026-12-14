@@ -5,10 +5,17 @@ import type { SeatAvailability, SegmentSelection } from '../../shared/api/journe
 export type SeatSelection = SegmentSelection & { tripId: string }
 type SeatState = { key: string; data: SeatAvailability | null; loading: boolean; error: Error | null; stale: boolean }
 const blank = (key: string): SeatState => ({ key, data: null, loading: false, error: null, stale: true })
-export function useSeatAvailability(selection: SeatSelection | null) {
+export function useSeatAvailability(
+  selection: SeatSelection | null,
+  options?: { onFreshData?: (data: SeatAvailability) => void },
+) {
   const key = selection ? `${selection.tripId}/${selection.fromStopId}/${selection.toStopId}` : ''
   const [state, setState] = useState<SeatState>(() => blank(''))
   const refreshRef = useRef<() => void>(() => {})
+  const onFreshDataRef = useRef(options?.onFreshData)
+  useEffect(() => {
+    onFreshDataRef.current = options?.onFreshData
+  }, [options?.onFreshData])
   const tripId = selection?.tripId, fromStopId = selection?.fromStopId, toStopId = selection?.toStopId
   useEffect(() => {
     if (!tripId || !fromStopId || !toStopId) { refreshRef.current = () => {}; return }
@@ -46,11 +53,14 @@ export function useSeatAvailability(selection: SeatSelection | null) {
           key, data: stale ? old.data : data, loading: false, stale,
           error: stale ? new Error('Dữ liệu ghế đã quá hạn xác minh. Hãy tải lại.') : null,
         }))
-        if (!stale) boundary = setTimeout(() => {
-          if (!active) return
-          setState(old => ({ ...old, stale: true }))
-          if (document.visibilityState === 'visible') void refresh()
-        }, Math.min(next, 2147483647))
+        if (!stale) {
+          onFreshDataRef.current?.(data)
+          boundary = setTimeout(() => {
+            if (!active) return
+            setState(old => ({ ...old, stale: true }))
+            if (document.visibilityState === 'visible') void refresh()
+          }, Math.min(next, 2147483647))
+        }
       } catch (error) {
         if (active && requestActive && !isAbort(error)) {
           clearTimeout(boundary)

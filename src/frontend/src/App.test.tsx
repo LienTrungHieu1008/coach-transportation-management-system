@@ -11,6 +11,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(details.serverTime))
   fetcher.mockReset().mockImplementation(async (input: string) => {
     const url = new URL(input, 'http://localhost')
+    if (url.pathname === '/api/v1/auth/session') return response({ code: 'UNAUTHENTICATED', message: 'Authentication is required.', fieldErrors: [] }, 401)
     if (url.pathname === '/api/health') return response({ status: 'UP' })
     if (url.pathname === '/api/v1/stops') return response({ items: stops, serverTime: details.serverTime })
     if (url.pathname === '/api/v1/trips') return response({ ...page, page: Number(url.searchParams.get('page')) })
@@ -39,10 +40,54 @@ describe('public journey connected to API', () => {
     await within(screen.getByLabelText('Điểm đón')).findByRole('option', { name: 'Demo Stop C' })
     expect(screen.queryByRole('heading', { name: 'Quản lý tuyến và điểm dừng' })).toBeNull()
   })
-  it.each(['/admin', '/admin/routes'])('routes %s to administration', path => {
-    window.history.replaceState(null, '', path)
+  it('guards A02 for anonymous users', async () => {
+    window.history.replaceState(null, '', '/#admin-routes')
     render(<App />)
-    expect(screen.getByRole('heading', { name: 'Quản lý tuyến và điểm dừng' })).toBeTruthy()
+    await screen.findByText('401')
+    expect(screen.queryByRole('region', { name: 'Route and Stop management' })).toBeNull()
+    expect(fetcher.mock.calls.some(c => String(c[0]).includes('/api/v1/admin/routes'))).toBe(false)
+  })
+  it.each(['PASSENGER', 'STAFF'])('guards A02 for %s', async role => {
+    const base = fetcher.getMockImplementation()!
+    fetcher.mockImplementation(async (input: string) =>
+      input.includes('/api/v1/auth/session')
+        ? response({ accountId: 'account', fullName: 'User', role })
+        : base(input))
+    window.history.replaceState(null, '', '/#admin-routes')
+    render(<App />)
+    await screen.findByText('403')
+    expect(fetcher.mock.calls.some(c => String(c[0]).includes('/api/v1/admin/routes'))).toBe(false)
+  })
+  it('opens A02 from shared Administrator navigation', async () => {
+    const base = fetcher.getMockImplementation()!
+    fetcher.mockImplementation(async (input: string) => {
+      if (input.includes('/api/v1/auth/session'))
+        return response({ accountId: 'admin', fullName: 'Administrator', role: 'ADMINISTRATOR' })
+      if (input.includes('/api/v1/admin/')) return response([])
+      return base(input)
+    })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Tuy\u1ebfn v\u00e0 tr\u1ea1m' }))
+    await screen.findByRole('region', { name: 'Route and Stop management' })
+    expect(fetcher.mock.calls.some(c => String(c[0]).includes('/api/v1/admin/routes'))).toBe(true)
+    expect(window.location.hash).toBe('#admin-routes')
+  })
+  it('keeps the existing Administrator dashboard entry', async () => {
+    const base = fetcher.getMockImplementation()!
+    fetcher.mockImplementation(async (input: string) =>
+      input.includes('/api/v1/auth/session')
+        ? response({ accountId: 'admin', fullName: 'Administrator', role: 'ADMINISTRATOR' })
+        : base(input))
+    window.history.replaceState(null, '', '/#admin-dashboard')
+    render(<App />)
+    await screen.findByText('admin-dashboard')
+    expect(window.location.hash).toBe('#admin-dashboard')
+  })
+  it.each(['login', 'register'])('keeps the %s route available anonymously', async route => {
+    window.history.replaceState(null, '', `/#${route}`)
+    render(<App />)
+    await screen.findByLabelText('Email')
+    expect(window.location.hash).toBe(`#${route}`)
   })
   it('loads three Stops and hides Schedule and prototype controls', async () => {
     render(<App />)
