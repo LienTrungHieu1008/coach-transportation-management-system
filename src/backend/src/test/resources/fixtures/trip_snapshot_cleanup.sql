@@ -1,4 +1,4 @@
--- Only for the disposable PostgreSQL integration-test database.
+-- Only for dedicated A02 PostgreSQL integration-test schemas.
 -- These tests commit trip_demo.sql so concurrent connections can observe it.
 -- V6 deliberately makes historically assigned Vehicle/PhysicalSeat rows immutable,
 -- so row-level DELETE is not a valid cleanup mechanism anymore.
@@ -7,7 +7,7 @@
 SELECT 1 / CASE
     WHEN current_database() = 'team11_test'
         AND current_user = 'team11_test'
-        AND current_schema() = 'public'
+        AND left(current_schema(), 4) = 'a02_'
     THEN 1
     ELSE 0
 END;

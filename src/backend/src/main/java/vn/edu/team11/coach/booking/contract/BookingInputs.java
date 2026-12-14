@@ -1,6 +1,7 @@
 package vn.edu.team11.coach.booking.contract;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import vn.edu.team11.coach.trip.contract.TripSeatFacts;
@@ -11,10 +12,11 @@ public final class BookingInputs {
     private BookingInputs() {}
 
     public interface Trips {
-        /** Locks Trip then its current Vehicle in the caller's write transaction until commit. */
-        void lockForBooking(UUID tripId);
+        /** Discovers and locks Vehicle, then Trip; returns the discovered assignment. */
+        UUID lockForBooking(UUID tripId);
 
-        TripFacts getBookingFacts(UUID tripId, UUID fromStopId, UUID toStopId, Instant asOf);
+        TripFacts getBookingFacts(UUID tripId, UUID expectedVehicleId, UUID fromStopId,
+                UUID toStopId, List<UUID> selectedSeatIds, Instant asOf);
     }
 
     public interface Passengers {

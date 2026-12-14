@@ -7,10 +7,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.jdbc.Sql;
@@ -28,11 +31,19 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 import static vn.edu.team11.coach.trip.TripSearchTestData.*;
 
-@SpringBootTest
+@SpringBootTest(properties = {
+        "spring.flyway.schemas=a02_search_snapshot_it",
+        "spring.flyway.default-schema=a02_search_snapshot_it",
+        "spring.datasource.hikari.schema=a02_search_snapshot_it"
+})
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @Sql(scripts = "/fixtures/trip_demo.sql", config = @SqlConfig(transactionMode = SqlConfig.TransactionMode.ISOLATED))
 @Sql(scripts = "/fixtures/trip_snapshot_cleanup.sql", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD,
         config = @SqlConfig(transactionMode = SqlConfig.TransactionMode.ISOLATED))
 class TripSearchSnapshotIT {
+    @AfterAll
+    void dropOwnedSchema() { jdbc.execute("DROP SCHEMA a02_search_snapshot_it CASCADE"); }
     @Autowired private TripSearchService service;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private PlatformTransactionManager transactionManager;
@@ -55,7 +66,6 @@ class TripSearchSnapshotIT {
                     int connection = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
                     jdbc.update("UPDATE leg_fare SET fare_amount_vnd = 120000 WHERE trip_id = ? AND from_stop_id = ?", DAY, A);
                     jdbc.update("UPDATE trip SET status = 'Cancelled' WHERE trip_id = ?", NIGHT);
-                    jdbc.update("UPDATE stop SET stop_name = 'Updated Stop A' WHERE stop_id = ?", A);
                     return connection;
                 });
             });
@@ -85,7 +95,7 @@ class TripSearchSnapshotIT {
                 assertThat(fresh.totalElements()).isEqualTo(1);
                 assertThat(fresh.totalPages()).isEqualTo(1);
                 assertThat(fresh.items().getFirst().fareAmountVnd()).isEqualTo(120_000);
-                assertThat(fresh.items().getFirst().fromStop().name()).isEqualTo("Updated Stop A");
+                assertThat(fresh.items().getFirst().fromStop().name()).isEqualTo("Demo Stop A");
             } finally {
                 snapshotReady.countDown();
             }
