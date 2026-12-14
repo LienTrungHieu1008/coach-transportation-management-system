@@ -92,7 +92,7 @@ class TripStatusChangeIT {
 
     @Test
     void failedHistoryInsertRollsBackStatusUpdate() throws Exception {
-        assertThatThrownBy(() -> service.advance(TRIP, UUID.randomUUID(), Scheduled, Departed))
+        assertThatThrownBy(() -> service.advance(TRIP, UUID.randomUUID(), Scheduled, Departed, null, null))
                 .isInstanceOf(DataIntegrityViolationException.class);
         assertThat(storedStatus()).isEqualTo("Scheduled");
         assertThat(jdbc.queryForList("SELECT * FROM trip_status_history")).isEmpty();

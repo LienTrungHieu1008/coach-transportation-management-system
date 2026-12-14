@@ -6,6 +6,8 @@ CREATE TABLE trip_status_history (
     next_status TEXT NOT NULL,
     changed_at TIMESTAMPTZ NOT NULL,
     cancellation_reason TEXT,
+    operation_id UUID UNIQUE,
+    CHECK ((next_status = 'Cancelled') = (operation_id IS NOT NULL)),
     CHECK (
         (previous_status = 'Scheduled' AND next_status = 'Departed' AND cancellation_reason IS NULL)
         OR (previous_status = 'Departed' AND next_status = 'Completed' AND cancellation_reason IS NULL)

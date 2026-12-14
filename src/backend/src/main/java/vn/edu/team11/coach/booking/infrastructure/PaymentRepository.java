@@ -206,7 +206,7 @@ public class PaymentRepository {
                         r.getLong("amount_vnd")), booking, source).stream().findFirst().orElse(null);
     }
 
-    public void ensureRefundObligation(UUID booking, UUID source, long target, String reason, Instant now) {
+    public int ensureRefundObligation(UUID booking, UUID source, long target, String reason, Instant now) {
         if (!org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())
             throw new IllegalStateException("Refund obligation requires a transaction");
         Long paid = jdbc.queryForObject("""
@@ -217,8 +217,8 @@ public class PaymentRepository {
         long assigned = jdbc.queryForObject("select coalesce(sum(requested_amount_vnd),0) from refund_request where source_transaction_id=?", Long.class, source);
         if (assigned > paid) throw new DataIntegrityViolationException("Invalid existing refund obligations");
         long remaining = target - assigned;
-        if (remaining <= 0) return;
-        jdbc.update("""
+        if (remaining <= 0) return 0;
+        return jdbc.update("""
                 insert into refund_request(refund_id, booking_id, source_transaction_id, requested_amount_vnd,
                     reason, status, created_at, idempotency_key) values (?, ?, ?, ?, ?, 'Pending', ?, ?)
                 on conflict (idempotency_key) do nothing

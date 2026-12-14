@@ -25,21 +25,26 @@ import vn.edu.team11.coach.booking.infrastructure.BookingRepository;
 import vn.edu.team11.coach.booking.infrastructure.BookingRepository.CancellationBooking;
 import vn.edu.team11.coach.booking.infrastructure.BookingRepository.CancellationSeat;
 import vn.edu.team11.coach.booking.infrastructure.PaymentRepository;
+import vn.edu.team11.coach.trip.contract.BookingOperatorCancellationPort;
+import vn.edu.team11.coach.trip.contract.TripOperationsPort;
 import vn.edu.team11.coach.trip.contract.TripStatus;
 
 @Service
-public class BookingCancellationService implements BookingOperationsPort {
+public class BookingCancellationService implements BookingOperationsPort, BookingOperatorCancellationPort {
     private final BookingRepository bookings;
     private final PaymentRepository payments;
     private final ObjectProvider<BookingInputs.CancellationTrips> trips;
     private final Clock clock;
+    private final TripOperationsPort tripOperations;
 
     public BookingCancellationService(BookingRepository bookings, PaymentRepository payments,
-            ObjectProvider<BookingInputs.CancellationTrips> trips, @Qualifier("bookingClock") Clock clock) {
+            ObjectProvider<BookingInputs.CancellationTrips> trips, @Qualifier("bookingClock") Clock clock,
+            TripOperationsPort tripOperations) {
         this.bookings = bookings;
         this.payments = payments;
         this.trips = trips;
         this.clock = clock;
+        this.tripOperations = tripOperations;
     }
 
     public record Confirmation(boolean confirmed, BookingStatus expectedBookingStatus,
@@ -83,7 +88,7 @@ public class BookingCancellationService implements BookingOperationsPort {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public OperatorCancellationResult cancelForOperatorTripCancellation(UUID tripId, String reason, OperatorRequester requester) {
+    public BookingOperationsPort.OperatorCancellationResult cancelForOperatorTripCancellation(UUID tripId, String reason, OperatorRequester requester) {
         if (TransactionSynchronizationManager.isCurrentTransactionReadOnly())
             throw new IllegalTransactionStateException("Operator cancellation requires a write transaction");
         if (requester == null || !requester.authenticated() || requester.accountId() == null) throw new BookingProblem("UNAUTHENTICATED");
@@ -92,6 +97,26 @@ public class BookingCancellationService implements BookingOperationsPort {
         var port = tripPort();
         port.lockForCancellation(tripId);
         if (port.status(tripId) != TripStatus.Cancelled) throw new BookingProblem("CANCELLATION_NOT_ALLOWED");
+        var result = cancelAffectedBookings(tripId, requester.accountId(), reason.strip(), now());
+        return new BookingOperationsPort.OperatorCancellationResult(tripId, Math.toIntExact(result.changedBookingCount()),
+                Math.toIntExact(result.invalidatedTicketCount()), Math.toIntExact(result.releasedAllocationCount()));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public BookingOperatorCancellationPort.OperatorCancellationResult cancelForOperator(
+            UUID tripId, UUID operationId, OperatorCancellationContext context, Instant asOf) {
+        Objects.requireNonNull(operationId);
+        tripOperations.lockTrip(tripId);
+        if (tripOperations.readExistingBookingTripAfterLock(tripId, asOf).status() != TripStatus.Cancelled) {
+            throw new BookingProblem("CANCELLATION_NOT_ALLOWED");
+        }
+        return cancelAffectedBookings(tripId, context.authenticatedStaffId(), context.reason(), asOf);
+    }
+
+    private BookingOperatorCancellationPort.OperatorCancellationResult cancelAffectedBookings(
+            UUID tripId, UUID staffId, String reason, Instant asOf) {
+        int refunds = 0;
         int cancelled = 0;
         int tickets = 0;
         int allocations = 0;
@@ -101,14 +126,13 @@ public class BookingCancellationService implements BookingOperationsPort {
             bookings.lockCancellationTickets(id);
             var seats = seats(b);
             long fare = paidFare(b, seats);
-            Instant asOf = now();
-            var changed = bookings.cancel(b, "Operator", requester.accountId(), reason.strip(), fare, fare, asOf);
-            if (fare > 0) payments.ensureRefundObligation(id, b.fulfilledBy(), fare, "OPERATOR_CANCELLATION", asOf);
+            var changed = bookings.cancel(b, "Operator", staffId, reason, fare, fare, asOf);
+            if (fare > 0) refunds += payments.ensureRefundObligation(id, b.fulfilledBy(), fare, "OPERATOR_CANCELLATION", asOf);
             cancelled++;
             tickets += changed.tickets();
             allocations += changed.allocations();
         }
-        return new OperatorCancellationResult(tripId, cancelled, tickets, allocations);
+        return new BookingOperatorCancellationPort.OperatorCancellationResult(cancelled, tickets, allocations, refunds);
     }
 
 

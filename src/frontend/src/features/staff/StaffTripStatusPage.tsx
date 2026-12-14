@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { ApiClientError, apiRequest } from '../../shared/api/httpClient'
 import { journeyApi } from '../../shared/api/journey'
 import type { TripDetails } from '../../shared/api/journeyTypes'
@@ -13,6 +13,8 @@ const labels: Record<TripDetails['status'], string> = {
 export function StaffTripStatusPage() {
   const [tripId, setTripId] = useState('')
   const [trip, setTrip] = useState<TripDetails | null>(null)
+  const [cancellationReason, setCancellationReason] = useState('')
+  const cancellation = useRef<{ tripId: string; reason: string; operationId: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -23,6 +25,7 @@ export function StaffTripStatusPage() {
     if (!id || busy) return
     setBusy(true)
     setTrip(null)
+    setCancellationReason('')
     setError('')
     setNotice('')
     try {
@@ -34,8 +37,13 @@ export function StaffTripStatusPage() {
     }
   }
 
-  async function advance(reviewedTrip: TripDetails, next: 'Departed' | 'Completed') {
-    if (busy) return
+  async function advance(reviewedTrip: TripDetails, next: 'Departed' | 'Completed' | 'Cancelled') {
+    const reason = cancellationReason.trim()
+    if (busy || (next === 'Cancelled' && !reason)) return
+    if (next === 'Cancelled' && (cancellation.current?.tripId !== reviewedTrip.tripId ||
+      cancellation.current.reason !== reason)) {
+      cancellation.current = { tripId: reviewedTrip.tripId, reason, operationId: crypto.randomUUID() }
+    }
     setBusy(true)
     setError('')
     setNotice('')
@@ -43,7 +51,11 @@ export function StaffTripStatusPage() {
       const updated = await apiRequest<{ tripId: string; status: typeof next }>(
         `/staff/trips/${encodeURIComponent(reviewedTrip.tripId)}/status`, {
           method: 'PATCH',
-          body: { reviewedStatus: reviewedTrip.status, nextStatus: next },
+          body: {
+            reviewedStatus: reviewedTrip.status,
+            nextStatus: next,
+            ...(next === 'Cancelled' ? { cancellationReason: reason, operationId: cancellation.current?.operationId } : {}),
+          },
           guard: (value): value is { tripId: string; status: typeof next } =>
             typeof value === 'object' && value !== null &&
             'tripId' in value && value.tripId === reviewedTrip.tripId &&
@@ -88,8 +100,22 @@ export function StaffTripStatusPage() {
             <h2>{trip.route?.name ?? 'Chuyến xe'}</h2>
             <p>Trạng thái: <strong>{labels[trip.status]}</strong></p>
             {trip.status === 'Scheduled' && (
-              <button type="button" className="primary-button" disabled={busy}
-                onClick={() => void advance(trip, 'Departed')}>Khởi hành</button>
+              <>
+                <button type="button" className="primary-button" disabled={busy}
+                  onClick={() => void advance(trip, 'Departed')}>Khởi hành</button>
+                <form className="handoff-form" onSubmit={event => {
+                  event.preventDefault()
+                  void advance(trip, 'Cancelled')
+                }}>
+                  <div className="field">
+                    <label htmlFor="staff-trip-cancellation-reason">Lý do hủy chuyến</label>
+                    <input id="staff-trip-cancellation-reason" required value={cancellationReason}
+                      disabled={busy} onChange={event => setCancellationReason(event.target.value)} />
+                  </div>
+                  <button type="submit" className="outline-button"
+                    disabled={busy || !cancellationReason.trim()}>Xác nhận hủy chuyến</button>
+                </form>
+              </>
             )}
             {trip.status === 'Departed' && (
               <button type="button" className="primary-button" disabled={busy}

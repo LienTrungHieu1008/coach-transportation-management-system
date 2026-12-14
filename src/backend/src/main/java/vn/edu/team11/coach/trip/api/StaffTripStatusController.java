@@ -35,14 +35,26 @@ public class StaffTripStatusController {
         } catch (IllegalArgumentException failure) {
             return invalid();
         }
+        UUID operationId = null;
+        if (next == TripStatus.Cancelled) {
+            String raw = body.path("operationId").asText();
+            try {
+                operationId = UUID.fromString(raw);
+                if (!operationId.toString().equalsIgnoreCase(raw)) return invalid();
+            } catch (IllegalArgumentException failure) {
+                return invalid();
+            }
+        }
         UUID staffId;
         try {
             staffId = UUID.fromString(staff.getName());
         } catch (IllegalArgumentException failure) {
             return error(403, "ACCESS_DENIED", "Không xác định được tài khoản nhân viên.");
         }
-        return switch (changes.advance(id, staffId, reviewed, next)) {
+        var reason = body.path("cancellationReason");
+        return switch (changes.advance(id, staffId, reviewed, next, reason.isTextual() ? reason.textValue() : null, operationId)) {
             case ALLOWED -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Status(id, next));
+            case OPERATION_CONFLICT -> operationConflict();
             case STATUS_CHANGED -> error(409, "STATUS_CHANGED", "Trạng thái chuyến đã đổi. Hãy tải lại.");
             case INVALID_TRANSITION -> error(422, "INVALID_TRANSITION", "Không thể chuyển sang trạng thái đã chọn.");
             case INVALID_DEPARTURE_DATA -> error(422, "INVALID_DEPARTURE_DATA", "Kiểm tra tuyến, xe và giờ khởi hành.");
@@ -61,7 +73,12 @@ public class StaffTripStatusController {
         return error(404, "TRIP_NOT_FOUND", "Không tìm thấy chuyến xe.");
     }
 
-    @ExceptionHandler(DataAccessException.class)
+    @ExceptionHandler(TripStatusChangeService.OperationConflict.class)
+    ResponseEntity<ApiError> operationConflict() {
+        return error(409, "OPERATION_CONFLICT", "Mã thao tác đã được dùng cho yêu cầu khác.");
+    }
+
+    @ExceptionHandler({DataAccessException.class, TripStatusChangeService.TripCancellationFailed.class})
     ResponseEntity<ApiError> unavailable() {
         return error(503, "TRIP_STATUS_UNAVAILABLE", "Chưa thể cập nhật trạng thái chuyến.");
     }

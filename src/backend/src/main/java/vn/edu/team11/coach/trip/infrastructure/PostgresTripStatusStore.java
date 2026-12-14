@@ -24,11 +24,11 @@ public class PostgresTripStatusStore implements Store {
     }
 
     @Override
-    public Optional<Snapshot> lockForUpdate(UUID tripId) {
+    public Optional<Snapshot> lockForUpdate(UUID tripId, boolean readDepartureFacts) {
         return jdbc.query("""
                 SELECT status FROM trip WHERE trip_id = ? FOR UPDATE
                 """, (rs, row) -> TripStatus.valueOf(rs.getString("status")), tripId)
-                .stream().findFirst().map(status -> status == TripStatus.Scheduled
+                .stream().findFirst().map(status -> readDepartureFacts && status == TripStatus.Scheduled
                         ? departureSnapshot(tripId, status) : new Snapshot(status, false, null));
     }
 
@@ -57,11 +57,23 @@ public class PostgresTripStatusStore implements Store {
     }
 
     @Override
-    public void appendHistory(Change change) {
-        jdbc.update("""
-                INSERT INTO trip_status_history (trip_id, staff_id, previous_status, next_status, changed_at)
-                VALUES (?, ?, ?, ?, ?)
+    public Optional<Change> findCancellation(UUID operationId) {
+        return jdbc.query("""
+                SELECT trip_id, staff_id, previous_status, next_status, changed_at, cancellation_reason
+                FROM trip_status_history WHERE operation_id = ?
+                """, (rs, row) -> new Change(rs.getObject("trip_id", UUID.class), rs.getObject("staff_id", UUID.class),
+                TripStatus.valueOf(rs.getString("previous_status")), TripStatus.valueOf(rs.getString("next_status")),
+                rs.getObject("changed_at", OffsetDateTime.class).toInstant(), rs.getString("cancellation_reason"),
+                operationId), operationId).stream().findFirst();
+    }
+
+    @Override
+    public boolean appendHistory(Change change) {
+        return jdbc.update("""
+                INSERT INTO trip_status_history (trip_id, staff_id, previous_status, next_status, changed_at, cancellation_reason, operation_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (operation_id) DO NOTHING
                 """, change.tripId(), change.staffId(), change.previous().name(), change.next().name(),
-                change.changedAt().atOffset(ZoneOffset.UTC));
+                change.changedAt().atOffset(ZoneOffset.UTC), change.cancellationReason(), change.operationId()) == 1;
     }
 }

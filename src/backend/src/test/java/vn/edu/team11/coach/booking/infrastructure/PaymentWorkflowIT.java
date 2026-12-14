@@ -107,10 +107,6 @@ class PaymentWorkflowIT {
     @Autowired JdbcIndexedSessionRepository sessions;
     @MockitoBean(name = "bookingClock") Clock clock;
 
-    @BeforeAll void schema() {
-        new ResourceDatabasePopulator(new ClassPathResource("fixtures/booking_p09_schema_proposal.sql"),
-                new ClassPathResource("fixtures/booking_p09_contract_upgrade.sql")).execute(dataSource);
-    }
     @AfterAll void close() { PROVIDER.stop(0); jdbc.execute("drop schema booking_p09_test cascade"); }
     @BeforeEach void seed() {
         jdbc.execute("truncate identity_account, route, stop, vehicle cascade");
@@ -779,7 +775,7 @@ class PaymentWorkflowIT {
             when(p.returnUrl()).thenReturn(URI.create("https://merchant.example/return"));when(p.timeout()).thenReturn(Duration.ofSeconds(1));
             when(p.queryUrl()).thenReturn(URI.create("http://127.0.0.1:"+PROVIDER.getAddress().getPort()+"/query"));return new VnpayGateway(p);
         }
-        @Bean BookingInputs.PaymentTrips paymentTrips(JdbcTemplate jdbc) {
+        @Bean @Primary BookingInputs.PaymentTrips paymentTrips(JdbcTemplate jdbc) {
             return new BookingInputs.PaymentTrips() {
                 public void lockForPayment(UUID trip) {
                     UUID vehicle=jdbc.queryForObject("select vehicle_id from trip where trip_id=? for update",UUID.class,trip);

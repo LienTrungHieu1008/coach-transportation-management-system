@@ -8,6 +8,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import vn.edu.team11.coach.booking.contract.BookingInputs;
 import vn.edu.team11.coach.booking.domain.BookingProblem;
@@ -18,10 +19,11 @@ import vn.edu.team11.coach.trip.contract.TripOperationsPort;
 import vn.edu.team11.coach.trip.contract.TripQueryException;
 import vn.edu.team11.coach.trip.contract.TripQueryPort;
 import vn.edu.team11.coach.trip.contract.TripSeatFacts;
+import vn.edu.team11.coach.trip.contract.TripStatus;
 
 /** Booking's production bridge to Trip-owned sale facts and lock protocol. */
 @Component
-public class TripBookingInputsAdapter implements BookingInputs.Trips {
+public class TripBookingInputsAdapter implements BookingInputs.Trips, BookingInputs.PaymentTrips, BookingInputs.CancellationTrips {
     private final TripOperationsPort operations;
     private final TripQueryPort queries;
 
@@ -70,6 +72,63 @@ public class TripBookingInputsAdapter implements BookingInputs.Trips {
                 case ESSENTIAL_DATA_INCOMPLETE -> new BookingProblem("ESSENTIAL_DATA_INCOMPLETE");
                 case TRIP_DATA_UNAVAILABLE -> new BookingProblem("BOOKING_UNAVAILABLE");
             };
+        }
+    }
+
+    @Override
+    public void lockForPayment(UUID tripId) {
+        try {
+            operations.lockTrip(tripId);
+        } catch (TripOperationsException failure) {
+            throw new BookingProblem("PAYMENT_UNAVAILABLE");
+        }
+    }
+
+    @Override
+    public TripStatus paymentStatus(UUID tripId) {
+        try {
+            return operations.readExistingBookingTripAfterLock(tripId, Instant.now()).status();
+        } catch (TripOperationsException failure) {
+            throw new BookingProblem("PAYMENT_UNAVAILABLE");
+        }
+    }
+
+    @Override
+    public void lockForCancellation(UUID tripId) {
+        try {
+            operations.lockTrip(tripId);
+        } catch (TripOperationsException failure) {
+            throw new BookingProblem("CANCELLATION_UNAVAILABLE");
+        }
+    }
+
+    @Override
+    public TripStatus status(UUID tripId) {
+        try {
+            return operations.readExistingBookingTripAfterLock(tripId, Instant.now()).status();
+        } catch (TripOperationsException failure) {
+            throw new BookingProblem("CANCELLATION_UNAVAILABLE");
+        }
+    }
+
+    @Override
+    public BookingInputs.CancellationFacts getCancellationFacts(UUID tripId, UUID boardingStopId) {
+        try {
+            Instant departure;
+            if (TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
+                departure = queries.getPublicTripFacts(tripId).stops().stream()
+                        .filter(stop -> stop.id().equals(boardingStopId))
+                        .findFirst().orElseThrow(() -> new BookingProblem("CANCELLATION_UNAVAILABLE"))
+                        .plannedDepartureTime();
+            } else {
+                departure = operations.readExistingBookingTripAfterLock(tripId, Instant.now()).stops().stream()
+                        .filter(stop -> stop.stopId().equals(boardingStopId))
+                        .findFirst().orElseThrow(() -> new BookingProblem("CANCELLATION_UNAVAILABLE"))
+                        .plannedDepartureTime();
+            }
+            return new BookingInputs.CancellationFacts(tripId, boardingStopId, departure);
+        } catch (TripOperationsException | TripQueryException failure) {
+            throw new BookingProblem("CANCELLATION_UNAVAILABLE");
         }
     }
 

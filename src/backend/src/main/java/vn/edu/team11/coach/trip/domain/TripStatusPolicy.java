@@ -10,6 +10,7 @@ public final class TripStatusPolicy {
     public enum Decision {
         ALLOWED,
         STATUS_CHANGED,
+        OPERATION_CONFLICT,
         INVALID_TRANSITION,
         INVALID_DEPARTURE_DATA,
         DEPARTURE_TOO_EARLY,

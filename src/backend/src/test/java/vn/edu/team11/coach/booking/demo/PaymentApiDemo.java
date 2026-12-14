@@ -100,7 +100,7 @@ public final class PaymentApiDemo {
                             r.getString("phone"), true, "PASSENGER"), account).stream().findFirst().orElse(null);
         }
 
-        @Bean BookingInputs.PaymentTrips demoPaymentTrips(JdbcTemplate jdbc) {
+        @Bean @Primary BookingInputs.PaymentTrips demoPaymentTrips(JdbcTemplate jdbc) {
             return new BookingInputs.PaymentTrips() {
                 public void lockForPayment(UUID id) { lockTrip(jdbc, id); }
                 public TripStatus paymentStatus(UUID id) {
@@ -109,7 +109,7 @@ public final class PaymentApiDemo {
             };
         }
 
-        @Bean BookingInputs.CancellationTrips demoCancellationTrips(JdbcTemplate jdbc) {
+        @Bean @Primary BookingInputs.CancellationTrips demoCancellationTrips(JdbcTemplate jdbc) {
             return new BookingInputs.CancellationTrips() {
                 public void lockForCancellation(UUID id) { lockTrip(jdbc,id); }
                 public TripStatus status(UUID id) { return TripStatus.valueOf(jdbc.queryForObject("select status from trip where trip_id=?",String.class,id)); }

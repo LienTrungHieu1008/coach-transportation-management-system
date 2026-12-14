@@ -6,6 +6,7 @@ import java.util.UUID;
 import javax.sql.DataSource;
 
 import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +22,40 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PaymentSchemaUpgradeIT {
     @Autowired DataSource dataSource;
 
+    @Test
+    void flywayUpgradesFromV8WithExistingBookings() throws Exception {
+        String schema = "booking_flyway_" + UUID.randomUUID().toString().replace("-", "");
+        try (var connection = dataSource.getConnection()) {
+            var isolated = new SingleConnectionDataSource(connection, true);
+            try {
+                Flyway.configure().dataSource(isolated).schemas(schema).defaultSchema(schema)
+                        .target("8").load().migrate();
+                connection.setSchema(schema);
+                new ResourceDatabasePopulator(new ClassPathResource("fixtures/identity_accounts.sql"),
+                        new ClassPathResource("fixtures/trip_demo.sql"),
+                        new ClassPathResource("fixtures/booking_availability.sql")).populate(connection);
+                var jdbc = new JdbcTemplate(isolated);
+                var before = jdbc.queryForList("select booking_id, booking_reference, status from booking");
+                assertThat(before).isNotEmpty();
+
+                Flyway.configure().dataSource(isolated).schemas(schema).defaultSchema(schema).load().migrate();
+
+                assertThat(jdbc.queryForList("select booking_id, booking_reference, status from booking"))
+                        .containsExactlyInAnyOrderElementsOf(before);
+                assertThat(jdbc.queryForList("""
+                        select version from flyway_schema_history where success and version in ('9', '10', '11')
+                        """, String.class)).containsExactlyInAnyOrder("9", "10", "11");
+                assertThat(jdbc.queryForObject("select count(*) from refund_request", Long.class)).isZero();
+                assertThat(jdbc.queryForObject("select count(*) from booking_cancellation", Long.class)).isZero();
+            } finally {
+                connection.setSchema("public");
+                try (var statement = connection.createStatement()) {
+                    statement.execute("drop schema if exists " + schema + " cascade");
+                }
+            }
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void upgradeKeepsHistory(boolean historical) throws Exception {
@@ -28,7 +63,7 @@ class PaymentSchemaUpgradeIT {
         try (var connection = dataSource.getConnection()) {
             var isolated = new SingleConnectionDataSource(connection, true);
             try {
-                Flyway.configure().dataSource(isolated).schemas(schema).defaultSchema(schema).load().migrate();
+                Flyway.configure().dataSource(isolated).schemas(schema).defaultSchema(schema).target("8").load().migrate();
                 connection.setSchema(schema);
                 var jdbc = new JdbcTemplate(isolated);
                 if (historical) {
