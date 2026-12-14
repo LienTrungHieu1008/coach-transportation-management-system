@@ -563,10 +563,14 @@ Contract đề xuất gửi Identity xác nhận: account không tồn tại →
 
 FE giữ UUID `Idempotency-Key` trong bộ nhớ provider theo account/payload. Mất response và refresh CSRF giữ key cũ; sửa nội dung, logout hoặc đổi account bỏ key cũ. Create và replay P08 cùng trả 201, giữ ID/expiry; nhận Pending/Confirmed/Expired/Cancelled và không cho sang thanh toán khi không còn Pending hoặc đã hết hạn. Replay P09 vẫn 200. Không lưu PII trong localStorage.
 
-Migration V8 (`V8__booking_hold_snapshots.sql`) dùng dữ liệu từ V2 Account, V3 Trip và V4 Booking. Chuỗi tích hợp giữ V7 cho A02 trước V8. Caller tích hợp P08 cần nối Trip Operations (#48) với thứ tự khóa Vehicle → Trip và nối nguồn contact từ Identity. Các adapter fixture vẫn thuộc phạm vi test.
+Migration V8 (`V8__booking_hold_snapshots.sql`) dùng dữ liệu từ V2 Account, V3 Trip và V4 Booking. Chuỗi tích hợp giữ V7 cho A02 trước V8. P08 dùng Trip Operations (#48) với thứ tự khóa Vehicle → Trip và tra cứu contact qua contract Identity theo account UUID.
 
 ### Kiểm chứng local sau feedback 10/12/2026
 
 Bản tích hợp thử gồm CTMS-16/17/18/19/20 trên main `c408807` (các sửa local chưa commit): full Java 21/PostgreSQL 16 verify **391 unit + 471 integration = 862 PASS**, không failure/error/skip. Sau khi chuyển workflow tests sang P09 consolidated DDL, chạy lại 92 ca liên quan, PASS; không cộng chúng thành các ca mới khác nhau. FE Node 24.19.0: 85 tests PASS, lint/typecheck/build PASS; kiểm tra cuối P08 8 tests và build PASS. Đây là kết quả bản tích hợp local, không phải kết quả CI mới của từng PR.
 
 Login/session/CSRF thật đã kiểm chứng bằng hai Passenger; Trip/contact và provider vẫn dùng doubles/HTTP test. Chưa nghiệm thu Sandbox merchant, UI P09, caller S04/A04 hoặc DB chung. Tests/logs chỉ giữ local theo yêu cầu Huy; không commit/push. Bằng chứng ngoài repo: `/home/nagahuy/Documents/Project/.ctms-contract-evidence-20261210/`.
+
+## P08 Trip Operations isolated integration (13/12/2026)
+
+P08 uses Vehicle -> Trip locking and the production Trip Operations adapter for Booking P08. Preview remains read-only REPEATABLE_READ; confirm uses READ_COMMITTED and an asOf captured after locks. The complete P07 layout and selected Trip Operations seat facts are compared before Booking checks allocations. See docs/contracts/p08-trip-integration-addendum.md for the additive Trip preview contract and review requirements. The PostgreSQL integration suite uses the Identity contact query. Shared-environment HTTP acceptance remains outstanding.

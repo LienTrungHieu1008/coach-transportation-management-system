@@ -323,19 +323,24 @@ class BookingHoldIT {
     static class Inputs {
         @Bean Hooks hooks() { return new Hooks(); }
 
-        @Bean BookingInputs.Passengers passengerInput() {
+        @Bean @org.springframework.context.annotation.Primary
+        BookingInputs.Passengers passengerInput() {
             return account -> new BookingInputs.Contact(account, "Huy", "huy@example.invalid", "0901234567", true, "PASSENGER");
         }
 
-        @Bean BookingInputs.Trips tripInput(JdbcTemplate jdbc, TripQueryPort queries, Hooks hooks) {
+        @Bean @org.springframework.context.annotation.Primary
+        BookingInputs.Trips tripInput(JdbcTemplate jdbc, TripQueryPort queries, Hooks hooks) {
             return new BookingInputs.Trips() {
-                public void lockForBooking(UUID tripId) {
-                    UUID vehicle = jdbc.queryForObject("select vehicle_id from trip where trip_id = ? for update", UUID.class, tripId);
+                public UUID lockForBooking(UUID tripId) {
+                    UUID vehicle = jdbc.queryForObject("select vehicle_id from trip where trip_id = ?", UUID.class, tripId);
                     jdbc.queryForObject("select vehicle_id from vehicle where vehicle_id = ? for update", UUID.class, vehicle);
+                    jdbc.queryForObject("select trip_id from trip where trip_id = ? for update", UUID.class, tripId);
                     hooks.afterLock.run();
+                    return vehicle;
                 }
 
-                public BookingInputs.TripFacts getBookingFacts(UUID tripId, UUID from, UUID to, Instant asOf) {
+                public BookingInputs.TripFacts getBookingFacts(UUID tripId, UUID expectedVehicleId,
+                        UUID from, UUID to, List<UUID> selectedSeatIds, Instant asOf) {
                     return new BookingInputs.TripFacts(queries.getSeatAvailabilityFacts(tripId, from, to, asOf),
                             jdbc.queryForObject("select planned_departure_time from trip_stop where trip_id = ? and stop_id = ?",
                                     java.time.OffsetDateTime.class, tripId, from).toInstant(),

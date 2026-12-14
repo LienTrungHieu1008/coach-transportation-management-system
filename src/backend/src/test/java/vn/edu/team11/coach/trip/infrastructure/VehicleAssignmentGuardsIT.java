@@ -303,6 +303,12 @@ class VehicleAssignmentGuardsIT {
         UUID scheduleId = UUID.randomUUID();
         jdbc.update("INSERT INTO route (route_id, route_code, route_name) VALUES (?, ?, ?)",
                 routeId, "R-" + routeId, "Test Route");
+        UUID firstStop = UUID.randomUUID();
+        UUID secondStop = UUID.randomUUID();
+        jdbc.update("INSERT INTO stop(stop_id, stop_name, address) VALUES (?, 'A', 'A street'), (?, 'B', 'B street')",
+                firstStop, secondStop);
+        jdbc.update("INSERT INTO route_stop(route_id, stop_id, stop_order) VALUES (?, ?, 0), (?, ?, 1)",
+                routeId, firstStop, routeId, secondStop);
         jdbc.update("""
                 INSERT INTO schedule
                     (schedule_id, route_id, operating_days, first_stop_departure_time)
@@ -325,12 +331,21 @@ class VehicleAssignmentGuardsIT {
     }
 
     private void insertRouteAndSchedule(String schema, UUID routeId, UUID scheduleId) {
-        jdbc.update("INSERT INTO " + schema + ".route (route_id, route_code, route_name) VALUES (?, ?, ?)",
-                routeId, "R-" + routeId, "Test Route");
-        jdbc.update("INSERT INTO " + schema
-                + ".schedule (schedule_id, route_id, operating_days, first_stop_departure_time) "
-                + "VALUES (?, ?, 'DAILY', TIME '08:00')",
-                scheduleId, routeId);
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            useSchema(schema);
+            jdbc.update("INSERT INTO " + schema + ".route (route_id, route_code, route_name) VALUES (?, ?, ?)",
+                    routeId, "R-" + routeId, "Test Route");
+            UUID firstStop = UUID.randomUUID();
+            UUID secondStop = UUID.randomUUID();
+            jdbc.update("INSERT INTO " + schema + ".stop(stop_id, stop_name, address) VALUES (?, 'A', 'A street'), (?, 'B', 'B street')",
+                    firstStop, secondStop);
+            jdbc.update("INSERT INTO " + schema + ".route_stop(route_id, stop_id, stop_order) VALUES (?, ?, 0), (?, ?, 1)",
+                    routeId, firstStop, routeId, secondStop);
+            jdbc.update("INSERT INTO " + schema
+                    + ".schedule (schedule_id, route_id, operating_days, first_stop_departure_time) "
+                    + "VALUES (?, ?, 'DAILY', TIME '08:00')",
+                    scheduleId, routeId);
+        });
     }
 
     private void useSchema(String schema) {
