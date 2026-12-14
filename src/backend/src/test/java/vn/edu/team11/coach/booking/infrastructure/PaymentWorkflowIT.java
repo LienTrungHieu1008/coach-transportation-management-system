@@ -108,8 +108,7 @@ class PaymentWorkflowIT {
     @MockitoBean(name = "bookingClock") Clock clock;
 
     @BeforeAll void schema() {
-        new ResourceDatabasePopulator(new ClassPathResource("fixtures/booking_p08_schema_proposal.sql"),
-                new ClassPathResource("fixtures/booking_p09_schema_proposal.sql"),
+        new ResourceDatabasePopulator(new ClassPathResource("fixtures/booking_p09_schema_proposal.sql"),
                 new ClassPathResource("fixtures/booking_p09_contract_upgrade.sql")).execute(dataSource);
     }
     @AfterAll void close() { PROVIDER.stop(0); jdbc.execute("drop schema booking_p09_test cascade"); }

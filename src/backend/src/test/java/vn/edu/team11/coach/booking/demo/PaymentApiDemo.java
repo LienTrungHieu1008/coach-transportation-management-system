@@ -43,7 +43,6 @@ import vn.edu.team11.coach.booking.application.PaymentService;
 import vn.edu.team11.coach.booking.contract.BookingInputs;
 import vn.edu.team11.coach.booking.infrastructure.VnpayGateway;
 import vn.edu.team11.coach.booking.infrastructure.VnpayProperties;
-import vn.edu.team11.coach.trip.contract.TripQueryPort;
 import vn.edu.team11.coach.trip.contract.TripStatus;
 
 import static org.mockito.Mockito.*;
@@ -95,32 +94,10 @@ public final class PaymentApiDemo {
             return new VnpayGateway(properties);
         }
 
-        @Bean BookingInputs.Passengers demoPassengers(JdbcTemplate jdbc) {
+        @Bean @Primary BookingInputs.Passengers demoPassengers(JdbcTemplate jdbc) {
             return account -> jdbc.query("select * from identity_account where account_id=? and role='PASSENGER'",
                     (r,n) -> new BookingInputs.Contact(account, r.getString("full_name"), r.getString("email"),
                             r.getString("phone"), true, "PASSENGER"), account).stream().findFirst().orElse(null);
-        }
-
-        @Bean BookingInputs.Trips demoTrips(JdbcTemplate jdbc, TripQueryPort queries) {
-            return new BookingInputs.Trips() {
-                public void lockForBooking(UUID id) { lockTrip(jdbc, id); }
-                public BookingInputs.TripFacts getBookingFacts(UUID id, UUID from, UUID to, Instant asOf) {
-                    var facts = queries.getSeatAvailabilityFacts(id, from, to, asOf);
-                    Long fare = jdbc.queryForObject("""
-                            select sum(f.fare_amount_vnd) from leg_fare f
-                            join trip t on t.trip_id=f.trip_id
-                            join route_stop a on a.route_id=t.route_id and a.stop_id=f.from_stop_id
-                            join route_stop b on b.route_id=t.route_id and b.stop_id=f.to_stop_id
-                            where f.trip_id=? and a.stop_order>=? and b.stop_order<=?
-                            """, Long.class, id, facts.fromStopIndex(), facts.toStopIndex());
-                    if (fare == null) throw new IllegalStateException("Missing demo fare");
-                    Instant boarding = jdbc.queryForObject("select planned_departure_time from trip_stop where trip_id=? and stop_id=?",
-                            java.time.OffsetDateTime.class, id, from).toInstant();
-                    Instant alighting = jdbc.queryForObject("select planned_arrival_time from trip_stop where trip_id=? and stop_id=?",
-                            java.time.OffsetDateTime.class, id, to).toInstant();
-                    return new BookingInputs.TripFacts(facts, boarding, alighting, fare);
-                }
-            };
         }
 
         @Bean BookingInputs.PaymentTrips demoPaymentTrips(JdbcTemplate jdbc) {
@@ -144,7 +121,6 @@ public final class PaymentApiDemo {
                     boolean fresh = !Boolean.TRUE.equals(jdbc.queryForObject(
                             "select to_regclass('payment_attempt') is not null", Boolean.class));
                     if (fresh) new ResourceDatabasePopulator(
-                            new ClassPathResource("fixtures/booking_p08_schema_proposal.sql"),
                             new ClassPathResource("fixtures/booking_p09_schema_proposal.sql")).populate(bound);
                     boolean aligned = Boolean.TRUE.equals(jdbc.queryForObject("""
                             select exists(select 1 from information_schema.columns

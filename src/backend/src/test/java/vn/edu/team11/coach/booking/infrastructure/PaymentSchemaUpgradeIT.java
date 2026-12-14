@@ -43,8 +43,7 @@ class PaymentSchemaUpgradeIT {
                 var before = new LinkedHashMap<String, List<java.util.Map<String,Object>>>();
                 for (String table : List.of("identity_account", "spring_session", "trip", "booking", "booking_seat", "seat_allocation"))
                     before.put(table, jdbc.queryForList("select * from " + table));
-                new ResourceDatabasePopulator(new ClassPathResource("fixtures/booking_p08_schema_proposal.sql"),
-                        new ClassPathResource("fixtures/booking_p09_schema_proposal.sql")).populate(connection);
+                new ResourceDatabasePopulator(new ClassPathResource("fixtures/booking_p09_schema_proposal.sql")).populate(connection);
                 if (historical) {
                     UUID attempt=UUID.randomUUID(),money=UUID.randomUUID();
                     jdbc.update("""
