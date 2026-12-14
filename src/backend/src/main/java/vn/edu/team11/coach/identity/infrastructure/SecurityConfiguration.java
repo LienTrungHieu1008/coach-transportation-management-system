@@ -73,7 +73,11 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, "/api/v1/trips/{tripId}").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/trips/{tripId}/seat-availability").permitAll()
                         .requestMatchers("/api/v1/admin/routes", "/api/v1/admin/routes/**",
-                                "/api/v1/admin/stops", "/api/v1/admin/stops/**").hasRole("ADMINISTRATOR")
+                                "/api/v1/admin/stops", "/api/v1/admin/stops/**",
+                                "/api/v1/admin/schedules", "/api/v1/admin/schedules/**",
+                                "/api/v1/admin/trips", "/api/v1/admin/trips/**",
+                                "/api/v1/admin/trip-generations", "/api/v1/admin/trip-generations/**")
+                                .hasRole("ADMINISTRATOR")
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register").anonymous()
                         .anyRequest().authenticated())
