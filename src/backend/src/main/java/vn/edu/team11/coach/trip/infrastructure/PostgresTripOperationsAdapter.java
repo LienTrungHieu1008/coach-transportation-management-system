@@ -17,6 +17,7 @@ import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -37,6 +38,30 @@ public class PostgresTripOperationsAdapter implements TripOperationsPort {
 
     public PostgresTripOperationsAdapter(JdbcTemplate jdbc) {
         this.jdbc = Objects.requireNonNull(jdbc);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY, readOnly = true)
+    public NewSaleTripFacts readNewSalePreview(UUID tripId, UUID fromStopId, UUID toStopId,
+            List<UUID> selectedSeatIds, Instant asOf) {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()
+                || !TransactionSynchronizationManager.isCurrentTransactionReadOnly()
+                || TransactionSynchronizationManager.getCurrentTransactionIsolationLevel() == null
+                || TransactionSynchronizationManager.getCurrentTransactionIsolationLevel() != Isolation.REPEATABLE_READ.value()) {
+            throw failure(TripOperationsErrorCode.INVALID_TRANSACTION, "REPEATABLE READ preview required");
+        }
+        try {
+            String isolation = jdbc.queryForObject("SHOW transaction_isolation", String.class);
+            Boolean readOnly = jdbc.queryForObject("SELECT current_setting('transaction_read_only')::boolean",
+                    Boolean.class);
+            if (!"repeatable read".equalsIgnoreCase(isolation) || !Boolean.TRUE.equals(readOnly)) {
+                throw failure(TripOperationsErrorCode.INVALID_TRANSACTION,
+                        "PostgreSQL REPEATABLE READ read-only transaction required");
+            }
+        } catch (DataAccessException ex) {
+            throw unavailable(ex);
+        }
+        return saleFacts(trip(tripId), fromStopId, toStopId, selectedSeatIds, asOf);
     }
 
     @Override
@@ -111,13 +136,20 @@ public class PostgresTripOperationsAdapter implements TripOperationsPort {
         if (!trip.vehicleId().equals(expectedVehicleId)) {
             throw failure(TripOperationsErrorCode.STALE_DISCOVERY, "Vehicle assignment changed; retry whole transaction");
         }
+        return saleFacts(trip, fromStopId, toStopId, selectedSeatIds, asOf);
+    }
+
+    private NewSaleTripFacts saleFacts(TripRow trip, UUID fromStopId, UUID toStopId,
+            List<UUID> selectedSeatIds, Instant asOf) {
+        UUID tripId = trip.id();
+        UUID expectedVehicleId = trip.vehicleId();
         VehicleRow vehicle = vehicle(expectedVehicleId);
         if (!vehicle.active()) {
             throw failure(TripOperationsErrorCode.VEHICLE_INACTIVE_FOR_NEW_SALE, "Vehicle inactive");
         }
         List<StopRow> stops = stops(trip);
         if (stops.size() < 2 || stops.get(0).departure() == null) {
-            throw failure(TripOperationsErrorCode.TRIP_DATA_UNAVAILABLE, "Trip stops incomplete");
+            throw failure(TripOperationsErrorCode.ESSENTIAL_DATA_INCOMPLETE, "Trip stops incomplete");
         }
         Instant cutoff = stops.get(0).departure().minusSeconds(1800);
         TripStatus status = status(trip.status());
@@ -126,13 +158,16 @@ public class PostgresTripOperationsAdapter implements TripOperationsPort {
         }
         int from = index(stops, fromStopId);
         int to = index(stops, toStopId);
-        if (from < 0 || to <= from || !stops.get(from).active() || !stops.get(to).active()) {
+        if (from < 0 || to < 0 || !stops.get(from).active() || !stops.get(to).active()) {
+            throw failure(TripOperationsErrorCode.STOP_NOT_SERVED, "Trip does not serve selected Stop");
+        }
+        if (to <= from) {
             throw failure(TripOperationsErrorCode.INVALID_SEGMENT, "Invalid Trip segment");
         }
         long fare = fare(tripId, stops, from, to);
         Map<UUID, String> seats = seats(expectedVehicleId);
         if (seats.size() != vehicle.capacity()) {
-            throw failure(TripOperationsErrorCode.TRIP_DATA_UNAVAILABLE, "Vehicle layout incomplete");
+            throw failure(TripOperationsErrorCode.ESSENTIAL_DATA_INCOMPLETE, "Vehicle layout incomplete");
         }
         for (UUID seatId : selectedSeatIds) {
             if (seatId == null || !seats.containsKey(seatId)) {
@@ -237,21 +272,21 @@ public class PostgresTripOperationsAdapter implements TripOperationsPort {
             Long count = jdbc.queryForObject("SELECT count(*) FROM route_stop WHERE route_id = ?",
                     Long.class, trip.routeId());
             if (count == null || rows.size() != count || rows.size() < 2) {
-                throw failure(TripOperationsErrorCode.TRIP_DATA_UNAVAILABLE, "Trip stops incomplete");
+                throw failure(TripOperationsErrorCode.ESSENTIAL_DATA_INCOMPLETE, "Trip stops incomplete");
             }
             for (int i = 0; i < rows.size(); i++) {
                 if (rows.get(i).index() != i) {
-                    throw failure(TripOperationsErrorCode.TRIP_DATA_UNAVAILABLE, "Trip stop order invalid");
+                    throw failure(TripOperationsErrorCode.ESSENTIAL_DATA_INCOMPLETE, "Trip stop order invalid");
                 }
                 StopRow current = rows.get(i);
                 if ((i < rows.size() - 1 && current.departure() == null)
                         || (i > 0 && current.arrival() == null)) {
-                    throw failure(TripOperationsErrorCode.TRIP_DATA_UNAVAILABLE, "Trip stop time missing");
+                    throw failure(TripOperationsErrorCode.ESSENTIAL_DATA_INCOMPLETE, "Trip stop time missing");
                 }
                 if (i > 0) {
                     StopRow previous = rows.get(i - 1);
                     if (!current.arrival().isAfter(previous.departure())) {
-                        throw failure(TripOperationsErrorCode.TRIP_DATA_UNAVAILABLE, "Trip stop times invalid");
+                        throw failure(TripOperationsErrorCode.ESSENTIAL_DATA_INCOMPLETE, "Trip stop times invalid");
                     }
                 }
             }
@@ -269,11 +304,11 @@ public class PostgresTripOperationsAdapter implements TripOperationsPort {
                         """, rs -> rs.next() ? rs.getLong(1) : null,
                         tripId, stops.get(i).id(), stops.get(i + 1).id());
                 if (leg == null || leg < 0 || leg > TripSearchPolicy.MAX_SAFE_INTEGER) {
-                    throw failure(TripOperationsErrorCode.TRIP_DATA_UNAVAILABLE, "Trip leg fare is invalid");
+                    throw failure(TripOperationsErrorCode.ESSENTIAL_DATA_INCOMPLETE, "Trip leg fare is invalid");
                 }
                 if (i >= from && i < to) {
                     if (total > TripSearchPolicy.MAX_SAFE_INTEGER - leg) {
-                        throw failure(TripOperationsErrorCode.TRIP_DATA_UNAVAILABLE,
+                        throw failure(TripOperationsErrorCode.ESSENTIAL_DATA_INCOMPLETE,
                                 "Trip segment fare exceeds safe integer range");
                     }
                     total += leg;
@@ -309,7 +344,7 @@ public class PostgresTripOperationsAdapter implements TripOperationsPort {
     private static TripStatus status(String value) {
         try { return TripStatus.valueOf(value); }
         catch (IllegalArgumentException | NullPointerException ex) {
-            throw new TripOperationsException(TripOperationsErrorCode.TRIP_DATA_UNAVAILABLE,
+            throw new TripOperationsException(TripOperationsErrorCode.ESSENTIAL_DATA_INCOMPLETE,
                     "Invalid Trip status", ex);
         }
     }

@@ -361,14 +361,14 @@ class PostgresTripOperationsAdapterIT {
     }
 
     private void assertInvalidFare() {
-        assertCode(TripOperationsErrorCode.TRIP_DATA_UNAVAILABLE,
+        assertCode(TripOperationsErrorCode.ESSENTIAL_DATA_INCOMPLETE,
                 () -> port.verifyNewSaleAfterLocks(TRIP, VEHICLE, FROM, TO,
                         List.of(SEAT), BEFORE_CUTOFF));
     }
 
     private void assertInvalidStopTimes() {
         lockForNewSale();
-        assertCode(TripOperationsErrorCode.TRIP_DATA_UNAVAILABLE,
+        assertCode(TripOperationsErrorCode.ESSENTIAL_DATA_INCOMPLETE,
                 () -> port.verifyNewSaleAfterLocks(TRIP, VEHICLE, FROM, TO,
                         List.of(SEAT), BEFORE_CUTOFF));
     }
