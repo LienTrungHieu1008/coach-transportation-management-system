@@ -1,8 +1,13 @@
 package vn.edu.team11.coach.booking.infrastructure;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -14,12 +19,16 @@ import java.util.concurrent.locks.LockSupport;
 
 import javax.sql.DataSource;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
@@ -41,7 +50,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
-@SpringBootTest(properties = {
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.flyway.schemas=p08_trip_real_test", "spring.flyway.default-schema=p08_trip_real_test",
         "spring.datasource.hikari.schema=p08_trip_real_test", "booking.expiry.cleanup.enabled=false"
 })
@@ -58,6 +67,10 @@ class TripBookingIntegrationIT {
     private static final UUID VEHICLE = UUID.fromString("66666666-6666-4666-8666-666666666666");
     private static final Instant NOW = Instant.parse("2026-11-19T00:08:00Z");
 
+    private static final String TEST_PASSWORD = "p08-integration-only";
+    @LocalServerPort int port;
+    @Autowired ObjectMapper json;
+    @Autowired PasswordEncoder passwords;
     @Autowired DataSource dataSource;
     @Autowired JdbcTemplate jdbc;
     @Autowired BookingHoldService service;
@@ -98,6 +111,68 @@ class TripBookingIntegrationIT {
         jdbc.update("update identity_account set status = 'DISABLED' where account_id = ?", PASSENGER);
         assertCode(() -> service.preview(PASSENGER, selection(A, C, SEAT)), "ACCOUNT_DISABLED");
     }
+
+    @Test
+    void twoPassengerSessionsKeepBookingOwnershipAndReplayTheSameHold() throws Exception {
+        jdbc.update("update identity_account set password_hash = ?", passwords.encode(TEST_PASSWORD));
+        var first = passengerSession("pa4.passenger.one@example.invalid");
+        var second = passengerSession("pa4.passenger.two@example.invalid");
+        var key = UUID.randomUUID();
+        String body = json.writeValueAsString(Map.of("tripId", TRIP, "fromStopId", A, "toStopId", C,
+                "seats", List.of(Map.of("physicalSeatId", SEAT, "travellerName", "Test traveller")),
+                "expectedTotalAmountVnd", 250000));
+
+        var created = submitHold(first, key, body);
+        assertThat(created.statusCode()).isEqualTo(201);
+        var replay = submitHold(first, key, body);
+        assertThat(replay.statusCode()).isEqualTo(201);
+        var bookingId = json.readTree(created.body()).path("bookingId").asText();
+        assertThat(bookingId).isNotBlank();
+        assertThat(json.readTree(replay.body()).path("bookingId").asText()).isEqualTo(bookingId);
+        var conflicting = submitHold(second, key, body);
+        assertThat(conflicting.statusCode()).isEqualTo(409);
+        assertThat(json.readTree(conflicting.body()).path("code").asText()).isEqualTo("SEAT_CONFLICT");
+        assertThat(count("booking")).isEqualTo(1);
+        assertThat(jdbc.queryForMap("select passenger_account_id, contact_email from booking"))
+                .containsEntry("passenger_account_id", PASSENGER)
+                .containsEntry("contact_email", "pa4.passenger.one@example.invalid");
+    }
+
+    private PassengerSession passengerSession(String email) throws Exception {
+        var bootstrap = send(http("/api/session/csrf").GET().build());
+        assertThat(bootstrap.statusCode()).isEqualTo(200);
+        var login = send(http("/api/v1/auth/login").header("Cookie", cookie(bootstrap))
+                .header("X-CSRF-TOKEN", json.readTree(bootstrap.body()).path("token").asText())
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(
+                        Map.of("email", email, "password", TEST_PASSWORD)))).build());
+        assertThat(login.statusCode()).isEqualTo(200);
+        String session = cookie(login);
+        var csrf = send(http("/api/session/csrf").header("Cookie", session).GET().build());
+        assertThat(csrf.statusCode()).isEqualTo(200);
+        return new PassengerSession(session, json.readTree(csrf.body()).path("token").asText());
+    }
+
+    private HttpResponse<String> submitHold(PassengerSession session, UUID key, String body) throws Exception {
+        return send(http("/api/v1/bookings").header("Cookie", session.cookie())
+                .header("X-CSRF-TOKEN", session.csrf()).header("Idempotency-Key", key.toString())
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body)).build());
+    }
+
+    private HttpRequest.Builder http(String path) {
+        return HttpRequest.newBuilder(URI.create("http://localhost:" + port + path));
+    }
+
+    private HttpResponse<String> send(HttpRequest request) throws Exception {
+        return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private String cookie(HttpResponse<String> response) {
+        return response.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
+    }
+
+    private record PassengerSession(String cookie, String csrf) {}
 
     @Test
     void previewUsesProductionTripFactsWithoutWriting() {
