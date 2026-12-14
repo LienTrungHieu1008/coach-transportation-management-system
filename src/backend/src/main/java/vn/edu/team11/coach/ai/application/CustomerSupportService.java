@@ -41,6 +41,7 @@ public final class CustomerSupportService {
     private static final DateTimeFormatter VIETNAM_DATE_TIME =
             DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy").withZone(VIETNAM_ZONE);
     private static final Pattern BOOKING_REF_PATTERN = Pattern.compile("^[A-Za-z0-9-]{1,64}$");
+    private static final Pattern EMBEDDED_BOOKING_REF_PATTERN = Pattern.compile("(?i)\\b(BK-[A-Za-z0-9-]{2,61})\\b");
     private static final Pattern ACTION_INTENT_HINT = Pattern.compile(
             "(?iu)\\b(đặt\\s+giúp|giữ\\s+ghế\\s+giúp|giữ\\s+giúp|đổi\\s+ghế|hủy\\s+giúp|hủy\\s+đặt\\s+chỗ\\s+này|hủy\\s+vé\\s+này|thanh\\s+toán\\s+giúp|xác\\s+nhận\\s+thanh\\s+toán|xuất\\s+vé\\s+giúp|hoàn\\s+tiền\\s+giúp)\\b");
 
@@ -128,8 +129,11 @@ public final class CustomerSupportService {
         }
         SafeAiInput safeInput = ((SafeInputResult.Accepted) sanitized).input();
 
-        // 3. Validate explicit reference inputs if provided (also sanitize against control chars / PII).
+        // 3. Validate explicit reference inputs or embedded Booking reference in message BEFORE calling Gemini.
         String normalizedBookingRef = normalizeOptional(explicitBookingReference);
+        if (normalizedBookingRef == null) {
+            normalizedBookingRef = extractEmbeddedBookingReference(safeInput.text());
+        }
         String normalizedTripId = normalizeOptional(explicitTripId);
         if (normalizedBookingRef != null) {
             if (isUnsafeReference(normalizedBookingRef)) {
@@ -704,7 +708,9 @@ public final class CustomerSupportService {
         sb.append("giờ lên dự kiến ").append(formatVietnamOffsetDateTime(facts.boardingTime()))
                 .append(", giờ xuống dự kiến ").append(formatVietnamOffsetDateTime(facts.alightingTime())).append(". ");
         sb.append("Trạng thái đặt chỗ: ").append(facts.bookingStatus()).append(". ");
-        sb.append("Trạng thái thanh toán: ").append(facts.paymentStatus()).append(". ");
+        sb.append("Trạng thái thanh toán: ")
+                .append(facts.paymentStatus() == null ? "Chưa có giao dịch" : facts.paymentStatus())
+                .append(". ");
         if (!facts.seats().isEmpty()) {
             List<String> seatDescriptions = facts.seats().stream()
                     .map(CustomerSupportService::formatSeatTicket)
@@ -712,10 +718,10 @@ public final class CustomerSupportService {
             sb.append("Ghế & vé từng ghế: ").append(String.join("; ", seatDescriptions)).append(". ");
         }
         sb.append("Trạng thái hoàn tiền: ")
-                .append(facts.refundStatuses().isEmpty() ? "NotRequired" : String.join(", ", facts.refundStatuses()))
+                .append(facts.refundStatuses().isEmpty() ? "Chưa phát sinh" : String.join(", ", facts.refundStatuses()))
                 .append(". ");
         sb.append("Trạng thái đối soát: ")
-                .append(facts.reconciliationStatuses().isEmpty() ? "NotRequired" : String.join(", ", facts.reconciliationStatuses()))
+                .append(facts.reconciliationStatuses().isEmpty() ? "Chưa phát sinh" : String.join(", ", facts.reconciliationStatuses()))
                 .append(". ");
         sb.append("Thông tin chỉ phục vụ tra cứu; không có thay đổi nào được thực hiện.");
         return sb.toString().trim();
@@ -771,6 +777,14 @@ public final class CustomerSupportService {
 
     private static boolean hasText(String value) {
         return value != null && !value.isBlank();
+    }
+
+    private static String extractEmbeddedBookingReference(String text) {
+        if (text == null || text.isBlank()) {
+            return null;
+        }
+        var matcher = EMBEDDED_BOOKING_REF_PATTERN.matcher(text);
+        return matcher.find() ? matcher.group(1) : null;
     }
 
     private static String normalizeOptional(String value) {

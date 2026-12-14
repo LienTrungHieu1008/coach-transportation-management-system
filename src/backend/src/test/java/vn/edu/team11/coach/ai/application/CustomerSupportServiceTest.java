@@ -350,7 +350,7 @@ class CustomerSupportServiceTest {
                 OffsetDateTime.of(2026, 12, 15, 8, 0, 0, 0, ZoneOffset.ofHours(7)),
                 OffsetDateTime.of(2026, 12, 15, 14, 0, 0, 0, ZoneOffset.ofHours(7)),
                 "Confirmed",
-                "Paid",
+                "Succeeded",
                 List.of("NotRequired"),
                 List.of("NotRequired"),
                 List.of(
@@ -371,10 +371,62 @@ class CustomerSupportServiceTest {
         assertThat(success.bookingFacts()).isEqualTo(facts);
         assertThat(success.answer())
                 .contains("Confirmed")
-                .contains("Paid")
+                .contains("Succeeded")
                 .contains("A1")
                 .contains("A2")
                 .contains("NotRequired");
+        verify(llmGateway, never()).generateText(anyString(), any(), any());
+    }
+
+    @Test
+    void embeddedBookingReferenceInMessageIsInterceptedBeforeCallingGemini() {
+        // Guest typing booking reference directly inside message -> 401 LOGIN_REQUIRED without calling Gemini
+        CustomerSupportOutcome guestOutcome = service.answer(
+                "Kiểm tra giúp tôi đặt chỗ BK-2026-0001 đã thanh toán chưa?",
+                null,
+                null,
+                RequesterContext.anonymous("anon-embedded-ref"));
+
+        assertThat(guestOutcome).isInstanceOf(CustomerSupportOutcome.Fallback.class);
+        var guestFallback = (CustomerSupportOutcome.Fallback) guestOutcome;
+        assertThat(guestFallback.httpStatus()).isEqualTo(401);
+        assertThat(guestFallback.code()).isEqualTo("AI_LOGIN_REQUIRED");
+        verify(llmGateway, never()).generateText(anyString(), any(), any());
+        verify(bookingFactsReader, never()).getOwnedBookingFacts(anyString(), any());
+    }
+
+    @Test
+    void a9PreservesNullPaymentAndTicketStatesForUnpaidPendingBooking() {
+        RequesterContext passengerA = RequesterContext.authenticated(PASSENGER_A, "PASSENGER");
+        OwnedBookingFacts unpaidFacts = new OwnedBookingFacts(
+                "BK-2026-PENDING",
+                "TP.HCM - Đà Lạt",
+                "Bến xe Miền Đông",
+                "Bến xe Liên tỉnh Đà Lạt",
+                OffsetDateTime.of(2026, 12, 15, 8, 0, 0, 0, ZoneOffset.ofHours(7)),
+                OffsetDateTime.of(2026, 12, 15, 14, 0, 0, 0, ZoneOffset.ofHours(7)),
+                "Pending",
+                null,
+                List.of(),
+                List.of(),
+                List.of(new SeatTicketFact("B1", null)));
+        when(bookingFactsReader.getOwnedBookingFacts("BK-2026-PENDING", passengerA)).thenReturn(unpaidFacts);
+
+        CustomerSupportOutcome outcome = service.answer(
+                "Kiểm tra đặt chỗ chưa thanh toán của tôi",
+                null,
+                "BK-2026-PENDING",
+                passengerA);
+
+        assertThat(outcome).isInstanceOf(CustomerSupportOutcome.Success.class);
+        var success = (CustomerSupportOutcome.Success) outcome;
+        assertThat(success.bookingFacts().bookingStatus()).isEqualTo("Pending");
+        assertThat(success.bookingFacts().paymentStatus()).isNull();
+        assertThat(success.bookingFacts().seats().getFirst().ticketStatus()).isNull();
+        assertThat(success.answer())
+                .contains("Pending")
+                .contains("Chưa có giao dịch")
+                .contains("Chưa phát hành vé");
         verify(llmGateway, never()).generateText(anyString(), any(), any());
     }
 

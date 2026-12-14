@@ -61,6 +61,7 @@ class AiCustomerSupportIT {
     private static final String PASSWORD_HASH = new BCryptPasswordEncoder(4).encode(PASSWORD);
     private static final Instant FIXED_NOW = TripSearchTestData.NOW;
     private static final String OWNED_BOOKING_REF = "BK-P12-OWNER-A";
+    private static final String PENDING_BOOKING_REF = "BK-P12-PENDING-A";
 
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper json;
@@ -103,12 +104,26 @@ class AiCustomerSupportIT {
                                 OffsetDateTime.of(2026, 11, 20, 9, 0, 0, 0, ZoneOffset.ofHours(7)),
                                 OffsetDateTime.of(2026, 11, 20, 14, 0, 0, 0, ZoneOffset.ofHours(7)),
                                 "Confirmed",
-                                "Paid",
+                                "Succeeded",
                                 List.of("NotRequired"),
                                 List.of("NotRequired"),
                                 List.of(
                                         new SeatTicketFact("A1", "Valid"),
                                         new SeatTicketFact("A2", "CheckedIn")));
+                    }
+                    if (PENDING_BOOKING_REF.equals(ref) && PASSENGER_A_ID.equals(ctx.accountId())) {
+                        return new OwnedBookingFacts(
+                                PENDING_BOOKING_REF,
+                                "Demo Route",
+                                "Demo Stop A",
+                                "Demo Stop C",
+                                OffsetDateTime.of(2026, 11, 20, 9, 0, 0, 0, ZoneOffset.ofHours(7)),
+                                OffsetDateTime.of(2026, 11, 20, 14, 0, 0, 0, ZoneOffset.ofHours(7)),
+                                "Pending",
+                                null,
+                                List.of(),
+                                List.of(),
+                                List.of(new SeatTicketFact("B1", null)));
                     }
                     throw new BookingAccessException(
                             BookingAccessException.Reason.BOOKING_INACCESSIBLE,
@@ -202,12 +217,28 @@ class AiCustomerSupportIT {
                 .andExpect(jsonPath("$.sourceType").value("BOOKING_QUERY_PORT"))
                 .andExpect(jsonPath("$.sourceRef").value(OWNED_BOOKING_REF))
                 .andExpect(jsonPath("$.bookingFacts.bookingStatus").value("Confirmed"))
-                .andExpect(jsonPath("$.bookingFacts.paymentStatus").value("Paid"))
+                .andExpect(jsonPath("$.bookingFacts.paymentStatus").value("Succeeded"))
                 .andExpect(jsonPath("$.bookingFacts.seats[0].seatLabel").value("A1"))
                 .andExpect(jsonPath("$.bookingFacts.seats[0].ticketStatus").value("Valid"))
                 .andExpect(jsonPath("$.bookingFacts.seats[1].ticketStatus").value("CheckedIn"))
                 .andExpect(jsonPath("$.bookingFacts.refundStatuses[0]").value("NotRequired"))
                 .andExpect(jsonPath("$.bookingFacts.reconciliationStatuses[0]").value("NotRequired"));
+
+        // 2b. Owner Passenger A asks about newly held Pending booking with null paymentStatus & ticketStatus
+        mvc.perform(post("/api/v1/ai/support")
+                        .cookie(ownerSession.cookie())
+                        .header("X-CSRF-TOKEN", ownerSession.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of(
+                                "message", "Kiểm tra đặt chỗ " + PENDING_BOOKING_REF + " mới giữ ghế"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("Success"))
+                .andExpect(jsonPath("$.sourceType").value("BOOKING_QUERY_PORT"))
+                .andExpect(jsonPath("$.sourceRef").value(PENDING_BOOKING_REF))
+                .andExpect(jsonPath("$.bookingFacts.bookingStatus").value("Pending"))
+                .andExpect(jsonPath("$.bookingFacts.paymentStatus").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.bookingFacts.seats[0].seatLabel").value("B1"))
+                .andExpect(jsonPath("$.bookingFacts.seats[0].ticketStatus").value(org.hamcrest.Matchers.nullValue()));
 
         // 3. Another Passenger B logs in via real P02 and asks about Passenger A's booking -> A5 404 BLOCKED
         SessionAndCsrf otherSession = loginAs("p12.other.b@example.invalid");

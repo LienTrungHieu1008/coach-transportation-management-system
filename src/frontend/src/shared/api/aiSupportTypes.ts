@@ -38,7 +38,7 @@ export type OwnedBookingFactsDto = {
   boardingTime: string
   alightingTime: string
   bookingStatus: string
-  paymentStatus: string
+  paymentStatus: string | null
   refundStatuses: string[]
   reconciliationStatuses: string[]
   seats: SeatTicketDto[]
@@ -143,7 +143,7 @@ function isOwnedBookingFacts(value: unknown): value is OwnedBookingFactsDto {
     typeof value.boardingTime === 'string' &&
     typeof value.alightingTime === 'string' &&
     typeof value.bookingStatus === 'string' &&
-    typeof value.paymentStatus === 'string' &&
+    isOptionalString(value.paymentStatus) &&
     isStringArray(value.refundStatuses) &&
     isStringArray(value.reconciliationStatuses) &&
     Array.isArray(value.seats) &&

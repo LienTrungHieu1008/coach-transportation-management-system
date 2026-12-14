@@ -46,10 +46,18 @@ public interface OwnedBookingFactsReader {
             Objects.requireNonNull(boardingTime, "boardingTime must not be null");
             Objects.requireNonNull(alightingTime, "alightingTime must not be null");
             bookingStatus = requireNonBlank(bookingStatus, "bookingStatus");
-            paymentStatus = requireNonBlank(paymentStatus, "paymentStatus");
+            paymentStatus = normalizeOptional(paymentStatus);
             refundStatuses = refundStatuses == null ? List.of() : List.copyOf(refundStatuses);
             reconciliationStatuses = reconciliationStatuses == null ? List.of() : List.copyOf(reconciliationStatuses);
             seats = seats == null ? List.of() : List.copyOf(seats);
+        }
+
+        private static String normalizeOptional(String value) {
+            if (value == null) {
+                return null;
+            }
+            String trimmed = value.trim();
+            return trimmed.isEmpty() ? null : trimmed;
         }
 
         private static String requireNonBlank(String value, String field) {

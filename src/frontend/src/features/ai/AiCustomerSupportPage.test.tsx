@@ -1,10 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AiCustomerSupportPage } from './AiCustomerSupportPage'
 import { csrfManager } from '../../shared/api/httpClient'
 import { NavigationProvider } from '../../shared/navigation/NavigationProvider'
 import { useNavigation } from '../../shared/navigation/navigationContext'
 import { SessionProvider } from '../../shared/session/SessionProvider'
+import { emitSessionLifecycle } from '../../shared/session/sessionEvents'
 import type { SessionUser } from '../../shared/session/sessionTypes'
 
 const fetcher = vi.fn()
@@ -139,7 +140,7 @@ describe('AiCustomerSupportPage (UC-P12)', () => {
             boardingTime: '2026-12-15T08:00:00+07:00',
             alightingTime: '2026-12-15T14:00:00+07:00',
             bookingStatus: 'Confirmed',
-            paymentStatus: 'Paid',
+            paymentStatus: 'Succeeded',
             refundStatuses: ['NotRequired'],
             reconciliationStatuses: ['NotRequired'],
             seats: [
@@ -168,9 +169,189 @@ describe('AiCustomerSupportPage (UC-P12)', () => {
 
     expect(await screen.findByLabelText('Thông tin đặt chỗ của bạn')).toBeTruthy()
     expect(screen.getByText('Confirmed')).toBeTruthy()
-    expect(screen.getByText('Paid')).toBeTruthy()
+    expect(screen.getByText('Succeeded')).toBeTruthy()
     expect(screen.getByText(/A1/)).toBeTruthy()
     expect(screen.getByText(/CheckedIn/)).toBeTruthy()
+  })
+
+  it('renders unpaid Pending booking with null paymentStatus and null ticketStatus', async () => {
+    fetcher.mockImplementation(async (input: string) => {
+      if (input === '/api/session/csrf') {
+        return jsonResponse({ headerName: 'X-CSRF-TOKEN', token: 'csrf-pending' })
+      }
+      if (input === '/api/v1/ai/support') {
+        return jsonResponse({
+          requestId: 'req-a9-pending',
+          status: 'Success',
+          sourceType: 'BOOKING_QUERY_PORT',
+          sourceRef: 'BK-2026-PENDING',
+          topic: 'booking_status',
+          topicLabel: 'Thông tin đặt chỗ của bạn',
+          answer: 'Thông tin đặt chỗ BK-2026-PENDING (Pending).',
+          suggestedUseCase: 'UC-P06',
+          bookingFacts: {
+            bookingReference: 'BK-2026-PENDING',
+            routeName: 'TP.HCM - Đà Lạt',
+            fromStopName: 'Bến xe Miền Đông',
+            toStopName: 'Bến xe Đà Lạt',
+            boardingTime: '2026-12-15T08:00:00+07:00',
+            alightingTime: '2026-12-15T14:00:00+07:00',
+            bookingStatus: 'Pending',
+            paymentStatus: null,
+            refundStatuses: [],
+            reconciliationStatuses: [],
+            seats: [{ seatLabel: 'B1', ticketStatus: null }],
+          },
+        })
+      }
+      return jsonResponse({}, 404)
+    })
+
+    renderSupportPage({
+      accountId: 'a1111111-1111-4111-8111-111111111111',
+      fullName: 'Hành khách A',
+      role: 'PASSENGER',
+    })
+
+    fireEvent.change(screen.getByLabelText(/Câu hỏi của bạn/), {
+      target: { value: 'Kiểm tra đơn chưa thanh toán' },
+    })
+    fireEvent.change(screen.getByLabelText(/Mã đặt chỗ Booking/), {
+      target: { value: 'BK-2026-PENDING' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi câu hỏi' }))
+
+    expect(await screen.findByLabelText('Thông tin đặt chỗ của bạn')).toBeTruthy()
+    expect(screen.getByText('Pending')).toBeTruthy()
+    expect(screen.getByText('Chưa có giao dịch')).toBeTruthy()
+    expect(screen.getByText(/Chưa phát hành vé/)).toBeTruthy()
+  })
+
+  it('clears displayed personal Booking facts when session expires', async () => {
+    fetcher.mockImplementation(async (input: string) => {
+      if (input === '/api/session/csrf') {
+        return jsonResponse({ headerName: 'X-CSRF-TOKEN', token: 'csrf-exp' })
+      }
+      if (input === '/api/v1/ai/support') {
+        return jsonResponse({
+          requestId: 'req-a9-exp',
+          status: 'Success',
+          sourceType: 'BOOKING_QUERY_PORT',
+          sourceRef: 'BK-2026-0001',
+          topic: 'booking_status',
+          topicLabel: 'Thông tin đặt chỗ của bạn',
+          answer: 'Thông tin đặt chỗ BK-2026-0001.',
+          suggestedUseCase: 'UC-P06',
+          bookingFacts: {
+            bookingReference: 'BK-2026-0001',
+            routeName: 'TP.HCM - Đà Lạt',
+            fromStopName: 'Bến xe Miền Đông',
+            toStopName: 'Bến xe Đà Lạt',
+            boardingTime: '2026-12-15T08:00:00+07:00',
+            alightingTime: '2026-12-15T14:00:00+07:00',
+            bookingStatus: 'Confirmed',
+            paymentStatus: 'Succeeded',
+            refundStatuses: ['NotRequired'],
+            reconciliationStatuses: ['NotRequired'],
+            seats: [{ seatLabel: 'A1', ticketStatus: 'Valid' }],
+          },
+        })
+      }
+      return jsonResponse({}, 404)
+    })
+
+    renderSupportPage({
+      accountId: 'a1111111-1111-4111-8111-111111111111',
+      fullName: 'Hành khách A',
+      role: 'PASSENGER',
+    })
+
+    fireEvent.change(screen.getByLabelText(/Câu hỏi của bạn/), {
+      target: { value: 'Xem trạng thái đặt chỗ' },
+    })
+    fireEvent.change(screen.getByLabelText(/Mã đặt chỗ Booking/), {
+      target: { value: 'BK-2026-0001' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi câu hỏi' }))
+
+    expect(await screen.findByLabelText('Thông tin đặt chỗ của bạn')).toBeTruthy()
+
+    act(() => {
+      emitSessionLifecycle({ type: 'expired' })
+    })
+
+    expect(screen.queryByLabelText('Thông tin đặt chỗ của bạn')).toBeNull()
+    expect(screen.queryByText('BK-2026-0001')).toBeNull()
+  })
+
+  it('aborts in-flight Booking request and ignores late response after session change', async () => {
+    let resolveSupport: ((value: Response) => void) | undefined
+    let capturedSignal: AbortSignal | undefined
+
+    fetcher.mockImplementation((input: string, init?: RequestInit) => {
+      if (input === '/api/session/csrf') {
+        return Promise.resolve(jsonResponse({ headerName: 'X-CSRF-TOKEN', token: 'csrf-late' }))
+      }
+      if (input === '/api/v1/ai/support') {
+        capturedSignal = init?.signal ?? undefined
+        return new Promise<Response>(resolve => {
+          resolveSupport = resolve
+        })
+      }
+      return Promise.resolve(jsonResponse({}, 404))
+    })
+
+    renderSupportPage({
+      accountId: 'a1111111-1111-4111-8111-111111111111',
+      fullName: 'Hành khách A',
+      role: 'PASSENGER',
+    })
+
+    fireEvent.change(screen.getByLabelText(/Câu hỏi của bạn/), {
+      target: { value: 'Xem trạng thái đặt chỗ' },
+    })
+    fireEvent.change(screen.getByLabelText(/Mã đặt chỗ Booking/), {
+      target: { value: 'BK-2026-LATE' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi câu hỏi' }))
+
+    await screen.findByText(/Đang kiểm tra dữ liệu/)
+
+    act(() => {
+      emitSessionLifecycle({ type: 'logout' })
+    })
+
+    expect(capturedSignal?.aborted).toBe(true)
+
+    await act(async () => {
+      resolveSupport?.(
+        jsonResponse({
+          requestId: 'req-a9-late',
+          status: 'Success',
+          sourceType: 'BOOKING_QUERY_PORT',
+          sourceRef: 'BK-2026-LATE',
+          topic: 'booking_status',
+          topicLabel: 'Thông tin đặt chỗ của bạn',
+          answer: 'Thông tin đặt chỗ BK-2026-LATE.',
+          bookingFacts: {
+            bookingReference: 'BK-2026-LATE',
+            routeName: 'TP.HCM - Đà Lạt',
+            fromStopName: 'Bến xe Miền Đông',
+            toStopName: 'Bến xe Đà Lạt',
+            boardingTime: '2026-12-15T08:00:00+07:00',
+            alightingTime: '2026-12-15T14:00:00+07:00',
+            bookingStatus: 'Confirmed',
+            paymentStatus: 'Succeeded',
+            refundStatuses: ['NotRequired'],
+            reconciliationStatuses: ['NotRequired'],
+            seats: [{ seatLabel: 'A1', ticketStatus: 'Valid' }],
+          },
+        }),
+      )
+    })
+
+    expect(screen.queryByLabelText('Thông tin đặt chỗ của bạn')).toBeNull()
+    expect(screen.queryByText(/BK-2026-LATE/)).toBeNull()
   })
 
   it('shows blocked message for another user booking (404 A5) and rate limit retryAfter (429 A3)', async () => {

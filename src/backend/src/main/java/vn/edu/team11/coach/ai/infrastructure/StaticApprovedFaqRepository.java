@@ -14,6 +14,9 @@ import vn.edu.team11.coach.ai.domain.SupportTopic;
 /**
  * Versioned FAQ bundle prepared outside runtime editing screens (BR-P12-02, BR-P12-03).
  * Only exposes entries with approvalStatus == APPROVED.
+ *
+ * <p>Review note: the default PA5 demo bundle ({@code faq-pa5-v1.0}) is a candidate awaiting
+ * project leader (Trung Hiếu) approval in PR before being treated as officially approved policy.
  */
 public final class StaticApprovedFaqRepository implements FaqRepository {
     public static final String DEFAULT_BUNDLE_VERSION = "faq-pa5-v1.0";

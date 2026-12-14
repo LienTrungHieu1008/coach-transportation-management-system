@@ -9,6 +9,7 @@ import {
 import { ApiClientError, isAbortError } from '../../shared/api/httpClient'
 import { useNavigation } from '../../shared/navigation/navigationContext'
 import { useSession } from '../../shared/session/sessionContext'
+import { subscribeSessionLifecycle } from '../../shared/session/sessionEvents'
 import './aiSupport.css'
 
 const FAQ_PROMPTS: ReadonlyArray<{ label: string; question: string }> = [
@@ -174,18 +175,18 @@ function OwnedBookingFactsCard({ facts }: { facts: OwnedBookingFactsDto }) {
         </div>
         <div className="support-fact-item">
           <small>Trạng thái Payment</small>
-          <b>{facts.paymentStatus}</b>
+          <b>{facts.paymentStatus ?? 'Chưa có giao dịch'}</b>
         </div>
         <div className="support-fact-item">
           <small>Trạng thái Refund</small>
-          <b>{facts.refundStatuses.length > 0 ? facts.refundStatuses.join(', ') : 'NotRequired'}</b>
+          <b>{facts.refundStatuses.length > 0 ? facts.refundStatuses.join(', ') : 'Chưa phát sinh'}</b>
         </div>
         <div className="support-fact-item">
           <small>Trạng thái Đối soát</small>
           <b>
             {facts.reconciliationStatuses.length > 0
               ? facts.reconciliationStatuses.join(', ')
-              : 'NotRequired'}
+              : 'Chưa phát sinh'}
           </b>
         </div>
       </div>
@@ -215,6 +216,37 @@ export function AiCustomerSupportPage() {
   const [response, setResponse] = useState<CustomerSupportResponse | null>(null)
   const [errorState, setErrorState] = useState<SupportErrorState | null>(null)
   const abortRef = useRef<AbortController | null>(null)
+  const currentAccountId = session.user?.accountId ?? null
+  const currentAccountIdRef = useRef<string | null>(currentAccountId)
+  const sessionGenerationRef = useRef(0)
+
+  useEffect(() => {
+    const previousAccountId = currentAccountIdRef.current
+    currentAccountIdRef.current = currentAccountId
+    if (previousAccountId !== currentAccountId) {
+      sessionGenerationRef.current += 1
+      abortRef.current?.abort()
+      abortRef.current = null
+      setSubmitting(false)
+      setBookingReference('')
+      setErrorState(null)
+      setResponse(prev => (prev?.bookingFacts ? null : prev))
+    }
+  }, [currentAccountId])
+
+  useEffect(() => {
+    return subscribeSessionLifecycle(event => {
+      if (event.type === 'logout' || event.type === 'expired' || event.accountId !== currentAccountIdRef.current) {
+        sessionGenerationRef.current += 1
+        abortRef.current?.abort()
+        abortRef.current = null
+        setSubmitting(false)
+        setBookingReference('')
+        setErrorState(null)
+        setResponse(prev => (prev?.bookingFacts ? null : prev))
+      }
+    })
+  }, [])
 
   useEffect(() => {
     return () => {
@@ -240,10 +272,17 @@ export function AiCustomerSupportPage() {
     abortRef.current?.abort()
     const controller = new AbortController()
     abortRef.current = controller
+    const requestGeneration = sessionGenerationRef.current
+    const requestAccountId = currentAccountIdRef.current
 
     setSubmitting(true)
     setErrorState(null)
     setResponse(null)
+
+    const isStaleRequest = () =>
+      controller.signal.aborted ||
+      requestGeneration !== sessionGenerationRef.current ||
+      requestAccountId !== currentAccountIdRef.current
 
     try {
       const data = await askCustomerSupport(
@@ -254,10 +293,10 @@ export function AiCustomerSupportPage() {
         },
         controller.signal,
       )
-      if (controller.signal.aborted) return
+      if (isStaleRequest()) return
       setResponse(data)
     } catch (error) {
-      if (isAbortError(error) || controller.signal.aborted) return
+      if (isAbortError(error) || isStaleRequest()) return
       if (error instanceof ApiClientError) {
         const fallback = extractSupportFallbackPayload(error.body)
         setErrorState({
@@ -279,7 +318,7 @@ export function AiCustomerSupportPage() {
         })
       }
     } finally {
-      if (!controller.signal.aborted) {
+      if (!isStaleRequest()) {
         setSubmitting(false)
       }
     }
