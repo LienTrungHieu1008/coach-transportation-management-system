@@ -119,15 +119,8 @@ public final class PaymentApiDemo {
                 var bound = org.springframework.jdbc.datasource.DataSourceUtils.getConnection(jdbc.getDataSource());
                 try {
                     boolean fresh = !Boolean.TRUE.equals(jdbc.queryForObject(
-                            "select to_regclass('payment_attempt') is not null", Boolean.class));
-                    if (fresh) new ResourceDatabasePopulator(
-                            new ClassPathResource("fixtures/booking_p09_schema_proposal.sql")).populate(bound);
-                    boolean aligned = Boolean.TRUE.equals(jdbc.queryForObject("""
-                            select exists(select 1 from information_schema.columns
-                                where table_schema=current_schema() and table_name='ticket' and column_name='booking_id')
-                            """, Boolean.class));
-                    if (!aligned) new ResourceDatabasePopulator(
-                            new ClassPathResource("fixtures/booking_p09_contract_upgrade.sql")).populate(bound);
+                            "select exists (select 1 from identity_account where email = ?)", Boolean.class,
+                            "pa4.passenger.one@example.invalid"));
                     if (fresh) new ResourceDatabasePopulator(new ClassPathResource("fixtures/identity_accounts.sql"),
                             new ClassPathResource("fixtures/pa5_trip_demo.sql")).populate(bound);
                 } finally {

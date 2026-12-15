@@ -107,10 +107,6 @@ class PaymentWorkflowIT {
     @Autowired JdbcIndexedSessionRepository sessions;
     @MockitoBean(name = "bookingClock") Clock clock;
 
-    @BeforeAll void schema() {
-        new ResourceDatabasePopulator(new ClassPathResource("fixtures/booking_p09_schema_proposal.sql"),
-                new ClassPathResource("fixtures/booking_p09_contract_upgrade.sql")).execute(dataSource);
-    }
     @AfterAll void close() { PROVIDER.stop(0); jdbc.execute("drop schema booking_p09_test cascade"); }
     @BeforeEach void seed() {
         jdbc.execute("truncate identity_account, route, stop, vehicle cascade");

@@ -949,7 +949,7 @@ Hai callback chỉ mở đúng GET; mọi browser write giữ xác thực/CSRF. 
 | Đề xuất | Nội dung và phụ thuộc |
 |---|---|
 | V8 P08 | Reference/contact/time/key/hash, seat label; cần Account/Trip/Booking V2–V4 |
-| V9 P09 | `src/backend/src/main/resources/db/proposals/booking_p09.sql`: attempts → transactions → liên kết fulfilment → Ticket/audit, inbox, reconciliation, refund; cần P08/BookingSeat |
+| V9 P09 | `src/backend/src/main/resources/db/migration/V9__booking_payment_ticket.sql`: attempts → transactions → liên kết fulfilment → Ticket/audit, inbox, reconciliation, refund; cần P08/BookingSeat |
 | V10 P10 | Cancellation; cần Booking, Ticket và nguồn tiền P09; thuộc PR CTMS-20 |
 
 V5/V6 đã thuộc Login/A01, V7 đang phối hợp A02. Chỉ là version đề xuất, chưa runtime Flyway. DDL P09 consolidated dùng cho DB mới sau V6/P08; các proposal/upgrade cũ vẫn giữ để kiểm thử lịch sử. `refund_request.source_transaction_id` trỏ `payment_transaction.transaction_id`; `idempotency_key` chống trùng nghĩa vụ. Khóa nguồn tiền rồi kiểm tra tổng nghĩa vụ không vượt tiền nhận, kể cả Pending/Completed/Failed. Không sửa migration đã chia sẻ.
@@ -997,3 +997,7 @@ Các hàng Payment theo từng attempt/khoản tiền, không phải summary l�
 Bản tích hợp thử gồm CTMS-16/17/18/19/20 trên main `c408807` (các sửa local chưa commit): full Java 21/PostgreSQL 16 verify **391 unit + 471 integration = 862 PASS**, không failure/error/skip. Sau khi chuyển workflow tests sang P09 consolidated DDL, chạy lại 92 ca liên quan, PASS; không cộng chúng thành các ca mới khác nhau. FE Node 24.19.0: 85 tests PASS, lint/typecheck/build PASS; kiểm tra cuối P08 8 tests và build PASS. Đây là kết quả bản tích hợp local, không phải kết quả CI mới của từng PR.
 
 Login/session/CSRF thật đã kiểm chứng bằng hai Passenger; Trip/contact và provider vẫn dùng doubles/HTTP test. Chưa nghiệm thu Sandbox merchant, UI P09, caller S04/A04 hoặc DB chung. Tests/logs chỉ giữ local theo yêu cầu Huy; không commit/push. Bằng chứng ngoài repo: `/home/nagahuy/Documents/Project/.ctms-contract-evidence-20261210/`.
+
+### Flyway V9
+
+V9 tạo bảng Payment, Ticket, Inbox, đối soát và nghĩa vụ hoàn tiền sau V8. `refund_request.source_transaction_id` liên kết giao dịch thanh toán gốc. Fixture P09 cũ chỉ dùng cho kiểm tra tương thích schema thử nghiệm.
