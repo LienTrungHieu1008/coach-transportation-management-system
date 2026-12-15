@@ -1,4 +1,4 @@
--- Consolidated P09 proposal for tests only; V9 requires maintainer approval.
+-- P09 payment, tickets, inbox, reconciliation and refund storage.
 ALTER TABLE booking
     ADD CONSTRAINT booking_trip_uk UNIQUE (booking_id, trip_id),
     ADD CONSTRAINT booking_boarding_uk UNIQUE (booking_id, trip_id, from_stop_id);

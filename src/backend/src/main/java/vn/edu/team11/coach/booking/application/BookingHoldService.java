@@ -48,7 +48,7 @@ public class BookingHoldService {
         var contact = contact(passengerId);
         requireContactDetails(contact);
         Instant asOf = now();
-        var facts = verifiedFacts(selection, asOf);
+        var facts = verifiedFacts(selection, null, asOf);
         var seats = availableSeats(selection, facts, asOf);
         return new Preview(selection.tripId(), selection.fromStopId(), selection.toStopId(), facts.boardingTime(),
                 facts.alightingTime(), contact.fullName(), contact.email(), contact.phone(), seats,
@@ -67,13 +67,13 @@ public class BookingHoldService {
         if (existing != null) {
             return replay(existing, hash);
         }
-        tripAccess().lockForBooking(selection.tripId());
+        UUID expectedVehicleId = tripAccess().lockForBooking(selection.tripId());
         existing = repository.findCreation(passengerId, key);
         if (existing != null) {
             return replay(existing, hash);
         }
         Instant asOf = now();
-        var facts = verifiedFacts(selection, asOf);
+        var facts = verifiedFacts(selection, expectedVehicleId, asOf);
         var contact = contact(passengerId);
         requireContactDetails(contact);
         long total = total(facts, selection.seats().size());
@@ -136,8 +136,10 @@ public class BookingHoldService {
         return port;
     }
 
-    private BookingInputs.TripFacts verifiedFacts(BookingSelection selection, Instant asOf) {
-        var facts = tripAccess().getBookingFacts(selection.tripId(), selection.fromStopId(), selection.toStopId(), asOf);
+    private BookingInputs.TripFacts verifiedFacts(BookingSelection selection, UUID expectedVehicleId, Instant asOf) {
+        var facts = tripAccess().getBookingFacts(selection.tripId(), expectedVehicleId,
+                selection.fromStopId(), selection.toStopId(),
+                selection.seats().stream().map(BookingSelection.Seat::physicalSeatId).toList(), asOf);
         var seatFacts = facts == null ? null : facts.seatFacts();
         if (seatFacts == null || !selection.tripId().equals(seatFacts.tripId())
                 || !selection.fromStopId().equals(seatFacts.fromStopId())

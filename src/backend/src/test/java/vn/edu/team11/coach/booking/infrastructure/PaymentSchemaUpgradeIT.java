@@ -23,12 +23,46 @@ class PaymentSchemaUpgradeIT {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
+    void flywayV9SupportsFreshAndExistingV8Schemas(boolean historical) throws Exception {
+        String schema = "p09_v9_" + UUID.randomUUID().toString().replace("-", "");
+        try (var connection = dataSource.getConnection()) {
+            var isolated = new SingleConnectionDataSource(connection, true);
+            var migration = Flyway.configure().dataSource(isolated).schemas(schema).defaultSchema(schema);
+            var jdbc = new JdbcTemplate(isolated);
+            String bookings = "select booking_id, booking_reference, status from " + schema + ".booking";
+            List<java.util.Map<String,Object>> before = List.of();
+            try {
+                if (historical) {
+                    migration.target("8").load().migrate();
+                    connection.setSchema(schema);
+                    new ResourceDatabasePopulator(new ClassPathResource("fixtures/identity_accounts.sql"),
+                            new ClassPathResource("fixtures/trip_demo.sql"),
+                            new ClassPathResource("fixtures/booking_availability.sql")).populate(connection);
+                    before = jdbc.queryForList(bookings);
+                    assertThat(before).isNotEmpty();
+                }
+                migration.target("9").load().migrate();
+                assertThat(jdbc.queryForList(bookings)).containsExactlyInAnyOrderElementsOf(before);
+                for (String table : List.of("payment_attempt", "payment_transaction", "payment_inbox",
+                        "ticket", "ticket_check_in_audit", "reconciliation_case", "refund_request")) {
+                    assertThat(jdbc.queryForObject("select count(*) from " + schema + "." + table, Long.class))
+                            .isZero();
+                }
+            } finally {
+                connection.setSchema("public");
+                jdbc.execute("drop schema if exists " + schema + " cascade");
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
     void upgradeKeepsHistory(boolean historical) throws Exception {
         String schema = "payment_upgrade_" + UUID.randomUUID().toString().replace("-", "");
         try (var connection = dataSource.getConnection()) {
             var isolated = new SingleConnectionDataSource(connection, true);
             try {
-                Flyway.configure().dataSource(isolated).schemas(schema).defaultSchema(schema).load().migrate();
+                Flyway.configure().dataSource(isolated).schemas(schema).defaultSchema(schema).target("8").load().migrate();
                 connection.setSchema(schema);
                 var jdbc = new JdbcTemplate(isolated);
                 if (historical) {
@@ -43,8 +77,7 @@ class PaymentSchemaUpgradeIT {
                 var before = new LinkedHashMap<String, List<java.util.Map<String,Object>>>();
                 for (String table : List.of("identity_account", "spring_session", "trip", "booking", "booking_seat", "seat_allocation"))
                     before.put(table, jdbc.queryForList("select * from " + table));
-                new ResourceDatabasePopulator(new ClassPathResource("fixtures/booking_p08_schema_proposal.sql"),
-                        new ClassPathResource("fixtures/booking_p09_schema_proposal.sql")).populate(connection);
+                new ResourceDatabasePopulator(new ClassPathResource("fixtures/booking_p09_schema_proposal.sql")).populate(connection);
                 if (historical) {
                     UUID attempt=UUID.randomUUID(),money=UUID.randomUUID();
                     jdbc.update("""

@@ -114,11 +114,6 @@ class BookingHistoryIT {
     }
 
 
-    @BeforeAll void schema() {
-        new ResourceDatabasePopulator(new ClassPathResource("fixtures/booking_p08_schema_proposal.sql"),
-                new ClassPathResource("fixtures/booking_p09_schema_proposal.sql"),
-                new ClassPathResource("fixtures/booking_p09_contract_upgrade.sql")).execute(dataSource);
-    }
     @AfterAll void close() { jdbc.execute("drop schema booking_p06_test cascade"); }
 
     @Test void emptyHistoryIsVerifiedAndNotCached() throws Exception {

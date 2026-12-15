@@ -1,5 +1,4 @@
--- P08 schema proposal for isolated tests only. Not an assigned Flyway migration.
--- Promote this DDL to a new migration only after the maintainer assigns its version.
+-- P08 snapshots and idempotent creation. Preserve bookings created before P08.
 ALTER TABLE booking
     ADD COLUMN booking_reference TEXT,
     ADD COLUMN contact_name TEXT,
@@ -38,3 +37,18 @@ CREATE UNIQUE INDEX booking_reference_ci_uk ON booking (upper(booking_reference)
 ALTER TABLE booking_seat ADD COLUMN seat_label TEXT;
 ALTER TABLE booking_seat ADD CONSTRAINT booking_seat_label_nonblank
     CHECK (seat_label IS NULL OR seat_label ~ '[^[:space:]]');
+
+-- Existing seed and legacy writers omit booking_reference. P08 supplies its
+-- own reference and snapshots together with the creation request key.
+CREATE FUNCTION booking_fill_legacy_reference() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.booking_reference IS NULL AND NEW.creation_request_key IS NULL THEN
+        NEW.booking_reference := 'BK-' || upper(replace(NEW.booking_id::text, '-', ''));
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER booking_fill_legacy_reference_trigger
+    BEFORE INSERT ON booking
+    FOR EACH ROW EXECUTE FUNCTION booking_fill_legacy_reference();

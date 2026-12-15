@@ -395,8 +395,8 @@ application, JDBC persistence, HTTP và tests. **Chưa nghiệm thu tích hợp 
   chưa phải contract Trip/Identity đã được owner công bố. Adapter sau này gọi port
   công bố của owner; Booking không query trực tiếp bảng Trip/Identity.
 - Thiếu adapter trả `503 BOOKING_UNAVAILABLE`, không dùng dữ liệu demo/fake production.
-- `src/test/resources/fixtures/booking_p08_schema_proposal.sql` chỉ là DDL đề xuất
-  được IT áp dụng trong schema test riêng sau V1–V4. Chưa được Flyway/runtime nạp.
+- Flyway nạp `V8__booking_hold_snapshots.sql` cho P08. Test nâng cấp tạo dữ liệu cũ
+  trước khi chạy migration và kiểm tra mã Booking được backfill.
   Sau khi Trung Hiếu cấp version, chuyển DDL này thành migration mới và cho IT dùng
   migration đó; không giữ hai bản DDL hoặc sửa V1–V4.
 - Chưa sửa FE: các file P08 của Hoàng chưa có trên main; không copy PR chưa merge.
@@ -1064,13 +1064,17 @@ Contract đề xuất gửi Identity xác nhận: account không tồn tại →
 
 FE giữ UUID `Idempotency-Key` trong bộ nhớ provider theo account/payload. Mất response và refresh CSRF giữ key cũ; sửa nội dung, logout hoặc đổi account bỏ key cũ. Create và replay P08 cùng trả 201, giữ ID/expiry; nhận Pending/Confirmed/Expired/Cancelled và không cho sang thanh toán khi không còn Pending hoặc đã hết hạn. Replay P09 vẫn 200. Không lưu PII trong localStorage.
 
-Migration đề xuất V8: `booking_p08_schema_proposal.sql`; phụ thuộc V2 Account, V3 Trip và V4 Booking. V5/V6 của Login/A01 giữ nguyên; V7 để A02 phối hợp. Chưa đặt file V8 vào Flyway trước khi leader duyệt. Còn cần Phương bàn giao facts giờ/giá/layout và khóa Trip → Vehicle trong transaction caller; Identity xác nhận contact/mã lỗi.
+Migration V8 (`V8__booking_hold_snapshots.sql`) dùng dữ liệu từ V2 Account, V3 Trip và V4 Booking. Chuỗi tích hợp giữ V7 cho A02 trước V8. Caller tích hợp P08 cần nối Trip Operations (#48) với thứ tự khóa Vehicle → Trip và nối nguồn contact từ Identity. Các adapter fixture vẫn thuộc phạm vi test.
 
 ### Kiểm chứng local sau feedback 10/12/2026
 
 Bản tích hợp thử gồm CTMS-16/17/18/19/20 trên main `c408807` (các sửa local chưa commit): full Java 21/PostgreSQL 16 verify **391 unit + 471 integration = 862 PASS**, không failure/error/skip. Sau khi chuyển workflow tests sang P09 consolidated DDL, chạy lại 92 ca liên quan, PASS; không cộng chúng thành các ca mới khác nhau. FE Node 24.19.0: 85 tests PASS, lint/typecheck/build PASS; kiểm tra cuối P08 8 tests và build PASS. Đây là kết quả bản tích hợp local, không phải kết quả CI mới của từng PR.
 
 Login/session/CSRF thật đã kiểm chứng bằng hai Passenger; Trip/contact và provider vẫn dùng doubles/HTTP test. Chưa nghiệm thu Sandbox merchant, UI P09, caller S04/A04 hoặc DB chung. Tests/logs chỉ giữ local theo yêu cầu Huy; không commit/push. Bằng chứng ngoài repo: `/home/nagahuy/Documents/Project/.ctms-contract-evidence-20261210/`.
+
+## P08 Trip Operations isolated integration (13/12/2026)
+
+The local integration branch uses Vehicle -> Trip locking and the production Trip Operations adapter for Booking P08. Preview remains read-only REPEATABLE_READ; confirm uses READ_COMMITTED and an asOf captured after locks. The complete P07 layout and selected Trip Operations seat facts are compared before Booking checks allocations. See docs/contracts/p08-trip-integration-addendum.md for the additive Trip preview contract and review requirements. Identity contact still uses a test double in PostgreSQL integration tests; production acceptance remains open.
 
 ## Feedback leader 10/12/2026 — CTMS-18
 
@@ -1091,10 +1095,10 @@ Hai callback chỉ mở đúng GET; mọi browser write giữ xác thực/CSRF. 
 | Đề xuất | Nội dung và phụ thuộc |
 |---|---|
 | V8 P08 | Reference/contact/time/key/hash, seat label; cần Account/Trip/Booking V2–V4 |
-| V9 P09 | `src/backend/src/main/resources/db/proposals/booking_p09.sql`: attempts → transactions → liên kết fulfilment → Ticket/audit, inbox, reconciliation, refund; cần P08/BookingSeat |
+| V9 P09 | `src/backend/src/main/resources/db/migration/V9__booking_payment_ticket.sql`: attempts → transactions → liên kết fulfilment → Ticket/audit, inbox, reconciliation, refund; cần P08/BookingSeat |
 | V10 P10 | Cancellation; cần Booking, Ticket và nguồn tiền P09; thuộc PR CTMS-20 |
 
-V5/V6 đã thuộc Login/A01, V7 đang phối hợp A02. Chỉ là version đề xuất, chưa runtime Flyway. DDL P09 consolidated dùng cho DB mới sau V6/P08; các proposal/upgrade cũ vẫn giữ để kiểm thử lịch sử. `refund_request.source_transaction_id` trỏ `payment_transaction.transaction_id`; `idempotency_key` chống trùng nghĩa vụ. Khóa nguồn tiền rồi kiểm tra tổng nghĩa vụ không vượt tiền nhận, kể cả Pending/Completed/Failed. Không sửa migration đã chia sẻ.
+V7 đã dành cho A02, V8 cho P08 và V9 cho P09. Flyway áp dụng V9 sau V8. Các fixture P09 cũ giữ lại để kiểm thử lịch sử. `refund_request.source_transaction_id` trỏ `payment_transaction.transaction_id`; `idempotency_key` chống trùng nghĩa vụ. Khóa nguồn tiền rồi kiểm tra tổng nghĩa vụ không vượt tiền nhận, kể cả Pending/Completed/Failed. Không sửa migration đã chia sẻ.
 
 ### Mẫu bàn giao A04 — chờ owner xác nhận và leader duyệt
 
@@ -1140,6 +1144,10 @@ Bản tích hợp thử gồm CTMS-16/17/18/19/20 trên main `c408807` (các s�
 
 Login/session/CSRF thật đã kiểm chứng bằng hai Passenger; Trip/contact và provider vẫn dùng doubles/HTTP test. Chưa nghiệm thu Sandbox merchant, UI P09, caller S04/A04 hoặc DB chung. Tests/logs chỉ giữ local theo yêu cầu Huy; không commit/push. Bằng chứng ngoài repo: `/home/nagahuy/Documents/Project/.ctms-contract-evidence-20261210/`.
 
+### Flyway V9
+
+V9 tạo bảng Payment, Ticket, Inbox, đối soát và nghĩa vụ hoàn tiền sau V8. `refund_request.source_transaction_id` liên kết giao dịch thanh toán gốc. Fixture P09 cũ chỉ dùng cho kiểm tra tương thích schema thử nghiệm.
+
 ## Feedback leader 10/12/2026 — CTMS-19
 
 P06 dùng session Login thật; list/detail chỉ đọc Booking của Passenger. UUID không tồn tại và đơn của account khác cùng 404 `BOOKING_INACCESSIBLE`. Booking/vé lịch sử không phụ thuộc xe active hoặc điều kiện mở bán P07.
@@ -1148,8 +1156,3 @@ Main chưa có requester context Identity công bố. Mapping tạm cần Identi
 
 Owned facts cho AI không gồm contact, traveller name, account/session ID, mã vé hoặc dữ liệu VNPay. GET không sửa Booking, không cleanup, không gọi provider. P06 không có migration riêng; cần chuỗi P08/P09 được leader cấp version. Chưa áp dụng lên DB chung khi chưa duyệt thứ tự. Còn cần Trip adapter đọc tên hành trình lịch sử và xác nhận mapping Identity.
 
-### Kiểm chứng local sau feedback 10/12/2026
-
-Bản tích hợp thử gồm CTMS-16/17/18/19/20 trên main `c408807` (các sửa local chưa commit): full Java 21/PostgreSQL 16 verify **391 unit + 471 integration = 862 PASS**, không failure/error/skip. Sau khi chuyển workflow tests sang P09 consolidated DDL, chạy lại 92 ca liên quan, PASS; không cộng chúng thành các ca mới khác nhau. FE Node 24.19.0: 85 tests PASS, lint/typecheck/build PASS; kiểm tra cuối P08 8 tests và build PASS. Đây là kết quả bản tích hợp local, không phải kết quả CI mới của từng PR.
-
-Login/session/CSRF thật đã kiểm chứng bằng hai Passenger; Trip/contact và provider vẫn dùng doubles/HTTP test. Chưa nghiệm thu Sandbox merchant, UI P09, caller S04/A04 hoặc DB chung. Tests/logs chỉ giữ local theo yêu cầu Huy; không commit/push. Bằng chứng ngoài repo: `/home/nagahuy/Documents/Project/.ctms-contract-evidence-20261210/`.
