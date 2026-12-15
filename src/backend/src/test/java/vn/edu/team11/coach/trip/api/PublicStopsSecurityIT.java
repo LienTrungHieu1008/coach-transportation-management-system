@@ -7,17 +7,26 @@ import java.net.http.HttpResponse;
 import java.util.UUID;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "spring.flyway.schemas=a02_public_stops_it",
+        "spring.flyway.default-schema=a02_public_stops_it",
+        "spring.datasource.hikari.schema=a02_public_stops_it"
+})
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class PublicStopsSecurityIT {
     @LocalServerPort
     private int port;
@@ -58,8 +67,9 @@ class PublicStopsSecurityIT {
         } finally {
             jdbc.update("DELETE FROM route_stop WHERE route_id = ?", route);
             jdbc.update("DELETE FROM route WHERE route_id = ?", route);
-            jdbc.update("DELETE FROM stop WHERE stop_id = ?", stop);
         }
+        assertThat(jdbc.queryForObject("SELECT ever_used FROM stop WHERE stop_id = ?", Boolean.class, stop)).isTrue();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM route_stop WHERE route_id = ?", Long.class, route)).isZero();
     }
 
     @ParameterizedTest
@@ -101,5 +111,10 @@ class PublicStopsSecurityIT {
 
     private URI uri(String path) {
         return URI.create("http://localhost:" + port + path);
+    }
+
+    @AfterAll
+    void dropOwnedSchema() {
+        jdbc.execute("DROP SCHEMA a02_public_stops_it CASCADE");
     }
 }

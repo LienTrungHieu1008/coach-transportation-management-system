@@ -107,11 +107,6 @@ class PaymentWorkflowIT {
     @Autowired JdbcIndexedSessionRepository sessions;
     @MockitoBean(name = "bookingClock") Clock clock;
 
-    @BeforeAll void schema() {
-        new ResourceDatabasePopulator(new ClassPathResource("fixtures/booking_p08_schema_proposal.sql"),
-                new ClassPathResource("fixtures/booking_p09_schema_proposal.sql"),
-                new ClassPathResource("fixtures/booking_p09_contract_upgrade.sql")).execute(dataSource);
-    }
     @AfterAll void close() { PROVIDER.stop(0); jdbc.execute("drop schema booking_p09_test cascade"); }
     @BeforeEach void seed() {
         jdbc.execute("truncate identity_account, route, stop, vehicle cascade");
@@ -418,6 +413,20 @@ class PaymentWorkflowIT {
             assertThat(state.bookingStatus()).isEqualTo("Pending"); assertThat(state.tickets()).isEmpty();
             assertThat(state.refunds()).singleElement().satisfies(r -> assertThat(r.requestedAmountVnd()).isEqualTo(500000));
         }
+    }
+
+    @Test void existingHoldCanStartPaymentAfterSalesCutoff() {
+        var departure = jdbc.queryForObject(
+                "select planned_departure_time from trip_stop where trip_id=? and stop_id=?",
+                java.time.OffsetDateTime.class, TRIP, A).toInstant();
+        var cutoff = departure.minusSeconds(30 * 60);
+        time.set(cutoff.minusSeconds(30));
+        UUID b = booking();
+        time.set(cutoff.plusSeconds(1));
+        // Inactive vehicles block new sale, without invalidating a previously accepted hold.
+        jdbc.update("update vehicle set is_active=false where vehicle_id=(select vehicle_id from trip where trip_id=?)", TRIP);
+        assertThat(attempt(b).attemptId()).isNotNull();
+        assertThat(count("payment_attempt")).isEqualTo(1);
     }
 
     @Test void expiredCancelledReleasedAndCancelledTripNeverIssueTickets() {
@@ -780,14 +789,13 @@ class PaymentWorkflowIT {
             when(p.returnUrl()).thenReturn(URI.create("https://merchant.example/return"));when(p.timeout()).thenReturn(Duration.ofSeconds(1));
             when(p.queryUrl()).thenReturn(URI.create("http://127.0.0.1:"+PROVIDER.getAddress().getPort()+"/query"));return new VnpayGateway(p);
         }
-        @Bean BookingInputs.PaymentTrips paymentTrips(JdbcTemplate jdbc) {
+        @Bean @Primary BookingInputs.PaymentTrips paymentTrips(TripBookingInputsAdapter adapter) {
             return new BookingInputs.PaymentTrips() {
                 public void lockForPayment(UUID trip) {
-                    UUID vehicle=jdbc.queryForObject("select vehicle_id from trip where trip_id=? for update",UUID.class,trip);
-                    jdbc.queryForObject("select vehicle_id from vehicle where vehicle_id=? for update",UUID.class,vehicle);
+                    adapter.lockForPayment(trip);
                     LOCK_HOOK.get().run();
                 }
-                public TripStatus paymentStatus(UUID trip) {STATUS_HOOK.get().run(); return TripStatus.valueOf(jdbc.queryForObject("select status from trip where trip_id=?",String.class,trip));}
+                public TripStatus paymentStatus(UUID trip) {STATUS_HOOK.get().run(); return adapter.paymentStatus(trip);}
             };
         }
     }

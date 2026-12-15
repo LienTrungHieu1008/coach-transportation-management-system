@@ -5,7 +5,11 @@ import { APP_ROUTES } from '../../shared/navigation/navigationTypes'
 import { useSession } from '../../shared/session/sessionContext'
 import { formatRoleLabel } from '../../shared/session/sessionTypes'
 
-export function AuthSlotPage() {
+type AuthSlotPageProps = {
+  onLogoutSuccess?: () => void
+}
+
+export function AuthSlotPage({ onLogoutSuccess }: AuthSlotPageProps = {}) {
   const session = useSession()
   const navigation = useNavigation()
   const [email, setEmail] = useState('')
@@ -23,7 +27,8 @@ export function AuthSlotPage() {
     setErrorMessage(null)
     try {
       await session.login({ email, password })
-      const destination = navigation.returnTo ?? 'home'
+      const destination =
+        navigation.returnTo && navigation.returnTo !== 'login' && navigation.returnTo !== 'register' ? navigation.returnTo : 'home'
       navigation.clearReturnTo()
       navigation.navigate(destination, { replace: true })
     } catch (error) {
@@ -53,6 +58,11 @@ export function AuthSlotPage() {
     setErrorMessage(null)
     try {
       await session.logout()
+      if (onLogoutSuccess) {
+        onLogoutSuccess()
+      } else {
+        navigation.navigate('home', { replace: true, returnTo: null })
+      }
     } catch (error) {
       setErrorMessage(
         error instanceof Error && error.message
@@ -83,7 +93,7 @@ export function AuthSlotPage() {
               type="button"
               className="primary-button"
               disabled={submitting}
-              onClick={() => navigation.navigate(navigation.returnTo ?? 'home')}
+              onClick={() => navigation.navigate(navigation.returnTo && navigation.returnTo !== 'register' && navigation.returnTo !== 'login' ? navigation.returnTo : 'home')}
             >
               Tiếp tục
             </button>
@@ -111,7 +121,7 @@ export function AuthSlotPage() {
       <div className="panel handoff-card">
         <span className="section-kicker">ĐĂNG NHẬP · P02</span>
         <h1>Đăng nhập tài khoản</h1>
-        {navigation.returnTo && (
+        {navigation.returnTo && navigation.returnTo !== 'register' && navigation.returnTo !== 'login' && (
           <p className="state-message" role="status">
             Sau khi đăng nhập, bạn sẽ quay lại màn hình <b>{APP_ROUTES[navigation.returnTo].label}</b>.
           </p>
@@ -152,10 +162,9 @@ export function AuthSlotPage() {
             </button>
           </div>
         </form>
-        <p className="read-only-note">
-          Khung đăng nhập nối sẵn POST /api/v1/auth/login và tự làm mới X-CSRF-TOKEN. Trung Hiếu
-          hoàn thiện thêm đăng ký (P01) và quản lý tài khoản (P03).
-        </p>
+        <button type="button" className="back-link" onClick={() => navigation.navigate('register')}>
+          Đăng ký tài khoản
+        </button>
       </div>
     </section>
   )

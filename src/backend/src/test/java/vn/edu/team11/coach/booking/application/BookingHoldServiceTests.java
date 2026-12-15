@@ -25,6 +25,9 @@ import vn.edu.team11.coach.trip.contract.TripStatus;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.*;
 
 class BookingHoldServiceTests {
@@ -50,7 +53,8 @@ class BookingHoldServiceTests {
         selection = new BookingSelection(trip, from, to, List.of(new BookingSelection.Seat(seat, " Huy ")));
         when(passengers.getContact(passenger)).thenReturn(new BookingInputs.Contact(passenger,
                 "Huy", "huy@example.invalid", "0901234567", true, "PASSENGER"));
-        when(trips.getBookingFacts(trip, from, to, now)).thenReturn(facts(250000));
+        when(trips.getBookingFacts(eq(trip), nullable(UUID.class), eq(from), eq(to), anyList(), eq(now)))
+                .thenReturn(facts(250000));
         when(repository.findCandidates(any(), any())).thenReturn(List.of());
     }
 
@@ -83,12 +87,14 @@ class BookingHoldServiceTests {
 
     @Test
     void zeroFareIsAConfiguredPriceButOverflowIsUnavailable() {
-        when(trips.getBookingFacts(trip, from, to, now)).thenReturn(facts(0));
+        when(trips.getBookingFacts(eq(trip), nullable(UUID.class), eq(from), eq(to), anyList(), eq(now)))
+                .thenReturn(facts(0));
         assertThat(service.preview(passenger, selection).totalAmountVnd()).isZero();
         var second = UUID.randomUUID();
         var layout = new SeatLayout(UUID.randomUUID(), List.of(new LayoutSeat(seat, "A1", 0, 0, 0),
                 new LayoutSeat(second, "A2", 0, 0, 1)));
-        when(trips.getBookingFacts(trip, from, to, now)).thenReturn(new BookingInputs.TripFacts(
+        when(trips.getBookingFacts(eq(trip), nullable(UUID.class), eq(from), eq(to), anyList(), eq(now)))
+                .thenReturn(new BookingInputs.TripFacts(
                 new TripSeatFacts(trip, from, to, 0, 2, TripStatus.Scheduled, now.plusSeconds(3600), layout, now),
                 now.plusSeconds(7200), now.plusSeconds(10800), Long.MAX_VALUE));
         assertCode(() -> service.preview(passenger, new BookingSelection(trip, from, to,
