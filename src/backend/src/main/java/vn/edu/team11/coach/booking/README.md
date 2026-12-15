@@ -952,7 +952,7 @@ Hai callback chỉ mở đúng GET; mọi browser write giữ xác thực/CSRF. 
 | V9 P09 | `src/backend/src/main/resources/db/migration/V9__booking_payment_ticket.sql`: attempts → transactions → liên kết fulfilment → Ticket/audit, inbox, reconciliation, refund; cần P08/BookingSeat |
 | V10 P10 | Cancellation; cần Booking, Ticket và nguồn tiền P09; thuộc PR CTMS-20 |
 
-V5/V6 đã thuộc Login/A01, V7 đang phối hợp A02. Chỉ là version đề xuất, chưa runtime Flyway. DDL P09 consolidated dùng cho DB mới sau V6/P08; các proposal/upgrade cũ vẫn giữ để kiểm thử lịch sử. `refund_request.source_transaction_id` trỏ `payment_transaction.transaction_id`; `idempotency_key` chống trùng nghĩa vụ. Khóa nguồn tiền rồi kiểm tra tổng nghĩa vụ không vượt tiền nhận, kể cả Pending/Completed/Failed. Không sửa migration đã chia sẻ.
+V7 đã dành cho A02, V8 cho P08 và V9 cho P09. Flyway áp dụng V9 sau V8. Các fixture P09 cũ giữ lại để kiểm thử lịch sử. `refund_request.source_transaction_id` trỏ `payment_transaction.transaction_id`; `idempotency_key` chống trùng nghĩa vụ. Khóa nguồn tiền rồi kiểm tra tổng nghĩa vụ không vượt tiền nhận, kể cả Pending/Completed/Failed. Không sửa migration đã chia sẻ.
 
 ### Mẫu bàn giao A04 — chờ owner xác nhận và leader duyệt
 
