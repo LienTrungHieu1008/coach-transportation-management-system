@@ -43,7 +43,6 @@ import vn.edu.team11.coach.booking.application.PaymentService;
 import vn.edu.team11.coach.booking.contract.BookingInputs;
 import vn.edu.team11.coach.booking.infrastructure.VnpayGateway;
 import vn.edu.team11.coach.booking.infrastructure.VnpayProperties;
-import vn.edu.team11.coach.trip.contract.TripStatus;
 
 import static org.mockito.Mockito.*;
 
@@ -98,20 +97,6 @@ public final class PaymentApiDemo {
             return account -> jdbc.query("select * from identity_account where account_id=? and role='PASSENGER'",
                     (r,n) -> new BookingInputs.Contact(account, r.getString("full_name"), r.getString("email"),
                             r.getString("phone"), true, "PASSENGER"), account).stream().findFirst().orElse(null);
-        }
-
-        @Bean BookingInputs.PaymentTrips demoPaymentTrips(JdbcTemplate jdbc) {
-            return new BookingInputs.PaymentTrips() {
-                public void lockForPayment(UUID id) { lockTrip(jdbc, id); }
-                public TripStatus paymentStatus(UUID id) {
-                    return TripStatus.valueOf(jdbc.queryForObject("select status from trip where trip_id=?", String.class, id));
-                }
-            };
-        }
-
-        private static void lockTrip(JdbcTemplate jdbc, UUID id) {
-            UUID vehicle = jdbc.queryForObject("select vehicle_id from trip where trip_id=? for update", UUID.class, id);
-            jdbc.queryForObject("select vehicle_id from vehicle where vehicle_id=? for update", UUID.class, vehicle);
         }
 
         @Bean ApplicationRunner seedDemo(JdbcTemplate jdbc, PlatformTransactionManager transactions) {

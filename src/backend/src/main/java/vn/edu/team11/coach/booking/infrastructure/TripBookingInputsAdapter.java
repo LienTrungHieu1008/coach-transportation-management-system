@@ -18,16 +18,35 @@ import vn.edu.team11.coach.trip.contract.TripOperationsPort;
 import vn.edu.team11.coach.trip.contract.TripQueryException;
 import vn.edu.team11.coach.trip.contract.TripQueryPort;
 import vn.edu.team11.coach.trip.contract.TripSeatFacts;
+import vn.edu.team11.coach.trip.contract.TripStatus;
 
 /** Booking's production bridge to Trip-owned sale facts and lock protocol. */
 @Component
-public class TripBookingInputsAdapter implements BookingInputs.Trips {
+public class TripBookingInputsAdapter implements BookingInputs.Trips, BookingInputs.PaymentTrips {
     private final TripOperationsPort operations;
     private final TripQueryPort queries;
 
     public TripBookingInputsAdapter(TripOperationsPort operations, TripQueryPort queries) {
         this.operations = operations;
         this.queries = queries;
+    }
+
+    @Override
+    public void lockForPayment(UUID tripId) {
+        try {
+            operations.lockTrip(tripId);
+        } catch (TripOperationsException failure) {
+            throw new BookingProblem("PAYMENT_UNAVAILABLE");
+        }
+    }
+
+    @Override
+    public TripStatus paymentStatus(UUID tripId) {
+        try {
+            return operations.readExistingBookingTripAfterLock(tripId, Instant.now()).status();
+        } catch (TripOperationsException failure) {
+            throw new BookingProblem("PAYMENT_UNAVAILABLE");
+        }
     }
 
     @Override
