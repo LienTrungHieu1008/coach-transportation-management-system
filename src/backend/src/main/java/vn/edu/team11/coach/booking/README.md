@@ -251,7 +251,7 @@ và [PAY 2.1.0 của VNPay](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pa
 | `VNPAY_ENABLED` | `false`; chỉ bật khi thử Sandbox |
 | `VNPAY_TMN_CODE` | Rỗng; merchant code 8 ký tự do VNPay cấp |
 | `VNPAY_HASH_SECRET` | Rỗng; nhận riêng từ Trung Hiếu, không đưa vào chat/PR/log |
-| `VNPAY_PAYMENT_URL` | `https://sandbox.vnpayment.vn/paymentv2/vpcpay.html` |
+| `VNPAY_PAYMENT_URL` | Dùng URL checkout trong email merchant Sandbox. Hỗ trợ `sandbox.vnpayment.vn` và `sandbox.vnpaytest.vn`. |
 | `VNPAY_QUERY_URL` | `https://sandbox.vnpayment.vn/merchant_webapi/api/transaction`; cấu hình dự phòng cho P09, chưa gọi QueryDr |
 | `VNPAY_RETURN_URL` | Rỗng; HTTPS đã thống nhất, trỏ `/return` của probe khi thử |
 | `VNPAY_TIMEOUT` | `PT10S`, phải dương; timeout kết nối/HEAD của probe |
