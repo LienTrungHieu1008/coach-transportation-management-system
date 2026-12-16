@@ -62,7 +62,7 @@ export type BookingConfirmRequest = BookingPreviewRequest & {
 export type BookingConfirmResponse = {
   bookingId: string
   bookingReference: string
-  status: 'Pending'
+  status: 'Pending' | 'Confirmed' | 'Expired' | 'Cancelled'
   totalAmountVnd: number
   serverTime: string
   expiresAt: string
@@ -75,6 +75,7 @@ export type HoldErrorCategory =
   | 'price_changed'
   | 'seat_conflict'
   | 'trip_not_bookable'
+  | 'idempotency_conflict'
   | 'validation'
   | 'unavailable'
   | 'unknown'

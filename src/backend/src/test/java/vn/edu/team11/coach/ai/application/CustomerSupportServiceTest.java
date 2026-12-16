@@ -55,7 +55,9 @@ class CustomerSupportServiceTest {
     void setUp() {
         quotaRepository = new InMemoryAiQuotaRepository();
         llmGateway = Mockito.mock(LlmGateway.class);
-        faqRepository = new StaticApprovedFaqRepository();
+        faqRepository = new StaticApprovedFaqRepository(
+                StaticApprovedFaqRepository.DEFAULT_BUNDLE_VERSION,
+                StaticApprovedFaqRepository.defaultApprovedEntries(StaticApprovedFaqRepository.DEFAULT_BUNDLE_VERSION));
         tripQueryPort = Mockito.mock(TripQueryPort.class);
         bookingFactsReader = Mockito.mock(OwnedBookingFactsReader.class);
         clock = Mockito.mock(Clock.class);

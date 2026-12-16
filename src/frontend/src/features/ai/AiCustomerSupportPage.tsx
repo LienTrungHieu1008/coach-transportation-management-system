@@ -228,6 +228,7 @@ export function AiCustomerSupportPage() {
       abortRef.current?.abort()
       abortRef.current = null
       setSubmitting(false)
+      setMessage('')
       setBookingReference('')
       setErrorState(null)
       setResponse(prev => (prev?.bookingFacts ? null : prev))
@@ -241,6 +242,7 @@ export function AiCustomerSupportPage() {
         abortRef.current?.abort()
         abortRef.current = null
         setSubmitting(false)
+        setMessage('')
         setBookingReference('')
         setErrorState(null)
         setResponse(prev => (prev?.bookingFacts ? null : prev))

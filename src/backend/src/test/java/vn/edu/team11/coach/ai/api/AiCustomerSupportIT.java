@@ -23,6 +23,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
 
 import vn.edu.team11.coach.ai.application.AiAccessErrorCode;
 import vn.edu.team11.coach.ai.application.AiProviderAccessException;
@@ -51,8 +52,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Sql(scripts = "/fixtures/trip_demo.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
-@Sql(scripts = "/fixtures/trip_snapshot_cleanup.sql", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 class AiCustomerSupportIT {
     private static final UUID PASSENGER_A_ID = UUID.fromString("a1111111-1111-4111-8111-111111111111");
     private static final UUID PASSENGER_B_ID = UUID.fromString("b2222222-2222-4222-8222-222222222222");
@@ -149,7 +148,7 @@ class AiCustomerSupportIT {
     }
 
     @Test
-    void publicVietnameseFaqQuestionSucceedsWithoutLogin() throws Exception {
+    void publicVietnameseFaqQuestionReturnsPolicyUnknownWhileDefaultBundleIsDraft() throws Exception {
         when(llmGateway.generateText(anyString(), any(), any()))
                 .thenReturn(new LlmGenerationResult(
                         "{\"language\":\"vi\",\"category\":\"GENERAL_POLICY\",\"topic\":\"seat_hold\"}",
@@ -163,13 +162,14 @@ class AiCustomerSupportIT {
                         .content(json.writeValueAsString(Map.of("message", "Thời gian giữ ghế là bao lâu?"))))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
-                .andExpect(jsonPath("$.status").value("Success"))
-                .andExpect(jsonPath("$.sourceType").value("FAQ_APPROVED"))
-                .andExpect(jsonPath("$.topic").value("seat_hold"))
-                .andExpect(jsonPath("$.answer").value(org.hamcrest.Matchers.containsString("10 phút")));
+                .andExpect(jsonPath("$.status").value("Fallback"))
+                .andExpect(jsonPath("$.reason").value("POLICY_UNKNOWN"))
+                .andExpect(jsonPath("$.sourceType").value("FAQ_REPOSITORY"));
     }
 
     @Test
+    @Transactional
+    @Sql(scripts = "/fixtures/trip_demo.sql")
     void publicTripFactQuestionA8ReadsVerifiedPostgresTrip() throws Exception {
         mvc.perform(post("/api/v1/ai/support")
                         .with(csrf().asHeader())

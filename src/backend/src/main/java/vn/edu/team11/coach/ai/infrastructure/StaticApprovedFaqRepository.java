@@ -25,7 +25,7 @@ public final class StaticApprovedFaqRepository implements FaqRepository {
     private final Map<SupportTopic, FaqEntry> entries;
 
     public StaticApprovedFaqRepository() {
-        this(DEFAULT_BUNDLE_VERSION, defaultApprovedEntries(DEFAULT_BUNDLE_VERSION));
+        this(DEFAULT_BUNDLE_VERSION, defaultCandidateEntries(DEFAULT_BUNDLE_VERSION));
     }
 
     public StaticApprovedFaqRepository(String bundleVersion, List<FaqEntry> entries) {
@@ -61,7 +61,22 @@ public final class StaticApprovedFaqRepository implements FaqRepository {
         return List.copyOf(entries.values());
     }
 
+    /**
+     * Candidate FAQ bundle awaiting project leader (Trung Hiếu) approval.
+     * Marked DRAFT so runtime refuses to serve unapproved policy content (BR-P12-02).
+     */
+    public static List<FaqEntry> defaultCandidateEntries(String version) {
+        return entriesWithStatus(version, FaqApprovalStatus.DRAFT);
+    }
+
+    /**
+     * Same 5-topic FAQ bundle with APPROVED status (for tests and once leader approval is granted).
+     */
     public static List<FaqEntry> defaultApprovedEntries(String version) {
+        return entriesWithStatus(version, FaqApprovalStatus.APPROVED);
+    }
+
+    private static List<FaqEntry> entriesWithStatus(String version, FaqApprovalStatus status) {
         return List.of(
                 new FaqEntry(
                         SupportTopic.BOOKING,
@@ -75,7 +90,7 @@ public final class StaticApprovedFaqRepository implements FaqRepository {
                         """,
                         version,
                         "UC-P04, UC-P07, UC-P08, C1-PA5",
-                        FaqApprovalStatus.APPROVED),
+                        status),
                 new FaqEntry(
                         SupportTopic.SEAT_HOLD,
                         "Chính sách giữ ghế tạm thời",
@@ -87,7 +102,7 @@ public final class StaticApprovedFaqRepository implements FaqRepository {
                         """,
                         version,
                         "UC-P08, BR-P08-03..05, C1-PA5",
-                        FaqApprovalStatus.APPROVED),
+                        status),
                 new FaqEntry(
                         SupportTopic.PAYMENT,
                         "Chính sách thanh toán và phát hành vé",
@@ -99,7 +114,7 @@ public final class StaticApprovedFaqRepository implements FaqRepository {
                         """,
                         version,
                         "UC-P09, BR-P09-01..06, C1-PA5",
-                        FaqApprovalStatus.APPROVED),
+                        status),
                 new FaqEntry(
                         SupportTopic.CANCELLATION_REFUND,
                         "Chính sách hủy đặt chỗ và hoàn tiền",
@@ -107,12 +122,12 @@ public final class StaticApprovedFaqRepository implements FaqRepository {
                         - Hủy đặt chỗ (UC-P10) áp dụng cho toàn bộ đặt chỗ, không hủy riêng lẻ từng ghế.
                         - Đặt chỗ ở trạng thái Pending có thể hủy trước khi xác nhận và không phát sinh hoàn tiền do chưa thanh toán.
                         - Đặt chỗ đã xác nhận (Confirmed) chỉ được phép hủy khi còn ít nhất 12 giờ trước giờ lên xe dự kiến tại điểm đón đã chọn và chưa có vé nào đã check-in. Mức hoàn tiền là 90% tổng giá vé đã thanh toán, làm tròn half-up một lần đến đơn vị VND.
-                        - Nếu nhà xe hủy chuyến (UC-S04), toàn bộ đặt chỗ bị ảnh hưởng sẽ bị hủy và ghi nhận yêu cầu hoàn 100% cho các đặt chỗ đã thanh toán (có đối soát để không hoàn trùng).
+                        - Nếu nhà xe hủy chuyến (UC-S04), toàn bộ đặt chỗ bị ảnh hưởng sẽ bị hủy và ghi nhận yêu cầu hoàn 100% cho các đặt chỗ đã thanh toán (có đối soát để không hoàn trùng). Nếu hành khách đã tự hủy đặt chỗ trước đó theo mức hoàn 90%, việc nhà xe hủy chuyến sau đó không phát sinh hoàn thêm 10%.
                         - Việc chi trả tiền hoàn thực hiện ngoài ứng dụng theo quy trình của nhà xe; hành khách theo dõi trạng thái hoàn tiền và đối soát trong mục Đặt chỗ của tôi (UC-P06).
                         """,
                         version,
                         "UC-P10, UC-S04, BR-P10-01..04, C1-PA5",
-                        FaqApprovalStatus.APPROVED),
+                        status),
                 new FaqEntry(
                         SupportTopic.CHECK_IN,
                         "Chính sách lên xe và check-in",
@@ -123,6 +138,6 @@ public final class StaticApprovedFaqRepository implements FaqRepository {
                         """,
                         version,
                         "UC-P06, UC-S02, UC-S03, UC-C01, C1-PA5",
-                        FaqApprovalStatus.APPROVED));
+                        status));
     }
 }

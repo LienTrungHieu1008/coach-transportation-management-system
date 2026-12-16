@@ -178,15 +178,9 @@ class PostgresTripDetailsRepositoryIT {
         assertThat(details(A, B).segment().alightingTime()).isNull();
     }
     @Test
-    void missingRouteStopConfigurationReturnsEmptyPartialDetailsNotInvalidSegment() {
-        jdbc.update("DELETE FROM leg_fare");
-        jdbc.update("DELETE FROM trip_stop");
-        jdbc.update("DELETE FROM route_stop WHERE route_id = ?", ROUTE);
-        var result = details(A, C);
-        assertThat(result.segment()).isNull();
-        assertThat(result.stops()).isEmpty();
-        assertThat(result.cutoff()).isNull();
-        assertThat(result.reasons()).containsExactly(ESSENTIAL_DATA_INCOMPLETE);
+    void usedRouteStopConfigurationCannotBeRemoved() {
+        assertThatThrownBy(() -> jdbc.update("DELETE FROM route_stop WHERE route_id = ?", ROUTE))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
     }
     @ParameterizedTest
     @ValueSource(longs = {0, 9007199254740991L, 9007199254740992L, Long.MAX_VALUE})

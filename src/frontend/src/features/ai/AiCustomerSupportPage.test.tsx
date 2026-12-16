@@ -267,7 +267,7 @@ describe('AiCustomerSupportPage (UC-P12)', () => {
     })
 
     fireEvent.change(screen.getByLabelText(/Câu hỏi của bạn/), {
-      target: { value: 'Xem trạng thái đặt chỗ' },
+      target: { value: 'Xem trạng thái đặt chỗ BK-2026-0001' },
     })
     fireEvent.change(screen.getByLabelText(/Mã đặt chỗ Booking/), {
       target: { value: 'BK-2026-0001' },
@@ -282,6 +282,8 @@ describe('AiCustomerSupportPage (UC-P12)', () => {
 
     expect(screen.queryByLabelText('Thông tin đặt chỗ của bạn')).toBeNull()
     expect(screen.queryByText('BK-2026-0001')).toBeNull()
+    expect(screen.getByLabelText<HTMLTextAreaElement>(/Câu hỏi của bạn/).value).toBe('')
+    expect(screen.getByLabelText<HTMLInputElement>(/Mã đặt chỗ Booking/).value).toBe('')
   })
 
   it('aborts in-flight Booking request and ignores late response after session change', async () => {
