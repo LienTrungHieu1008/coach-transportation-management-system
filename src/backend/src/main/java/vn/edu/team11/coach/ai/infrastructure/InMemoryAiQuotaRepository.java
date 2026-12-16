@@ -18,6 +18,10 @@ import vn.edu.team11.coach.ai.domain.QuotaResult.LimitType;
  * Thread-safe, atomic in-memory quota store for shared P11/P12 application limits:
  * 5 requests / 60s sliding window per principal and 200 requests / Vietnam-local calendar day.
  * Stores metadata only (timestamps and daily counter); never persists conversation text.
+ *
+ * <p>Scope note: designed for the single-instance demo deployment (Docker Compose, no Redis per
+ * architecture contract). Quota counters reset on backend restart and are not shared across
+ * multiple JVM instances; multi-instance deployments require a shared backing store.
  */
 public final class InMemoryAiQuotaRepository implements AiQuotaRepository {
     private static final Duration SLIDING_WINDOW = Duration.ofSeconds(60);

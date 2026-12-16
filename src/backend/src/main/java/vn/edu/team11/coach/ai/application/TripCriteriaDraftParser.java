@@ -45,32 +45,30 @@ public final class TripCriteriaDraftParser {
                         "NON_OBJECT_CRITERIA_DRAFT");
             }
 
-            List<String> unsupported = new ArrayList<>();
-            JsonNode unsupportedNode = root.path("unsupportedCriteria");
-            if (unsupportedNode.isArray()) {
-                for (JsonNode item : unsupportedNode) {
-                    if (item.isTextual() && !item.asText().isBlank()) {
-                        unsupported.add(item.asText().trim());
-                    }
-                }
-            }
-
             String language = parseRequiredLanguage(root.path("language"));
             String intent = parseRequiredIntent(root.path("intent"));
+            String fromStopName = parseOptionalString(root, "fromStopName");
+            String toStopName = parseOptionalString(root, "toStopName");
+            String boardingDate = parseOptionalString(root, "boardingDate");
+            String earliestBoardingTime = parseOptionalString(root, "earliestBoardingTime");
+            String latestBoardingTime = parseOptionalString(root, "latestBoardingTime");
             Long maxFare = parseMaxFareVnd(root.path("maxFareAmountVnd"));
+            String vehicleType = parseOptionalString(root, "vehicleType");
+            List<String> unsupported = parseOptionalStringList(root, "unsupportedCriteria");
+            String clarificationNote = parseOptionalString(root, "clarificationNote");
 
             return new TripCriteriaDraft(
                     language,
                     intent,
-                    textOrNull(root.path("fromStopName")),
-                    textOrNull(root.path("toStopName")),
-                    textOrNull(root.path("boardingDate")),
-                    textOrNull(root.path("earliestBoardingTime")),
-                    textOrNull(root.path("latestBoardingTime")),
+                    fromStopName,
+                    toStopName,
+                    boardingDate,
+                    earliestBoardingTime,
+                    latestBoardingTime,
                     maxFare,
-                    textOrNull(root.path("vehicleType")),
+                    vehicleType,
                     unsupported,
-                    textOrNull(root.path("clarificationNote")));
+                    clarificationNote);
         } catch (AiProviderAccessException ex) {
             throw ex;
         } catch (IOException ex) {
@@ -84,8 +82,15 @@ public final class TripCriteriaDraftParser {
     }
 
     private static String parseRequiredLanguage(JsonNode languageNode) {
-        String value = textOrNull(languageNode);
-        if (value == null || !SUPPORTED_LANGUAGES.contains(value.toLowerCase(Locale.ROOT))) {
+        if (languageNode == null || languageNode.isMissingNode() || languageNode.isNull() || !languageNode.isTextual()) {
+            throw new AiProviderAccessException(
+                    AiAccessErrorCode.PROVIDER_INVALID_RESPONSE,
+                    "AI provider returned missing or invalid language.",
+                    200,
+                    "MISSING_OR_INVALID_LANGUAGE");
+        }
+        String value = languageNode.asText().trim();
+        if (value.isEmpty() || !SUPPORTED_LANGUAGES.contains(value.toLowerCase(Locale.ROOT))) {
             throw new AiProviderAccessException(
                     AiAccessErrorCode.PROVIDER_INVALID_RESPONSE,
                     "AI provider returned missing or invalid language.",
@@ -96,8 +101,15 @@ public final class TripCriteriaDraftParser {
     }
 
     private static String parseRequiredIntent(JsonNode intentNode) {
-        String value = textOrNull(intentNode);
-        if (value == null || !SUPPORTED_INTENTS.contains(value.toUpperCase(Locale.ROOT))) {
+        if (intentNode == null || intentNode.isMissingNode() || intentNode.isNull() || !intentNode.isTextual()) {
+            throw new AiProviderAccessException(
+                    AiAccessErrorCode.PROVIDER_INVALID_RESPONSE,
+                    "AI provider returned missing or invalid intent.",
+                    200,
+                    "MISSING_OR_INVALID_INTENT");
+        }
+        String value = intentNode.asText().trim();
+        if (value.isEmpty() || !SUPPORTED_INTENTS.contains(value.toUpperCase(Locale.ROOT))) {
             throw new AiProviderAccessException(
                     AiAccessErrorCode.PROVIDER_INVALID_RESPONSE,
                     "AI provider returned missing or invalid intent.",
@@ -105,6 +117,51 @@ public final class TripCriteriaDraftParser {
                     "MISSING_OR_INVALID_INTENT");
         }
         return value.toUpperCase(Locale.ROOT);
+    }
+
+    private static String parseOptionalString(JsonNode root, String fieldName) {
+        JsonNode node = root.path(fieldName);
+        if (node == null || node.isMissingNode() || node.isNull()) {
+            return null;
+        }
+        if (!node.isTextual()) {
+            throw new AiProviderAccessException(
+                    AiAccessErrorCode.PROVIDER_INVALID_RESPONSE,
+                    "AI provider returned non-string value for " + fieldName + ".",
+                    200,
+                    "INVALID_FIELD_TYPE");
+        }
+        String text = node.asText().trim();
+        return text.isEmpty() ? null : text;
+    }
+
+    private static List<String> parseOptionalStringList(JsonNode root, String fieldName) {
+        JsonNode node = root.path(fieldName);
+        if (node == null || node.isMissingNode() || node.isNull()) {
+            return List.of();
+        }
+        if (!node.isArray()) {
+            throw new AiProviderAccessException(
+                    AiAccessErrorCode.PROVIDER_INVALID_RESPONSE,
+                    "AI provider returned non-array value for " + fieldName + ".",
+                    200,
+                    "INVALID_UNSUPPORTED_CRITERIA_TYPE");
+        }
+        List<String> values = new ArrayList<>();
+        for (JsonNode item : node) {
+            if (item == null || item.isNull() || !item.isTextual()) {
+                throw new AiProviderAccessException(
+                        AiAccessErrorCode.PROVIDER_INVALID_RESPONSE,
+                        "AI provider returned invalid item in " + fieldName + ".",
+                        200,
+                        "INVALID_UNSUPPORTED_CRITERIA_TYPE");
+            }
+            String trimmed = item.asText().trim();
+            if (!trimmed.isEmpty()) {
+                values.add(trimmed);
+            }
+        }
+        return values;
     }
 
     private static Long parseMaxFareVnd(JsonNode maxFareNode) {
@@ -137,14 +194,6 @@ public final class TripCriteriaDraftParser {
                 "AI provider returned invalid maxFareAmountVnd type or format.",
                 200,
                 "INVALID_MAX_FARE_FORMAT");
-    }
-
-    private static String textOrNull(JsonNode node) {
-        if (node == null || node.isMissingNode() || node.isNull() || !node.isTextual()) {
-            return null;
-        }
-        String text = node.asText().trim();
-        return text.isEmpty() ? null : text;
     }
 
     private static String stripMarkdownFence(String text) {

@@ -6,6 +6,9 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -266,11 +269,14 @@ class TripRecommendationServiceTest {
     @Test
     void returns503TimeoutWhenTripQueryExceedsTenSecondDeadline() {
         Clock slowTripQueryClock = Mockito.mock(Clock.class);
-        // Calls: 1) now, 2) after catalog, 3) todayVietnam, 4) after LLM, 5) after findSellableTrips (exceeds 10s).
+        // Calls: 1) now, 2) before catalog, 3) after catalog, 4) todayVietnam,
+        //        5) after LLM, 6) before findSellableTrips, 7) after findSellableTrips (exceeds 10s).
         when(slowTripQueryClock.instant()).thenReturn(
                 NOW,
                 NOW.plusSeconds(1),
                 NOW.plusSeconds(1),
+                NOW.plusSeconds(1),
+                NOW.plusSeconds(4),
                 NOW.plusSeconds(4),
                 NOW.plusSeconds(11));
 
@@ -315,5 +321,142 @@ class TripRecommendationServiceTest {
         assertThat(fallback.code()).isEqualTo("AI_TIMEOUT");
         assertThat(fallback.reason()).isEqualTo(FallbackReason.TIMEOUT);
         assertThat(fallback.suggestedUseCase()).isEqualTo("UC-P04");
+    }
+
+    @Test
+    void enforcesRemainingDeadlineWithoutWaitingForBlockingTripQuery() throws Exception {
+        TripRecommendationService realBudgetService = new TripRecommendationService(
+                new AiRequestLimiter(quotaRepository, 5, 200),
+                new InputSanitizer(),
+                llmGateway,
+                new TripRecommendationPromptBuilder(),
+                new TripCriteriaDraftParser(new ObjectMapper()),
+                new TripCriteriaValidator(),
+                tripQueryPort,
+                Duration.ofMillis(600),
+                Clock.systemUTC());
+
+        String futureDate = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(1).toString();
+        when(llmGateway.generateText(any(), any(), any())).thenReturn(new LlmGenerationResult(
+                """
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"Demo Stop A","toStopName":"Demo Stop B","boardingDate":"%s","unsupportedCriteria":[]}
+                """.formatted(futureDate),
+                "gemini-flash-lite-latest",
+                "STOP",
+                10L));
+
+        CountDownLatch queryStarted = new CountDownLatch(1);
+        CountDownLatch workerInterrupted = new CountDownLatch(1);
+        CountDownLatch releaseQuery = new CountDownLatch(1);
+        when(tripQueryPort.findSellableTrips(any(), eq(5))).thenAnswer(invocation -> {
+            queryStarted.countDown();
+            try {
+                releaseQuery.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException ex) {
+                workerInterrupted.countDown();
+                Thread.currentThread().interrupt();
+            }
+            return List.of();
+        });
+
+        long startNanos = System.nanoTime();
+        TripRecommendationOutcome outcome = realBudgetService.recommend(
+                "Tìm xe từ Demo Stop A đi Demo Stop B ngày mai", "session:blocking-query");
+        long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
+        boolean interrupted = workerInterrupted.await(1, TimeUnit.SECONDS);
+        releaseQuery.countDown();
+
+        assertThat(outcome).isInstanceOf(TripRecommendationOutcome.Fallback.class);
+        var fallback = (TripRecommendationOutcome.Fallback) outcome;
+        assertThat(fallback.httpStatus()).isEqualTo(503);
+        assertThat(fallback.code()).isEqualTo("AI_TIMEOUT");
+        assertThat(fallback.reason()).isEqualTo(FallbackReason.TIMEOUT);
+        assertThat(fallback.suggestedUseCase()).isEqualTo("UC-P04");
+        assertThat(elapsedMillis).isLessThan(2_500L);
+        assertThat(queryStarted.getCount()).isZero();
+        assertThat(interrupted).isTrue();
+    }
+
+    @Test
+    void returns503TimeoutWhenTripQueryThrowsExceptionAfterDeadlineExceeded() {
+        Clock expiredOnErrorClock = Mockito.mock(Clock.class);
+        // Calls: 1) now, 2) before catalog, 3) after catalog, 4) todayVietnam,
+        //        5) after LLM, 6) before findSellableTrips, 7) on exception (past 10s deadline).
+        when(expiredOnErrorClock.instant()).thenReturn(
+                NOW,
+                NOW.plusSeconds(1),
+                NOW.plusSeconds(1),
+                NOW.plusSeconds(1),
+                NOW.plusSeconds(5),
+                NOW.plusSeconds(5),
+                NOW.plusSeconds(11));
+
+        TripRecommendationService timedService = new TripRecommendationService(
+                new AiRequestLimiter(quotaRepository, 5, 200),
+                new InputSanitizer(),
+                llmGateway,
+                new TripRecommendationPromptBuilder(),
+                new TripCriteriaDraftParser(new ObjectMapper()),
+                new TripCriteriaValidator(),
+                tripQueryPort,
+                Duration.ofSeconds(10),
+                expiredOnErrorClock);
+
+        when(llmGateway.generateText(any(), any(), any())).thenReturn(new LlmGenerationResult(
+                """
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"Demo Stop A","toStopName":"Demo Stop B","boardingDate":"2026-11-20","unsupportedCriteria":[]}
+                """,
+                "gemini-flash-lite-latest",
+                "STOP",
+                2000L));
+        when(tripQueryPort.findSellableTrips(any(), eq(5)))
+                .thenThrow(new TripQueryException(TripQueryErrorCode.TRIP_DATA_UNAVAILABLE, "DB read error after timeout"));
+
+        TripRecommendationOutcome outcome = timedService.recommend(
+                "Tìm xe từ Demo Stop A đi Demo Stop B hôm nay", "session:error-after-deadline");
+
+        assertThat(outcome).isInstanceOf(TripRecommendationOutcome.Fallback.class);
+        var fallback = (TripRecommendationOutcome.Fallback) outcome;
+        assertThat(fallback.httpStatus()).isEqualTo(503);
+        assertThat(fallback.code()).isEqualTo("AI_TIMEOUT");
+        assertThat(fallback.reason()).isEqualTo(FallbackReason.TIMEOUT);
+        assertThat(fallback.suggestedUseCase()).isEqualTo("UC-P04");
+    }
+
+    @Test
+    void failsClosedAndNeverQueriesTripsWhenOptionalFiltersOrUnsupportedCriteriaMalformed() {
+        when(llmGateway.generateText(any(), any(), any())).thenReturn(
+                new LlmGenerationResult(
+                        """
+                        {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"Demo Stop A","toStopName":"Demo Stop B","boardingDate":"2026-11-20","earliestBoardingTime":8}
+                        """,
+                        "gemini-flash-lite-latest",
+                        "STOP",
+                        50L),
+                new LlmGenerationResult(
+                        """
+                        {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"Demo Stop A","toStopName":"Demo Stop B","boardingDate":"2026-11-20","vehicleType":[]}
+                        """,
+                        "gemini-flash-lite-latest",
+                        "STOP",
+                        50L),
+                new LlmGenerationResult(
+                        """
+                        {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"Demo Stop A","toStopName":"Demo Stop B","boardingDate":"2026-11-20","unsupportedCriteria":"wifi"}
+                        """,
+                        "gemini-flash-lite-latest",
+                        "STOP",
+                        50L));
+
+        for (int i = 0; i < 3; i++) {
+            TripRecommendationOutcome outcome = service.recommend(
+                    "Tìm xe từ Demo Stop A đi Demo Stop B hôm nay", "session:malformed-" + i);
+            assertThat(outcome).isInstanceOf(TripRecommendationOutcome.Fallback.class);
+            var fallback = (TripRecommendationOutcome.Fallback) outcome;
+            assertThat(fallback.httpStatus()).isEqualTo(503);
+            assertThat(fallback.code()).isEqualTo("AI_SERVICE_UNAVAILABLE");
+        }
+
+        verify(tripQueryPort, never()).findSellableTrips(any(), anyInt());
     }
 }

@@ -98,4 +98,68 @@ class TripCriteriaDraftParserTest {
                     });
         }
     }
+
+    @Test
+    void failsClosedWhenOptionalStringFieldsHaveWrongType() {
+        String[] malformedOptionalPayloads = {
+                """
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"A","toStopName":"B","boardingDate":"2026-11-20","earliestBoardingTime":8}
+                """,
+                """
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"A","toStopName":"B","boardingDate":"2026-11-20","latestBoardingTime":true}
+                """,
+                """
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"A","toStopName":"B","boardingDate":"2026-11-20","vehicleType":[]}
+                """,
+                """
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":123,"toStopName":"B","boardingDate":"2026-11-20"}
+                """,
+                """
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"A","toStopName":{},"boardingDate":"2026-11-20"}
+                """,
+                """
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"A","toStopName":"B","boardingDate":20261120}
+                """,
+                """
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"A","toStopName":"B","boardingDate":"2026-11-20","clarificationNote":["note"]}
+                """
+        };
+
+        for (String payload : malformedOptionalPayloads) {
+            assertThatThrownBy(() -> parser.parse(payload))
+                    .isInstanceOfSatisfying(AiProviderAccessException.class, ex -> {
+                        assertThat(ex.errorCode()).isEqualTo(AiAccessErrorCode.PROVIDER_INVALID_RESPONSE);
+                        assertThat(ex.upstreamStatus()).isEqualTo("INVALID_FIELD_TYPE");
+                    });
+        }
+    }
+
+    @Test
+    void failsClosedWhenUnsupportedCriteriaIsNotArrayOfStrings() {
+        String[] malformedUnsupportedPayloads = {
+                """
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"A","toStopName":"B","boardingDate":"2026-11-20","unsupportedCriteria":"wifi"}
+                """,
+                """
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"A","toStopName":"B","boardingDate":"2026-11-20","unsupportedCriteria":123}
+                """,
+                """
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"A","toStopName":"B","boardingDate":"2026-11-20","unsupportedCriteria":{"wifi":true}}
+                """,
+                """
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"A","toStopName":"B","boardingDate":"2026-11-20","unsupportedCriteria":[123]}
+                """,
+                """
+                {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"A","toStopName":"B","boardingDate":"2026-11-20","unsupportedCriteria":[null]}
+                """
+        };
+
+        for (String payload : malformedUnsupportedPayloads) {
+            assertThatThrownBy(() -> parser.parse(payload))
+                    .isInstanceOfSatisfying(AiProviderAccessException.class, ex -> {
+                        assertThat(ex.errorCode()).isEqualTo(AiAccessErrorCode.PROVIDER_INVALID_RESPONSE);
+                        assertThat(ex.upstreamStatus()).isEqualTo("INVALID_UNSUPPORTED_CRITERIA_TYPE");
+                    });
+        }
+    }
 }

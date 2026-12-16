@@ -4,6 +4,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -95,6 +97,11 @@ public class AiConfiguration {
         return new TripCriteriaValidator();
     }
 
+    @Bean(name = "aiTripQueryExecutor", destroyMethod = "shutdownNow")
+    ExecutorService aiTripQueryExecutor() {
+        return Executors.newVirtualThreadPerTaskExecutor();
+    }
+
     @Bean
     TripRecommendationService tripRecommendationService(
             AiRequestLimiter requestLimiter,
@@ -105,7 +112,8 @@ public class AiConfiguration {
             TripCriteriaValidator criteriaValidator,
             TripQueryPort tripQueryPort,
             AiProperties properties,
-            @Qualifier("aiClock") Clock clock) {
+            @Qualifier("aiClock") Clock clock,
+            @Qualifier("aiTripQueryExecutor") ExecutorService tripQueryExecutor) {
         return new TripRecommendationService(
                 requestLimiter,
                 inputSanitizer,
@@ -115,6 +123,7 @@ public class AiConfiguration {
                 criteriaValidator,
                 tripQueryPort,
                 properties.timeout(),
-                clock);
+                clock,
+                tripQueryExecutor);
     }
 }

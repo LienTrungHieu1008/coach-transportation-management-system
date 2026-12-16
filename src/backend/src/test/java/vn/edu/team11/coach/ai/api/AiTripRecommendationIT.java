@@ -6,6 +6,7 @@ import java.util.Map;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,7 +18,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.transaction.annotation.Transactional;
 
 import vn.edu.team11.coach.ai.application.AiAccessErrorCode;
 import vn.edu.team11.coach.ai.application.AiProviderAccessException;
@@ -43,8 +43,7 @@ import static vn.edu.team11.coach.trip.TripSearchTestData.NOW;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Transactional
-@Sql("/fixtures/trip_demo.sql")
+@Sql(scripts = "/fixtures/trip_demo.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
 class AiTripRecommendationIT {
 
     @Autowired
@@ -77,6 +76,12 @@ class AiTripRecommendationIT {
         when(tripSearchClock.instant()).thenReturn(NOW);
         when(tripDetailsClock.instant()).thenReturn(NOW);
         when(aiClock.instant()).thenReturn(NOW);
+    }
+
+    @AfterEach
+    void tearDown() {
+        jdbcTemplate.execute(
+                "TRUNCATE TABLE leg_fare, trip_stop, trip, schedule, physical_seat, vehicle, route_stop, stop, route CASCADE");
     }
 
     private CsrfSession startAnonymousSession() throws Exception {

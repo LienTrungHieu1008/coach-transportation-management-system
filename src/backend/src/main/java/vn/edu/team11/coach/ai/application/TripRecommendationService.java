@@ -8,6 +8,13 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.Supplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,6 +48,7 @@ public final class TripRecommendationService {
     private final TripQueryPort tripQueryPort;
     private final Duration requestBudget;
     private final Clock clock;
+    private final ExecutorService tripQueryExecutor;
 
     public TripRecommendationService(
             AiRequestLimiter requestLimiter,
@@ -52,6 +60,30 @@ public final class TripRecommendationService {
             TripQueryPort tripQueryPort,
             Duration requestBudget,
             Clock clock) {
+        this(
+                requestLimiter,
+                inputSanitizer,
+                llmGateway,
+                promptBuilder,
+                draftParser,
+                criteriaValidator,
+                tripQueryPort,
+                requestBudget,
+                clock,
+                Executors.newVirtualThreadPerTaskExecutor());
+    }
+
+    public TripRecommendationService(
+            AiRequestLimiter requestLimiter,
+            InputSanitizer inputSanitizer,
+            LlmGateway llmGateway,
+            TripRecommendationPromptBuilder promptBuilder,
+            TripCriteriaDraftParser draftParser,
+            TripCriteriaValidator criteriaValidator,
+            TripQueryPort tripQueryPort,
+            Duration requestBudget,
+            Clock clock,
+            ExecutorService tripQueryExecutor) {
         this.requestLimiter = Objects.requireNonNull(requestLimiter, "requestLimiter must not be null");
         this.inputSanitizer = Objects.requireNonNull(inputSanitizer, "inputSanitizer must not be null");
         this.llmGateway = Objects.requireNonNull(llmGateway, "llmGateway must not be null");
@@ -61,6 +93,7 @@ public final class TripRecommendationService {
         this.tripQueryPort = Objects.requireNonNull(tripQueryPort, "tripQueryPort must not be null");
         this.requestBudget = Objects.requireNonNull(requestBudget, "requestBudget must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
+        this.tripQueryExecutor = Objects.requireNonNull(tripQueryExecutor, "tripQueryExecutor must not be null");
     }
 
     public TripRecommendationOutcome recommend(String rawMessage, String principalKey) {
@@ -98,16 +131,21 @@ public final class TripRecommendationService {
         }
         SafeInputResult.Accepted accepted = (SafeInputResult.Accepted) sanitized;
 
-        // 3. Load public Trip catalog (active Stops and active Vehicle types).
+        // 3. Load public Trip catalog (active Stops and active Vehicle types) within remaining deadline.
         TripSearchCatalog catalog;
         try {
-            catalog = tripQueryPort.getSearchCatalog();
+            catalog = executeWithinDeadline(tripQueryPort::getSearchCatalog, deadline);
+        } catch (DeadlineExceededException ex) {
+            return timeoutFallback(requestId);
         } catch (TripQueryException ex) {
+            if (isDeadlineExceeded(deadline)) {
+                return timeoutFallback(requestId);
+            }
             LOG.warn("Trip catalog read failed for requestId={}: code={}", requestId, ex.getCode());
             return tripDataUnavailableFallback(requestId);
         }
 
-        if (!clock.instant().isBefore(deadline)) {
+        if (isDeadlineExceeded(deadline)) {
             return timeoutFallback(requestId);
         }
 
@@ -119,10 +157,13 @@ public final class TripRecommendationService {
             LlmGenerationResult llmResult = llmGateway.generateText(systemInstruction, accepted.input(), deadline);
             draft = draftParser.parse(llmResult.text());
         } catch (AiProviderAccessException ex) {
+            if (ex.errorCode() != AiAccessErrorCode.PROVIDER_QUOTA_EXCEEDED && isDeadlineExceeded(deadline)) {
+                return timeoutFallback(requestId);
+            }
             return mapProviderFailure(requestId, ex);
         }
 
-        if (!clock.instant().isBefore(deadline)) {
+        if (isDeadlineExceeded(deadline)) {
             return timeoutFallback(requestId);
         }
 
@@ -141,15 +182,22 @@ public final class TripRecommendationService {
 
         CriteriaValidationResult.Valid valid = (CriteriaValidationResult.Valid) validation;
 
-        // 6. Query real sellable trips from Trip & Operations via TripQueryPort (max 5).
+        // 6. Query real sellable trips from Trip & Operations via TripQueryPort (max 5) within remaining deadline.
         List<SellableTrip> trips;
         try {
-            trips = tripQueryPort.findSellableTrips(valid.criteria(), MAX_RESULTS);
+            trips = executeWithinDeadline(
+                    () -> tripQueryPort.findSellableTrips(valid.criteria(), MAX_RESULTS),
+                    deadline);
+        } catch (DeadlineExceededException ex) {
+            return timeoutFallback(requestId);
         } catch (TripQueryException ex) {
+            if (isDeadlineExceeded(deadline)) {
+                return timeoutFallback(requestId);
+            }
             return mapTripQueryFailure(requestId, ex, valid.summary());
         }
 
-        if (!clock.instant().isBefore(deadline)) {
+        if (isDeadlineExceeded(deadline)) {
             return timeoutFallback(requestId);
         }
 
@@ -170,6 +218,55 @@ public final class TripRecommendationService {
                 valid.summary(),
                 trips,
                 null);
+    }
+
+    private <T> T executeWithinDeadline(Supplier<T> queryAction, Instant deadline) throws DeadlineExceededException {
+        Duration remaining = Duration.between(clock.instant(), deadline);
+        if (remaining.isNegative() || remaining.isZero()) {
+            throw new DeadlineExceededException();
+        }
+        Future<T> future = tripQueryExecutor.submit(queryAction::get);
+        try {
+            return future.get(remaining.toNanos(), TimeUnit.NANOSECONDS);
+        } catch (TimeoutException ex) {
+            future.cancel(true);
+            throw new DeadlineExceededException();
+        } catch (InterruptedException ex) {
+            future.cancel(true);
+            Thread.currentThread().interrupt();
+            if (isDeadlineExceeded(deadline)) {
+                throw new DeadlineExceededException();
+            }
+            throw new TripQueryException(
+                    TripQueryErrorCode.TRIP_DATA_UNAVAILABLE,
+                    "Trip query was interrupted.",
+                    ex);
+        } catch (ExecutionException ex) {
+            if (isDeadlineExceeded(deadline)) {
+                throw new DeadlineExceededException();
+            }
+            Throwable cause = ex.getCause();
+            if (cause instanceof TripQueryException tripQueryException) {
+                throw tripQueryException;
+            }
+            if (cause instanceof RuntimeException runtimeException) {
+                throw runtimeException;
+            }
+            if (cause instanceof Error error) {
+                throw error;
+            }
+            throw new TripQueryException(
+                    TripQueryErrorCode.TRIP_DATA_UNAVAILABLE,
+                    "Trip query failed unexpectedly.",
+                    cause);
+        }
+    }
+
+    private boolean isDeadlineExceeded(Instant deadline) {
+        return !clock.instant().isBefore(deadline);
+    }
+
+    private static final class DeadlineExceededException extends Exception {
     }
 
     private static TripRecommendationOutcome.Fallback mapProviderFailure(
