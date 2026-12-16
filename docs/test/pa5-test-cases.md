@@ -149,79 +149,83 @@ Các ca sau cần PostgreSQL IT thật, không thay cho ca chạy tay ở trên.
 
 ## 4. Bảng theo dõi kết quả
 
-Mỗi ca một dòng (góp ý Phương). Mặc định **Not Run**; owner điền sau khi chạy trên bản tích hợp. `Pass (API)` =
-đã chạy qua API thật trên bản tích hợp, phần UI của ca chưa kiểm tay. Tổng hợp ở `docs/test/pa5-test-report.md`
-(CTMS-35, PR #57). Lỗi mới: chưa có.
+Mỗi ca một dòng. `Pass (API)` = chạy qua API thật trên bản tích hợp, phần giao diện ghi trong Expected chưa kiểm tay.
+`Blocked` = UC chưa có trên `main`, ghi rõ phụ thuộc. Lượt chạy: `main` `02d525e`, 16/12/2026, stack Compose dùng một lần,
+fixture PA4 + Booking + PA5; tài khoản tạo qua API đăng ký P01, role Staff/Administrator gán trực tiếp trong DB thử vì
+sản phẩm không có màn hình cấp role. Runner và log: `docs/test/evidence/pa5-tc5-main/`. Tổng hợp ở
+`docs/test/pa5-test-report.md` (CTMS-35, PR #57). Lỗi mới: chưa có.
+
+**Tổng: 70 ca — Blocked: 38, Pass: 15, Pass (API): 17.**
 
 | ID | Owner | Commit chạy | Actual Result | Status | Tester | Tested Date | Evidence / Bug |
 |---|---|---|---|---|---|---|---|
-| TC5-P01-01 | Trung Hiếu | | | Not Run | | | |
-| TC5-P01-02 | Trung Hiếu | | | Not Run | | | |
-| TC5-P01-03 | Trung Hiếu | | | Not Run | | | |
-| TC5-P02-01 | Trung Hiếu | | | Not Run | | | |
-| TC5-P02-02 | Trung Hiếu | | | Not Run | | | |
-| TC5-P02-03 | Trung Hiếu | | | Not Run | | | |
-| TC5-P02-04 | Trung Hiếu | | | Not Run | | | |
-| TC5-P03-01 | Trung Hiếu | | | Not Run | | | |
-| TC5-P03-02 | Trung Hiếu | | | Not Run | | | |
-| TC5-P03-03 | Trung Hiếu | | | Not Run | | | |
-| TC5-P04-01 | Phương | `1b72532` | 200, 4 chuyến 501–504, giá 225.000/210.000/325.000/265.000, nhãn DEMO ONLY | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) |
-| TC5-P04-02 | Phương | `1b72532` | Ngày D: 501–503; D+1: chỉ 504 lên 00:30, cutoff D 22:00 | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) |
-| TC5-P04-03 | Phương | `1b72532` | 422 `INVALID_SEGMENT`; thông báo UI tiếng Việt đã kiểm bằng Katalon KAT-P04-03 (dữ liệu PA4) | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) |
-| TC5-P04-04 | Phương | `1b72532` | Trip Cancelled/Departed/Completed bị loại; thiếu fare → 503 `TRIP_DATA_UNAVAILABLE`. Đúng mốc cutoff chỉ có test tự động (CI `1b72532`) | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) |
-| TC5-P05-01 | Phương | `1b72532` | 200, 4 Stop, leg 70.000/55.000/100.000, tổng 225.000, `allowed=true` | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) |
-| TC5-P05-02 | Phương | `1b72532` | Lên D+1 00:30, giá 185.000, `bookingClosesAt` D 22:00 | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) |
-| TC5-P05-03 | Phương | `1b72532` | Trip lạ 404 `TRIP_NOT_FOUND`; đảo Segment 422 `INVALID_SEGMENT` | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) |
-| TC5-P05-04 | Phương | `1b72532` | `description=null`; thiếu fare B→C → `allowed=false` + `ESSENTIAL_DATA_INCOMPLETE`, giá A→B vẫn 100.000; Trip không Scheduled → `TRIP_NOT_SCHEDULED` | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) |
-| TC5-P07-01 | Huy | `1b72532` | Sức chứa 29/45/16/34, 124 ID ghế khác nhau; giao diện 2 tầng giường chưa kiểm | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) |
-| TC5-P07-02 | Huy | | | Not Run | | | Cần tạo hold P08 trên Trip PA5 501 |
-| TC5-P07-03 | Huy | `1b72532` | Fixture PA4: hold B2 UNAVAILABLE có `expiresAt` trước hạn, FREE sau hạn (cleanup tắt). Chu kỳ refresh UI chưa đo | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) |
-| TC5-P06-01 | Huy | | | Not Run | | | |
-| TC5-P06-02 | Huy | | | Not Run | | | |
-| TC5-P06-03 | Huy | | | Not Run | | | |
-| TC5-P08-01 | Huy | | | Not Run | | | |
-| TC5-P08-02 | Huy | | | Not Run | | | |
-| TC5-P08-03 | Huy | | | Not Run | | | |
-| TC5-P08-04 | Huy | | | Not Run | | | |
-| TC5-P09-01 | Huy | | | Not Run | | | |
-| TC5-P09-02 | Huy | | | Not Run | | | |
-| TC5-P09-03 | Huy | | | Not Run | | | |
-| TC5-P10-01 | Huy | | | Not Run | | | |
-| TC5-P10-02 | Huy | | | Not Run | | | |
-| TC5-P10-03 | Huy | | | Not Run | | | |
-| TC5-P11-01 | Hoàng | | | Not Run | | | |
-| TC5-P11-02 | Hoàng | | | Not Run | | | |
-| TC5-P11-03 | Hoàng | | | Not Run | | | |
-| TC5-P12-01 | Hoàng | | | Not Run | | | |
-| TC5-P12-02 | Hoàng | | | Not Run | | | |
-| TC5-P12-03 | Hoàng | | | Not Run | | | |
-| TC5-P12-04 | Hoàng | | | Not Run | | | |
-| TC5-S01-01 | Phương | | | Not Run | | | |
-| TC5-S01-02 | Phương | | | Not Run | | | |
-| TC5-S01-03 | Phương | | | Not Run | | | |
-| TC5-S02-01 | Đức Hiếu | | | Not Run | | | Not Run (chạy tay). Test tự động trên integration #56: `StaffCheckInPostgresIT` 7/7, unit/IT 474/537 Pass; chờ P09 (#39) vào `main` |
-| TC5-S02-02 | Đức Hiếu | | | Not Run | | | Not Run (chạy tay). Test tự động trên integration #56: `StaffCheckInPostgresIT` 7/7, unit/IT 474/537 Pass; chờ P09 (#39) vào `main` |
-| TC5-S02-03 | Đức Hiếu | | | Not Run | | | Not Run (chạy tay). Test tự động trên integration #56: `StaffCheckInPostgresIT` 7/7, unit/IT 474/537 Pass; chờ P09 (#39) vào `main` |
-| TC5-S02-04 | Đức Hiếu | | | Not Run | | | Not Run (chạy tay). Test tự động trên integration #56: `StaffCheckInPostgresIT` 7/7, unit/IT 474/537 Pass; chờ P09 (#39) vào `main` |
-| TC5-S03-01 | Đức Hiếu | | | Not Run | | | Not Run (chạy tay). Test tự động trên integration #56: `StaffCheckInPostgresIT` 7/7, unit/IT 474/537 Pass; chờ P09 (#39) vào `main` |
-| TC5-S03-02 | Đức Hiếu | | | Not Run | | | Not Run (chạy tay). Test tự động trên integration #56: `StaffCheckInPostgresIT` 7/7, unit/IT 474/537 Pass; chờ P09 (#39) vào `main` |
-| TC5-S03-03 | Đức Hiếu | | | Not Run | | | Not Run (chạy tay). Test tự động trên integration #56: `StaffCheckInPostgresIT` 7/7, unit/IT 474/537 Pass; chờ P09 (#39) vào `main` |
-| TC5-S03-04 | Đức Hiếu | | | Not Run | | | Not Run (chạy tay). Test tự động trên integration #56: `StaffCheckInPostgresIT` 7/7, unit/IT 474/537 Pass; chờ P09 (#39) vào `main` |
-| TC5-S03-05 | Đức Hiếu | | | Not Run | | | Not Run (chạy tay). Test tự động trên integration #56: `StaffCheckInPostgresIT` 7/7, unit/IT 474/537 Pass; chờ P09 (#39) vào `main` |
-| TC5-C01-01 | Đức Hiếu | | | Not Run | | | Not Run (chạy tay). Test tự động trên integration #56: `StaffCheckInPostgresIT` 7/7, unit/IT 474/537 Pass; chờ P09 (#39) vào `main` |
-| TC5-S04-01 | Trung Hiếu | | | Not Run | | | |
-| TC5-S04-02 | Trung Hiếu | | | Not Run | | | |
-| TC5-S04-03 | Trung Hiếu | | | Not Run | | | |
-| TC5-A01-01 | Phương | | | Not Run | | | |
-| TC5-A01-02 | Phương | | | Not Run | | | |
-| TC5-A01-03 | Phương | | | Not Run | | | |
-| TC5-A02-01 | Phương | | | Not Run | | | |
-| TC5-A02-02 | Phương | | | Not Run | | | |
-| TC5-A02-03 | Phương | | | Not Run | | | |
-| TC5-A02-04 | Phương | | | Not Run | | | |
-| TC5-A03-01 | Phương | | | Not Run | | | |
-| TC5-A03-02 | Phương | | | Not Run | | | |
-| TC5-A03-03 | Phương | | | Not Run | | | |
-| TC5-A04-01 | Trung Hiếu | | | Not Run | | | |
-| TC5-A04-02 | Trung Hiếu | | | Not Run | | | |
-| TC5-A04-03 | Trung Hiếu | | | Not Run | | | |
+| TC5-P01-01 | Trung Hiếu | `02d525e` | register 201; DB ['PASSENGER', 'ACTIVE', '$2a$']; no session created (GET session 401) | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
+| TC5-P01-02 | Trung Hiếu | `02d525e` | 409 EMAIL_ALREADY_REGISTERED; original account unchanged | Pass | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
+| TC5-P01-03 | Trung Hiếu | `02d525e` | invalid inputs [(400, 'INVALID_REGISTRATION_INPUT', ['fullName']), (400, 'INVALID_REGISTRATION_INPUT', ['confirmPassword']), (400, 'INVALID_REGISTRATION_INPUT', ['email'])]; accounts created by invalid inputs=0; body with role=ADMINISTRATOR → 201, role stored=PASSENGER | Pass | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
+| TC5-P02-01 | Trung Hiếu | `02d525e` | session restore [(200, 'PASSENGER'), (200, 'STAFF'), (200, 'ADMINISTRATOR')] | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
+| TC5-P02-02 | Trung Hiếu | `02d525e` | wrong pw / unknown email / DISABLED → [(401, 'LOGIN_FAILED'), (401, 'LOGIN_FAILED'), (401, 'LOGIN_FAILED')] (same code, no disclosure) | Pass | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
+| TC5-P02-03 | Trung Hiếu | `02d525e` | 5 wrong → [401, 401, 401, 401, 429]; correct password during restriction → 429 Retry-After=300; after restriction → 200; next wrong after success → 401 (counter reset, not locked) | Pass | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
+| TC5-P02-04 | Trung Hiếu | `02d525e` | Passenger idle 29:55 → 200, 30:01 → 401; Staff idle 14:55 → 200, 15:01 → 401 (one session per boundary) | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
+| TC5-P03-01 | Trung Hiếu | `02d525e` | logout 204; replay old cookie GET session 401 | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
+| TC5-P03-02 | Trung Hiếu | `02d525e` | before logout Pending/2026-12-16 15:22:55.058176+00; after re-login Pending/2026-12-16 15:22:55.058176+00; no new hold | Pass | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
+| TC5-P03-03 | Trung Hiếu | `02d525e` | POST with old cookie+CSRF → 403 CSRF_INVALID | Pass | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
+| TC5-P04-01 | Phương | `02d525e` | 200, 4 chuyến 501–504, giá 225.000/210.000/325.000/265.000, nhãn DEMO ONLY | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) và `pa5-tc5-main/regression-*` |
+| TC5-P04-02 | Phương | `02d525e` | Ngày D: 501–503; D+1: chỉ 504 lên 00:30, cutoff D 22:00 | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) và `pa5-tc5-main/regression-*` |
+| TC5-P04-03 | Phương | `02d525e` | 422 `INVALID_SEGMENT`; thông báo UI tiếng Việt kiểm bằng Katalon KAT-P04-03 (dữ liệu PA4) | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) và `pa5-tc5-main/regression-*` |
+| TC5-P04-04 | Phương | `02d525e` | Trip Cancelled/Departed/Completed bị loại; thiếu fare → 503 `TRIP_DATA_UNAVAILABLE`. Đúng mốc cutoff chỉ có test tự động trong CI | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) và `pa5-tc5-main/regression-*` |
+| TC5-P05-01 | Phương | `02d525e` | 200, 4 Stop, leg 70.000/55.000/100.000, tổng 225.000, `allowed=true` | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) và `pa5-tc5-main/regression-*` |
+| TC5-P05-02 | Phương | `02d525e` | Lên D+1 00:30, giá 185.000, `bookingClosesAt` D 22:00 | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) và `pa5-tc5-main/regression-*` |
+| TC5-P05-03 | Phương | `02d525e` | Trip lạ 404 `TRIP_NOT_FOUND`; đảo Segment 422 `INVALID_SEGMENT` | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) và `pa5-tc5-main/regression-*` |
+| TC5-P05-04 | Phương | `02d525e` | `description=null`; thiếu fare B→C → `allowed=false` + `ESSENTIAL_DATA_INCOMPLETE`, giá A→B vẫn 100.000; Trip không Scheduled → `TRIP_NOT_SCHEDULED` | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) và `pa5-tc5-main/regression-*` |
+| TC5-P07-01 | Huy | `02d525e` | Sức chứa 29/45/16/34, 124 ID ghế khác nhau; giao diện 2 tầng giường chưa kiểm | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) và `pa5-tc5-main/regression-*` |
+| TC5-P07-02 | Huy | `02d525e` | hold Stop0→1 on seat S01: Stop0→1 UNAVAILABLE, Stop1→2 FREE | Pass | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
+| TC5-P07-03 | Huy | `02d525e` | Fixture PA4: hold B2 UNAVAILABLE có `expiresAt` trước hạn, FREE sau hạn (cleanup tắt). Chu kỳ refresh UI chưa đo | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) và `pa5-tc5-main/regression-*` |
+| TC5-P06-01 | Huy | | | Blocked | | | P06 (#40) chưa merge vào main |
+| TC5-P06-02 | Huy | | | Blocked | | | P06 (#40) chưa merge vào main |
+| TC5-P06-03 | Huy | | | Blocked | | | P06 (#40) chưa merge vào main |
+| TC5-P08-01 | Huy | `02d525e` | preview 200 total=140000 DB unchanged=True; confirm 201 Pending BK-1232A5502ACB4631B0DE3C0C7A7272CE expiresAt-serverTime=10m:True; P07 seats 1,2 UNAVAILABLE | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
+| TC5-P08-02 | Huy | `02d525e` | {'0 ghế': (422, 'INVALID_SELECTION'), '7 ghế': (422, 'INVALID_SELECTION'), 'trùng ghế': (422, 'INVALID_SELECTION'), 'thiếu tên': (422, 'INVALID_SELECTION'), 'ghế xe khác (502)': (422, 'SEAT_NOT_IN_LAYOUT')}; anonymous 401; Staff 403; no Booking/hold written | Pass | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
+| TC5-P08-03 | Huy | `02d525e` | concurrent same seat Stop0→2: [(201, 'created'), (409, 'SEAT_CONFLICT')]; stale expectedTotal → 409 PRICE_CHANGED | Pass | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
+| TC5-P08-04 | Huy | `02d525e` | resend same key/body → 201 same bookingId=True same expiresAt=True; DB bookings=1; same key other body → 409 IDEMPOTENCY_CONFLICT | Pass | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
+| TC5-P09-01 | Huy | | | Blocked | | | P09 (#39) chưa merge vào main |
+| TC5-P09-02 | Huy | | | Blocked | | | P09 (#39) chưa merge vào main |
+| TC5-P09-03 | Huy | | | Blocked | | | P09 (#39) chưa merge vào main |
+| TC5-P10-01 | Huy | | | Blocked | | | P10 (#41) chưa merge vào main |
+| TC5-P10-02 | Huy | | | Blocked | | | P10 (#41) chưa merge vào main |
+| TC5-P10-03 | Huy | | | Blocked | | | P10 (#41) chưa merge vào main |
+| TC5-P11-01 | Hoàng | | | Blocked | | | P11 (#45, Draft) chưa merge vào main |
+| TC5-P11-02 | Hoàng | | | Blocked | | | P11 (#45, Draft) chưa merge vào main |
+| TC5-P11-03 | Hoàng | | | Blocked | | | P11 (#45, Draft) chưa merge vào main |
+| TC5-P12-01 | Hoàng | | | Blocked | | | P12 (#47) chưa merge vào main |
+| TC5-P12-02 | Hoàng | | | Blocked | | | P12 (#47) chưa merge vào main |
+| TC5-P12-03 | Hoàng | | | Blocked | | | P12 (#47) chưa merge vào main |
+| TC5-P12-04 | Hoàng | | | Blocked | | | P12 (#47) chưa merge vào main |
+| TC5-S01-01 | Phương | | | Blocked | | | S01 (#35) chưa merge vào main |
+| TC5-S01-02 | Phương | | | Blocked | | | S01 (#35) chưa merge vào main |
+| TC5-S01-03 | Phương | | | Blocked | | | S01 (#35) chưa merge vào main |
+| TC5-S02-01 | Đức Hiếu | | | Blocked | | | S02 nằm ở #27/#56, chờ P09 (#39) merge |
+| TC5-S02-02 | Đức Hiếu | | | Blocked | | | S02 nằm ở #27/#56, chờ P09 (#39) merge |
+| TC5-S02-03 | Đức Hiếu | | | Blocked | | | S02 nằm ở #27/#56, chờ P09 (#39) merge |
+| TC5-S02-04 | Đức Hiếu | | | Blocked | | | S02 nằm ở #27/#56, chờ P09 (#39) merge |
+| TC5-S03-01 | Đức Hiếu | | | Blocked | | | S03 nằm ở #27/#56, chờ P09 (#39) merge |
+| TC5-S03-02 | Đức Hiếu | | | Blocked | | | S03 nằm ở #27/#56, chờ P09 (#39) merge |
+| TC5-S03-03 | Đức Hiếu | | | Blocked | | | S03 nằm ở #27/#56, chờ P09 (#39) merge |
+| TC5-S03-04 | Đức Hiếu | | | Blocked | | | S03 nằm ở #27/#56, chờ P09 (#39) merge |
+| TC5-S03-05 | Đức Hiếu | | | Blocked | | | S03 nằm ở #27/#56, chờ P09 (#39) merge |
+| TC5-C01-01 | Đức Hiếu | | | Blocked | | | C01 nằm ở #27/#56, chờ P09 (#39) merge |
+| TC5-S04-01 | Trung Hiếu | | | Blocked | | | S04 (#49/#52, Draft) chưa merge vào main |
+| TC5-S04-02 | Trung Hiếu | | | Blocked | | | S04 (#49/#52, Draft) chưa merge vào main |
+| TC5-S04-03 | Trung Hiếu | | | Blocked | | | S04 (#49/#52, Draft) chưa merge vào main |
+| TC5-A01-01 | Phương | `02d525e` | catalog {'SEATED_29': 29, 'SEATED_45': 45, 'LIMO_16': 16, 'SLEEPER_34': 34}; created {tpl: (status, seats, plate)} = {'LIMO_16': (201, 16, '99Q-795.00'), 'SEATED_29': (201, 29, '99Q-795.11'), 'SEATED_45': (201, 45, '99Q-795.22'), 'SLEEPER_34': (201, 34, '99Q-795.33')}; anonymous 401; Passenger 403 | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
+| TC5-A01-02 | Phương | `02d525e` | duplicate plate (other case/space) → 409 VEHICLE_LICENSE_PLATE_CONFLICT; server-owned capacity → 400 INVALID_REQUEST; unknown template → 422 INVALID_VEHICLE_TEMPLATE | Pass | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
+| TC5-A01-03 | Phương | `02d525e` | assigned vehicle: structural PATCH 409 VEHICLE_LAYOUT_IMMUTABLE, DELETE 409 VEHICLE_REFERENCED; deactivate 200, layout/seat IDs stable=True; new hold on its Trip → 409 TRIP_NOT_BOOKABLE; existing Booking still Pending; delete never-used vehicle → 204 | Pass | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
+| TC5-A02-01 | Phương | `02d525e` | stops [201, 201]; route 201 orders [0, 1] | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
+| TC5-A02-02 | Phương | `02d525e` | 1 stop 422 INVALID_STOPIDS; repeated stop 422 INVALID_STOPIDS; duplicate code 409 ROUTE_CODE_CONFLICT | Pass | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
+| TC5-A02-03 | Phương | `02d525e` | PA5 route used by Trips: reorder 409 ROUTE_ALREADY_ASSIGNED; delete 409 ROUTE_ALREADY_ASSIGNED | Pass | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
+| TC5-A02-04 | Phương | `02d525e` | everUsed=True; rename 409 STOP_ALREADY_USED; delete 409 STOP_ALREADY_USED; set inactive 200 | Pass | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
+| TC5-A03-01 | Phương | | | Blocked | | | A03 (#55) chưa merge vào main |
+| TC5-A03-02 | Phương | | | Blocked | | | A03 (#55) chưa merge vào main |
+| TC5-A03-03 | Phương | | | Blocked | | | A03 (#55) chưa merge vào main |
+| TC5-A04-01 | Trung Hiếu | | | Blocked | | | A04 (CTMS-14) chưa có PR |
+| TC5-A04-02 | Trung Hiếu | | | Blocked | | | A04 (CTMS-14) chưa có PR |
+| TC5-A04-03 | Trung Hiếu | | | Blocked | | | A04 (CTMS-14) chưa có PR |
