@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { AdminRouteStopPage } from './features/admin/AdminRouteStopPage'
 import { AuthSlotPage } from './features/auth/AuthSlotPage'
 import { RegistrationPage } from './features/auth/RegistrationPage'
 import { BookingHoldHandoffPage } from './features/booking/BookingHoldHandoffPage'
@@ -194,6 +195,10 @@ function AppShell() {
               Quản trị
             </button>
           )}
+          {session.hasRole('ADMINISTRATOR') && (
+            <button type="button" className={effectiveRoute === 'admin-routes' ? 'nav-active' : undefined}
+              onClick={() => navigation.navigate('admin-routes')}>Tuyến và trạm</button>
+          )}
         </nav>
         <div className="session-controls">
           <span className="role-label">
@@ -315,6 +320,11 @@ function AppShell() {
         {effectiveRoute === 'admin-dashboard' && (
           <RouteGuard allowedRoles={['ADMINISTRATOR']} returnToRoute="admin-dashboard">
             <FeatureSlotPage routeId="admin-dashboard" />
+          </RouteGuard>
+        )}
+        {effectiveRoute === 'admin-routes' && (
+          <RouteGuard allowedRoles={['ADMINISTRATOR']} returnToRoute="admin-routes">
+            <AdminRouteStopPage />
           </RouteGuard>
         )}
         {effectiveRoute === 'ai-assistant' && <FeatureSlotPage routeId="ai-assistant" />}

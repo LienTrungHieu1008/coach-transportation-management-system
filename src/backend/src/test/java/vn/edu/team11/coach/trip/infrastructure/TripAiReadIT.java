@@ -41,9 +41,14 @@ class TripAiReadIT {
         UUID activeOnInactiveRoute = UUID.randomUUID();
         UUID inactiveRoute = UUID.randomUUID();
         UUID inactiveVehicle = UUID.randomUUID();
-        jdbc.update("INSERT INTO stop(stop_id, stop_name, address, is_active) VALUES (?, 'Inactive served', 'Test', false)",
+        jdbc.update("INSERT INTO stop(stop_id, stop_name, address, is_active) VALUES (?, 'Inactive served', 'Test', true)",
                 inactiveServed);
-        jdbc.update("INSERT INTO route_stop(route_id, stop_id, stop_order) VALUES (?, ?, 3)", ROUTE, inactiveServed);
+        UUID activeRoute = UUID.randomUUID();
+        jdbc.update("INSERT INTO route(route_id, route_code, route_name) VALUES (?, ?, ?)",
+                activeRoute, "AI-ACTIVE-" + activeRoute, "Active route");
+        jdbc.update("INSERT INTO route_stop(route_id, stop_id, stop_order) VALUES (?, ?, 0), (?, ?, 1)",
+                activeRoute, A, activeRoute, inactiveServed);
+        jdbc.update("UPDATE stop SET is_active = false WHERE stop_id = ?", inactiveServed);
         jdbc.update("INSERT INTO stop(stop_id, stop_name, address, is_active) VALUES (?, 'Active on inactive route', 'Test', true)",
                 activeOnInactiveRoute);
         jdbc.update("INSERT INTO route(route_id, route_code, route_name, is_active) VALUES (?, 'AI-INACTIVE', 'Inactive route', false)",
