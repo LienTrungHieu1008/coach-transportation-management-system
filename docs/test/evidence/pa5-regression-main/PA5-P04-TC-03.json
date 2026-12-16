@@ -1,0 +1,34 @@
+{
+ "url": "/api/v1/trips?fromStopId=21000000-0000-4000-8000-000000000102&toStopId=21000000-0000-4000-8000-000000000104&boardingDate=2026-12-18",
+ "status": 200,
+ "cacheControl": "no-store",
+ "body": {
+  "items": [
+   {
+    "tripId": "21000000-0000-4000-8000-000000000504",
+    "route": {
+     "id": "21000000-0000-4000-8000-000000000001",
+     "name": "DEMO ONLY - Nước Ngầm đến Phủ Lý đến Ninh Bình đến Bắc Vinh"
+    },
+    "fromStop": {
+     "id": "21000000-0000-4000-8000-000000000102",
+     "name": "Bến xe Phủ Lý"
+    },
+    "toStop": {
+     "id": "21000000-0000-4000-8000-000000000104",
+     "name": "Bến xe Bắc Vinh"
+    },
+    "boardingTime": "2026-12-17T17:30:00Z",
+    "alightingTime": "2026-12-17T21:45:00Z",
+    "vehicleType": "DEMO ONLY - Xe giường nằm 34 chỗ",
+    "fareAmountVnd": 185000,
+    "bookingClosesAt": "2026-12-17T15:00:00Z"
+   }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 1,
+  "totalPages": 1,
+  "serverTime": "2026-12-16T14:02:46.838008629Z"
+ }
+}

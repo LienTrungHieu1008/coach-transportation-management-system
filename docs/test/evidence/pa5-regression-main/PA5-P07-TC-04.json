@@ -1,0 +1,10 @@
+{
+ "url": "/api/v1/trips/21000000-0000-4000-8000-000000000501/seat-availability?fromStopId=21000000-0000-4000-8000-000000000104&toStopId=21000000-0000-4000-8000-000000000101",
+ "status": 422,
+ "cacheControl": "no-store",
+ "body": {
+  "code": "INVALID_SEGMENT",
+  "message": "Điểm lên phải đứng trước điểm xuống",
+  "fieldErrors": []
+ }
+}

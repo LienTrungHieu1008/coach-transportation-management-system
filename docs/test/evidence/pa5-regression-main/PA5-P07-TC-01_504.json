@@ -1,0 +1,427 @@
+{
+ "url": "/api/v1/trips/21000000-0000-4000-8000-000000000504/seat-availability?fromStopId=21000000-0000-4000-8000-000000000102&toStopId=21000000-0000-4000-8000-000000000104",
+ "status": 200,
+ "cacheControl": "no-store",
+ "body": {
+  "tripId": "21000000-0000-4000-8000-000000000504",
+  "fromStopId": "21000000-0000-4000-8000-000000000102",
+  "toStopId": "21000000-0000-4000-8000-000000000104",
+  "serverTime": "2026-12-16T14:02:46.952938Z",
+  "bookingClosesAt": "2026-12-17T15:00:00Z",
+  "layout": {
+   "id": "21000000-0000-4000-8000-000000000304",
+   "seats": [
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001091",
+     "label": "L01",
+     "deck": 0,
+     "row": 0,
+     "column": 0
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001092",
+     "label": "L02",
+     "deck": 0,
+     "row": 0,
+     "column": 2
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001093",
+     "label": "L03",
+     "deck": 0,
+     "row": 0,
+     "column": 4
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001094",
+     "label": "L04",
+     "deck": 0,
+     "row": 1,
+     "column": 0
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001095",
+     "label": "L05",
+     "deck": 0,
+     "row": 1,
+     "column": 2
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001096",
+     "label": "L06",
+     "deck": 0,
+     "row": 1,
+     "column": 4
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001097",
+     "label": "L07",
+     "deck": 0,
+     "row": 2,
+     "column": 0
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001098",
+     "label": "L08",
+     "deck": 0,
+     "row": 2,
+     "column": 2
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001099",
+     "label": "L09",
+     "deck": 0,
+     "row": 2,
+     "column": 4
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001100",
+     "label": "L10",
+     "deck": 0,
+     "row": 3,
+     "column": 0
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001101",
+     "label": "L11",
+     "deck": 0,
+     "row": 3,
+     "column": 2
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001102",
+     "label": "L12",
+     "deck": 0,
+     "row": 3,
+     "column": 4
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001103",
+     "label": "L13",
+     "deck": 0,
+     "row": 4,
+     "column": 0
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001104",
+     "label": "L14",
+     "deck": 0,
+     "row": 4,
+     "column": 2
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001105",
+     "label": "L15",
+     "deck": 0,
+     "row": 4,
+     "column": 4
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001106",
+     "label": "L16",
+     "deck": 0,
+     "row": 5,
+     "column": 0
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001107",
+     "label": "L17",
+     "deck": 0,
+     "row": 5,
+     "column": 4
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001108",
+     "label": "U01",
+     "deck": 1,
+     "row": 0,
+     "column": 0
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001109",
+     "label": "U02",
+     "deck": 1,
+     "row": 0,
+     "column": 2
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001110",
+     "label": "U03",
+     "deck": 1,
+     "row": 0,
+     "column": 4
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001111",
+     "label": "U04",
+     "deck": 1,
+     "row": 1,
+     "column": 0
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001112",
+     "label": "U05",
+     "deck": 1,
+     "row": 1,
+     "column": 2
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001113",
+     "label": "U06",
+     "deck": 1,
+     "row": 1,
+     "column": 4
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001114",
+     "label": "U07",
+     "deck": 1,
+     "row": 2,
+     "column": 0
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001115",
+     "label": "U08",
+     "deck": 1,
+     "row": 2,
+     "column": 2
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001116",
+     "label": "U09",
+     "deck": 1,
+     "row": 2,
+     "column": 4
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001117",
+     "label": "U10",
+     "deck": 1,
+     "row": 3,
+     "column": 0
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001118",
+     "label": "U11",
+     "deck": 1,
+     "row": 3,
+     "column": 2
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001119",
+     "label": "U12",
+     "deck": 1,
+     "row": 3,
+     "column": 4
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001120",
+     "label": "U13",
+     "deck": 1,
+     "row": 4,
+     "column": 0
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001121",
+     "label": "U14",
+     "deck": 1,
+     "row": 4,
+     "column": 2
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001122",
+     "label": "U15",
+     "deck": 1,
+     "row": 4,
+     "column": 4
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001123",
+     "label": "U16",
+     "deck": 1,
+     "row": 5,
+     "column": 0
+    },
+    {
+     "physicalSeatId": "21000000-0000-4000-8000-000000001124",
+     "label": "U17",
+     "deck": 1,
+     "row": 5,
+     "column": 4
+    }
+   ]
+  },
+  "seats": [
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001091",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001092",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001093",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001094",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001095",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001096",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001097",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001098",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001099",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001100",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001101",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001102",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001103",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001104",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001105",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001106",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001107",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001108",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001109",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001110",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001111",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001112",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001113",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001114",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001115",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001116",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001117",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001118",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001119",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001120",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001121",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001122",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001123",
+    "status": "FREE",
+    "expiresAt": null
+   },
+   {
+    "physicalSeatId": "21000000-0000-4000-8000-000000001124",
+    "status": "FREE",
+    "expiresAt": null
+   }
+  ]
+ }
+}

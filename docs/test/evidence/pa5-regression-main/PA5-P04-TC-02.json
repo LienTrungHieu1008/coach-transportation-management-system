@@ -1,0 +1,74 @@
+{
+ "url": "/api/v1/trips?fromStopId=21000000-0000-4000-8000-000000000102&toStopId=21000000-0000-4000-8000-000000000104&boardingDate=2026-12-17",
+ "status": 200,
+ "cacheControl": "no-store",
+ "body": {
+  "items": [
+   {
+    "tripId": "21000000-0000-4000-8000-000000000501",
+    "route": {
+     "id": "21000000-0000-4000-8000-000000000001",
+     "name": "DEMO ONLY - Nước Ngầm đến Phủ Lý đến Ninh Bình đến Bắc Vinh"
+    },
+    "fromStop": {
+     "id": "21000000-0000-4000-8000-000000000102",
+     "name": "Bến xe Phủ Lý"
+    },
+    "toStop": {
+     "id": "21000000-0000-4000-8000-000000000104",
+     "name": "Bến xe Bắc Vinh"
+    },
+    "boardingTime": "2026-12-17T01:00:00Z",
+    "alightingTime": "2026-12-17T05:15:00Z",
+    "vehicleType": "DEMO ONLY - Xe ghế ngồi 29 chỗ",
+    "fareAmountVnd": 155000,
+    "bookingClosesAt": "2026-12-16T22:30:00Z"
+   },
+   {
+    "tripId": "21000000-0000-4000-8000-000000000502",
+    "route": {
+     "id": "21000000-0000-4000-8000-000000000001",
+     "name": "DEMO ONLY - Nước Ngầm đến Phủ Lý đến Ninh Bình đến Bắc Vinh"
+    },
+    "fromStop": {
+     "id": "21000000-0000-4000-8000-000000000102",
+     "name": "Bến xe Phủ Lý"
+    },
+    "toStop": {
+     "id": "21000000-0000-4000-8000-000000000104",
+     "name": "Bến xe Bắc Vinh"
+    },
+    "boardingTime": "2026-12-17T04:00:00Z",
+    "alightingTime": "2026-12-17T08:15:00Z",
+    "vehicleType": "DEMO ONLY - Xe ghế ngồi 45 chỗ",
+    "fareAmountVnd": 145000,
+    "bookingClosesAt": "2026-12-17T01:30:00Z"
+   },
+   {
+    "tripId": "21000000-0000-4000-8000-000000000503",
+    "route": {
+     "id": "21000000-0000-4000-8000-000000000001",
+     "name": "DEMO ONLY - Nước Ngầm đến Phủ Lý đến Ninh Bình đến Bắc Vinh"
+    },
+    "fromStop": {
+     "id": "21000000-0000-4000-8000-000000000102",
+     "name": "Bến xe Phủ Lý"
+    },
+    "toStop": {
+     "id": "21000000-0000-4000-8000-000000000104",
+     "name": "Bến xe Bắc Vinh"
+    },
+    "boardingTime": "2026-12-17T08:00:00Z",
+    "alightingTime": "2026-12-17T12:15:00Z",
+    "vehicleType": "DEMO ONLY - Limousine 16 chỗ",
+    "fareAmountVnd": 230000,
+    "bookingClosesAt": "2026-12-17T05:30:00Z"
+   }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 3,
+  "totalPages": 1,
+  "serverTime": "2026-12-16T14:02:46.825037689Z"
+ }
+}
