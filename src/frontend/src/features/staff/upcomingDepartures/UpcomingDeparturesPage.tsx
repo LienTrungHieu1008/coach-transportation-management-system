@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { JourneyApiError, isAbort } from '../../../shared/api/journey'
+import { ApiClientError, isAbortError } from '../../../shared/api/httpClient'
 import { getUpcomingDepartures, validateFilters, vietnamToday, type TripStatus, type UpcomingFilters, type UpcomingResponse } from './upcomingDeparturesApi'
 import './upcomingDepartures.css'
 
@@ -18,9 +18,10 @@ const departure = (instant: string) => new Intl.DateTimeFormat('vi-VN', {
   timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23',
 }).format(new Date(instant))
 function errorMessage(error: unknown): string {
-  if (error instanceof JourneyApiError) {
+  if (error instanceof ApiClientError) {
     if (error.status === 400 || error.status === 422) return 'Bộ lọc chưa hợp lệ. Hãy kiểm tra lại ngày, tuyến và trạng thái.'
     if (error.status === 503) return 'Không thể tải dữ liệu khởi hành. Hãy thử lại.'
+    if (error.kind === 'network') return 'Không thể kết nối dịch vụ. Hãy thử lại.'
     return 'Không thể hoàn tất yêu cầu. Hãy thử lại.'
   }
   return 'Không thể kết nối dịch vụ. Hãy thử lại.'
@@ -52,8 +53,8 @@ export function UpcomingDeparturesPage({ onSelectTrip, onAccessLost }: UpcomingD
         return [...known.values()]
       })
     }).catch(error => {
-      if (!active || isAbort(error)) return
-      if (error instanceof JourneyApiError && (error.status === 401 || error.status === 403)) {
+      if (!active || isAbortError(error)) return
+      if (error instanceof ApiClientError && (error.status === 401 || error.status === 403)) {
         setSelectedTripId(null)
         setRouteOptions([])
         setDraft(previous => ({ ...previous, routeId: null }))

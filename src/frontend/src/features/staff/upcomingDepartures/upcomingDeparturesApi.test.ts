@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getUpcomingDepartures, validateFilters, vietnamToday } from './upcomingDeparturesApi'
 
 const routeId = '44444444-4444-4444-8444-444444444444'
@@ -11,7 +11,14 @@ const item = {
 }
 const filters = { fromDate: '2026-11-20', toDate: '2026-11-20', routeId: null, status: null }
 const payload = { items: [item], filters, serverTime: '2026-11-20T00:00:00Z' }
-afterEach(() => vi.unstubAllGlobals())
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-20T00:00:00Z'))
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 describe('Staff upcoming departures API', () => {
   it('uses the Vietnam calendar date at the UTC boundary', () => {

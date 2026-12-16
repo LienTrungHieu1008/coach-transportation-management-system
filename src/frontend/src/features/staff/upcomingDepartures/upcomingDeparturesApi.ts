@@ -1,4 +1,4 @@
-import { JourneyApiError, type ApiErrorBody, isAbort } from '../../../shared/api/journey'
+import { apiRequest } from '../../../shared/api/httpClient'
 import { object } from '../../../shared/api/journeyValidation'
 
 export type TripStatus = 'Scheduled' | 'Departed' | 'Completed' | 'Cancelled'
@@ -65,26 +65,15 @@ function response(value: unknown, requested: UpcomingFilters): value is Upcoming
   return new Set(ids).size === ids.length
 }
 
-function errorBody(value: unknown): value is ApiErrorBody {
-  return object(value) && typeof value.code === 'string' && typeof value.message === 'string'
-    && Array.isArray(value.fieldErrors) && value.fieldErrors.every(field => object(field) && typeof field.field === 'string' && typeof field.message === 'string')
-}
-
 export async function getUpcomingDepartures(filters: UpcomingFilters, signal?: AbortSignal): Promise<UpcomingResponse> {
   const invalid = validateFilters(filters)
   if (invalid) throw new Error(invalid)
   const query = new URLSearchParams({ fromDate: filters.fromDate, toDate: filters.toDate })
   if (filters.routeId) query.set('routeId', filters.routeId)
   if (filters.status) query.set('status', filters.status)
-  const result = await fetch(`/api/v1/staff/upcoming-departures?${query}`, {
-    method: 'GET', credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store', signal,
+  return apiRequest<UpcomingResponse>(`/api/v1/staff/upcoming-departures?${query}`, {
+    method: 'GET',
+    signal,
+    guard: (value): value is UpcomingResponse => response(value, filters),
   })
-  let body: unknown
-  try { body = await result.json() } catch (error) { if (isAbort(error)) throw error; body = null }
-  if (!result.ok) {
-    const details = errorBody(body) ? body : null
-    throw new JourneyApiError(details?.message ?? 'Không thể tải danh sách chuyến.', result.status, details)
-  }
-  if (!response(body, filters)) throw new JourneyApiError('Dịch vụ trả về dữ liệu không hợp lệ. Hãy thử lại.', result.status, null)
-  return body
 }

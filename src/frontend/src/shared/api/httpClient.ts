@@ -100,6 +100,10 @@ export function advanceSessionEpoch(): number {
   return sessionEpoch
 }
 
+export function getSessionEpoch(): number {
+  return sessionEpoch
+}
+
 export function subscribeUnauthorized(listener: UnauthorizedListener): () => void {
   unauthorizedListeners.add(listener)
   return () => {

@@ -324,7 +324,13 @@ function AppShell() {
         )}
         {effectiveRoute === 'staff-departures' && (
           <RouteGuard allowedRoles={['STAFF']} returnToRoute="staff-departures">
-            <UpcomingDeparturesPage />
+            <UpcomingDeparturesPage
+              onAccessLost={status => {
+                if (status === 403) {
+                  void session.syncSession()
+                }
+              }}
+            />
           </RouteGuard>
         )}
         {effectiveRoute === 'staff-checkin' && (

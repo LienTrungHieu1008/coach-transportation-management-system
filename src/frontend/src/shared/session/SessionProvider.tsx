@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { advanceSessionEpoch, isAbortError, subscribeUnauthorized } from '../api/httpClient'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { advanceSessionEpoch, getSessionEpoch, isAbortError, subscribeUnauthorized } from '../api/httpClient'
 import { authApi } from './authApi'
 import { SessionContext, type SessionContextValue } from './sessionContext'
 import { emitSessionLifecycle } from './sessionEvents'
@@ -25,8 +25,10 @@ export function SessionProvider({
   const [user, setUser] = useState<SessionUser | null>(() => (skipInitialRestore ? initialUser ?? null : null))
   const [restoreError, setRestoreError] = useState<string | null>(null)
   const [notice, setNotice] = useState<SessionNotice | null>(null)
+  const syncRequestIdRef = useRef(0)
 
   const refreshSession = useCallback(async (signal?: AbortSignal): Promise<SessionUser | null> => {
+    syncRequestIdRef.current += 1
     setStatus('loading')
     setRestoreError(null)
     try {
@@ -49,6 +51,34 @@ export function SessionProvider({
           ? error.message
           : 'Không thể kiểm tra phiên đăng nhập. Vui lòng thử lại.',
       )
+      return null
+    }
+  }, [])
+
+  const syncSession = useCallback(async (signal?: AbortSignal): Promise<SessionUser | null> => {
+    const startEpoch = getSessionEpoch()
+    const requestId = ++syncRequestIdRef.current
+    try {
+      const restored = await authApi.getSession(signal)
+      if (startEpoch !== getSessionEpoch() || requestId !== syncRequestIdRef.current) {
+        return null
+      }
+      if (restored) {
+        setUser(current =>
+          current &&
+          current.accountId === restored.accountId &&
+          current.fullName === restored.fullName &&
+          current.role === restored.role
+            ? current
+            : restored,
+        )
+        setStatus('authenticated')
+        return restored
+      }
+      setUser(null)
+      setStatus('anonymous')
+      return null
+    } catch {
       return null
     }
   }, [])
@@ -89,6 +119,7 @@ export function SessionProvider({
 
   useEffect(() => {
     return subscribeUnauthorized(() => {
+      syncRequestIdRef.current += 1
       setUser(current => {
         if (current) {
           emitSessionLifecycle({ type: 'expired' })
@@ -105,6 +136,7 @@ export function SessionProvider({
 
   const login = useCallback(async (credentials: LoginCredentials): Promise<SessionUser> => {
     const authenticated = await authApi.login(credentials)
+    syncRequestIdRef.current += 1
     advanceSessionEpoch()
     setUser(authenticated)
     setStatus('authenticated')
@@ -116,6 +148,7 @@ export function SessionProvider({
 
   const logout = useCallback(async (): Promise<void> => {
     await authApi.logout()
+    syncRequestIdRef.current += 1
     advanceSessionEpoch()
     setUser(null)
     setStatus('anonymous')
@@ -143,11 +176,12 @@ export function SessionProvider({
       clearNotice,
       setNotice,
       refreshSession: () => refreshSession(),
+      syncSession: () => syncSession(),
       login,
       logout,
       hasRole,
     }),
-    [status, user, restoreError, notice, clearNotice, refreshSession, login, logout, hasRole],
+    [status, user, restoreError, notice, clearNotice, refreshSession, syncSession, login, logout, hasRole],
   )
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
