@@ -35,6 +35,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import vn.edu.team11.coach.trip.contract.OperationalTripFacts;
 import vn.edu.team11.coach.trip.contract.TripHistoryFacts;
 import vn.edu.team11.coach.trip.contract.TripHistoryKey;
 import vn.edu.team11.coach.trip.contract.TripQueryErrorCode;
@@ -260,6 +261,130 @@ class PostgresTripQuerySnapshotIT {
                     Integer.class, unrelatedStop)).isEqualTo(1);
             jdbc.update("DELETE FROM stop WHERE stop_id = ?", unrelatedStop);
         });
+    }
+
+    @ParameterizedTest
+    @EnumSource(TripStatus.class)
+    void operationalReadSupportsAllStatusesAndInactiveMasterDataWithoutLegFares(TripStatus status) {
+        new TransactionTemplate(transactionManager).executeWithoutResult(tx -> {
+            jdbc.update("UPDATE trip SET status = ? WHERE trip_id = ?", status.name(), TRIP);
+            jdbc.update("UPDATE route SET is_active = FALSE WHERE route_id = ?", ROUTE);
+            jdbc.update("UPDATE stop SET is_active = FALSE");
+            jdbc.update("UPDATE vehicle SET is_active = FALSE WHERE vehicle_id = ?", VEHICLE);
+            jdbc.update("DELETE FROM leg_fare WHERE trip_id = ?", TRIP);
+        });
+
+        historyReader().executeWithoutResult(tx -> {
+            OperationalTripFacts single = port.getOperationalTripFacts(TRIP);
+            assertThat(single.status()).isEqualTo(status);
+            assertThat(single.stops()).extracting(OperationalTripFacts.Stop::stopName)
+                    .containsExactly("Demo Stop A", "Demo Stop B", "Demo Stop C");
+            assertThat(port.getOperationalTripsFacts(List.of(TRIP))).containsEntry(TRIP, single);
+        });
+    }
+
+    @Test
+    void operationalReadReturnsOrderedStopsWithNamesAndNullableEndpointsAndBatchDeduplicates() {
+        UUID missing = UUID.randomUUID();
+        historyReader().executeWithoutResult(tx -> {
+            OperationalTripFacts single = port.getOperationalTripFacts(TRIP);
+            assertThat(single.tripId()).isEqualTo(TRIP);
+            assertThat(single.status()).isEqualTo(TripStatus.Scheduled);
+            assertThat(single.stops()).hasSize(3);
+            assertThat(single.stops()).extracting(OperationalTripFacts.Stop::index).containsExactly(0, 1, 2);
+            assertThat(single.stops()).extracting(OperationalTripFacts.Stop::stopName)
+                    .containsExactly("Demo Stop A", "Demo Stop B", "Demo Stop C");
+            assertThat(single.stops().get(0).plannedArrivalTime()).isNull();
+            assertThat(single.stops().get(0).plannedDepartureTime())
+                    .isEqualTo(Instant.parse("2026-11-20T02:00:00Z"));
+            assertThat(single.stops().get(2).plannedArrivalTime())
+                    .isEqualTo(Instant.parse("2026-11-20T06:00:00Z"));
+            assertThat(single.stops().get(2).plannedDepartureTime()).isNull();
+
+            assertThat(port.getOperationalTripsFacts(List.of())).isEmpty();
+            var batch = port.getOperationalTripsFacts(List.of(TRIP, missing, TRIP, OVERNIGHT_TRIP));
+            assertThat(batch).containsOnlyKeys(TRIP, OVERNIGHT_TRIP);
+            assertThat(batch.get(TRIP)).isEqualTo(single);
+            assertThat(batch.get(OVERNIGHT_TRIP).stops()).extracting(OperationalTripFacts.Stop::stopName)
+                    .containsExactly("Demo Stop A", "Demo Stop B", "Demo Stop C");
+        });
+    }
+
+    @Test
+    void operationalReadRejectsIncompleteTripStopsInSingleAndBatch() {
+        new TransactionTemplate(transactionManager).executeWithoutResult(tx -> {
+            jdbc.update("DELETE FROM leg_fare WHERE trip_id = ?", TRIP);
+            jdbc.update("DELETE FROM trip_stop WHERE trip_id = ? AND stop_id = ?", TRIP, STOP_B);
+        });
+
+        historyReader().executeWithoutResult(tx -> {
+            tx.setRollbackOnly();
+            assertThatThrownBy(() -> port.getOperationalTripFacts(TRIP))
+                    .isInstanceOf(TripQueryException.class)
+                    .extracting(error -> ((TripQueryException) error).getCode())
+                    .isEqualTo(TripQueryErrorCode.ESSENTIAL_DATA_INCOMPLETE);
+        });
+        historyReader().executeWithoutResult(tx -> {
+            tx.setRollbackOnly();
+            assertThatThrownBy(() -> port.getOperationalTripsFacts(List.of(OVERNIGHT_TRIP, TRIP)))
+                    .isInstanceOf(TripQueryException.class)
+                    .extracting(error -> ((TripQueryException) error).getCode())
+                    .isEqualTo(TripQueryErrorCode.ESSENTIAL_DATA_INCOMPLETE);
+        });
+    }
+
+    @Test
+    void operationalReadPreservesRepeatableReadSnapshotWhenDepartureTimeShifts() throws InterruptedException {
+        Instant originalDeparture = Instant.parse("2026-11-20T02:00:00Z");
+        Instant shiftedDeparture = Instant.parse("2026-11-20T02:30:00Z");
+        var reader = historyReader();
+        var snapshotRead = new CountDownLatch(1);
+
+        try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
+            Future<Integer> writer = executor.submit(() -> {
+                assertThat(snapshotRead.await(20, TimeUnit.SECONDS)).isTrue();
+                var write = new TransactionTemplate(transactionManager);
+                write.setTimeout(15);
+                return write.execute(status -> {
+                    jdbc.execute("SET LOCAL statement_timeout = '10s'");
+                    Integer connectionId = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
+                    assertThat(jdbc.update("""
+                            UPDATE trip_stop
+                            SET planned_departure_time = planned_departure_time + INTERVAL '30 minutes'
+                            WHERE trip_id = ? AND stop_id = ?
+                            """, TRIP, STOP_A)).isEqualTo(1);
+                    assertThat(jdbc.update("UPDATE trip SET status = 'Departed' WHERE trip_id = ?",
+                            TRIP)).isEqualTo(1);
+                    return connectionId;
+                });
+            });
+
+            try {
+                reader.executeWithoutResult(status -> {
+                    Integer readerConnection = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
+                    OperationalTripFacts before = port.getOperationalTripFacts(TRIP);
+                    assertThat(before.status()).isEqualTo(TripStatus.Scheduled);
+                    assertThat(before.stops().get(0).plannedDepartureTime()).isEqualTo(originalDeparture);
+
+                    snapshotRead.countDown();
+                    assertThat(awaitCommit(writer)).as("writer uses a different PostgreSQL connection")
+                            .isNotNull().isNotEqualTo(readerConnection);
+
+                    OperationalTripFacts stillOld = port.getOperationalTripFacts(TRIP);
+                    assertThat(stillOld.status()).isEqualTo(TripStatus.Scheduled);
+                    assertThat(stillOld.stops().get(0).plannedDepartureTime()).isEqualTo(originalDeparture);
+                    assertThat(port.getOperationalTripsFacts(List.of(TRIP)).get(TRIP)).isEqualTo(stillOld);
+                });
+
+                reader.executeWithoutResult(status -> {
+                    OperationalTripFacts after = port.getOperationalTripFacts(TRIP);
+                    assertThat(after.status()).isEqualTo(TripStatus.Departed);
+                    assertThat(after.stops().get(0).plannedDepartureTime()).isEqualTo(shiftedDeparture);
+                });
+            } finally {
+                snapshotRead.countDown();
+            }
+        }
     }
 
     private TransactionTemplate historyReader() {

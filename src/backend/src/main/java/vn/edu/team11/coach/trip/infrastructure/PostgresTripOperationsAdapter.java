@@ -192,7 +192,7 @@ public class PostgresTripOperationsAdapter implements TripOperationsPort {
         }
         TripRow trip = trip(tripId);
         List<ExistingTripFacts.Stop> journey = stops(trip).stream()
-                .map(stop -> new ExistingTripFacts.Stop(stop.id(), stop.index(),
+                .map(stop -> new ExistingTripFacts.Stop(stop.id(), stop.index(), stop.name(),
                         stop.arrival(), stop.departure())).toList();
         return new ExistingTripFacts(tripId, trip.vehicleId(), status(trip.status()), journey, asOf);
     }
@@ -259,14 +259,14 @@ public class PostgresTripOperationsAdapter implements TripOperationsPort {
     private List<StopRow> stops(TripRow trip) {
         try {
             List<StopRow> rows = jdbc.query("""
-                    SELECT ts.stop_id, rs.stop_order, ts.planned_arrival_time,
+                    SELECT ts.stop_id, rs.stop_order, s.stop_name, ts.planned_arrival_time,
                            ts.planned_departure_time, s.is_active
                     FROM trip_stop ts JOIN route_stop rs ON rs.route_id = ts.route_id
                         AND rs.stop_id = ts.stop_id
                     JOIN stop s ON s.stop_id = ts.stop_id
                     WHERE ts.trip_id = ? AND ts.route_id = ? ORDER BY rs.stop_order
                     """, (rs, row) -> new StopRow(rs.getObject(1, UUID.class), rs.getInt(2),
-                            instant(rs, 3), instant(rs, 4), rs.getBoolean(5)),
+                            rs.getString(3), instant(rs, 4), instant(rs, 5), rs.getBoolean(6)),
                     trip.id(), trip.routeId());
             // Verify the complete ordered Route is represented by the Trip.
             Long count = jdbc.queryForObject("SELECT count(*) FROM route_stop WHERE route_id = ?",
@@ -279,9 +279,16 @@ public class PostgresTripOperationsAdapter implements TripOperationsPort {
                     throw failure(TripOperationsErrorCode.ESSENTIAL_DATA_INCOMPLETE, "Trip stop order invalid");
                 }
                 StopRow current = rows.get(i);
+                if (current.id() == null || current.name() == null || current.name().isBlank()) {
+                    throw failure(TripOperationsErrorCode.ESSENTIAL_DATA_INCOMPLETE, "Trip stop data missing");
+                }
                 if ((i < rows.size() - 1 && current.departure() == null)
                         || (i > 0 && current.arrival() == null)) {
                     throw failure(TripOperationsErrorCode.ESSENTIAL_DATA_INCOMPLETE, "Trip stop time missing");
+                }
+                if (current.arrival() != null && current.departure() != null
+                        && current.departure().isBefore(current.arrival())) {
+                    throw failure(TripOperationsErrorCode.ESSENTIAL_DATA_INCOMPLETE, "Trip stop times invalid");
                 }
                 if (i > 0) {
                     StopRow previous = rows.get(i - 1);
@@ -360,7 +367,7 @@ public class PostgresTripOperationsAdapter implements TripOperationsPort {
 
     private record TripRow(UUID id, UUID routeId, UUID vehicleId, String status) { }
     private record VehicleRow(UUID layoutId, int capacity, boolean active) { }
-    private record StopRow(UUID id, int index, Instant arrival, Instant departure, boolean active) { }
+    private record StopRow(UUID id, int index, String name, Instant arrival, Instant departure, boolean active) { }
     private static final class LockState {
         private UUID lastVehicle;
         private UUID lastTrip;
