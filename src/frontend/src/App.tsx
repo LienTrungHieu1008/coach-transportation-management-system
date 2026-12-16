@@ -14,6 +14,7 @@ import { useBookingDraft } from './shared/booking/bookingDraftContext'
 import type { SelectedSeatDraft } from './shared/booking/bookingHandoffTypes'
 import { NavigationProvider } from './shared/navigation/NavigationProvider'
 import { useNavigation } from './shared/navigation/navigationContext'
+import { UpcomingDeparturesPage } from './features/staff/upcomingDepartures/UpcomingDeparturesPage'
 import { RouteGuard } from './shared/navigation/RouteGuard'
 import { SessionProvider } from './shared/session/SessionProvider'
 import { useSession } from './shared/session/sessionContext'
@@ -177,6 +178,15 @@ function AppShell() {
               Đặt chỗ của tôi
             </button>
           )}
+          {session.hasRole('STAFF') && (
+            <button
+              type="button"
+              className={effectiveRoute === 'staff-departures' ? 'nav-active' : undefined}
+              onClick={() => navigation.navigate('staff-departures')}
+            >
+              Chuyến sắp khởi hành
+            </button>
+          )}
           {session.hasRole('STAFF', 'ADMINISTRATOR') && (
             <button
               type="button"
@@ -310,6 +320,11 @@ function AppShell() {
         {effectiveRoute === 'payment' && (
           <RouteGuard allowedRoles={['PASSENGER']} returnToRoute="payment">
             <FeatureSlotPage routeId="payment" />
+          </RouteGuard>
+        )}
+        {effectiveRoute === 'staff-departures' && (
+          <RouteGuard allowedRoles={['STAFF']} returnToRoute="staff-departures">
+            <UpcomingDeparturesPage />
           </RouteGuard>
         )}
         {effectiveRoute === 'staff-checkin' && (

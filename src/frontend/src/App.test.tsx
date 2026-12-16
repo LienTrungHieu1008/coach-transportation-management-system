@@ -58,6 +58,43 @@ describe('public journey connected to API', () => {
     await screen.findByText('403')
     expect(fetcher.mock.calls.some(c => String(c[0]).includes('/api/v1/admin/routes'))).toBe(false)
   })
+  it('opens S01 from the Staff navigation', async () => {
+    const base = fetcher.getMockImplementation()!
+    fetcher.mockImplementation(async (input: string) => {
+      if (input.includes('/api/v1/auth/session')) {
+        return response({ accountId: 'staff', fullName: 'Test Staff', role: 'STAFF' })
+      }
+      if (input.includes('/api/v1/staff/upcoming-departures')) {
+        return response({
+          items: [],
+          filters: { fromDate: '2026-11-20', toDate: '2026-11-20', routeId: null, status: null },
+          serverTime: details.serverTime,
+        })
+      }
+      return base(input)
+    })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Chuyến sắp khởi hành' }))
+    await screen.findByRole('heading', { name: 'Chuyến sắp khởi hành' })
+    expect(window.location.hash).toBe('#staff-departures')
+    await waitFor(() => {
+      expect(fetcher.mock.calls.some(([input]) => String(input).includes('/api/v1/staff/upcoming-departures'))).toBe(true)
+    })
+  })
+
+  it('blocks a Passenger from opening S01 directly', async () => {
+    const base = fetcher.getMockImplementation()!
+    fetcher.mockImplementation(async (input: string) =>
+      input.includes('/api/v1/auth/session')
+        ? response({ accountId: 'passenger', fullName: 'Test Passenger', role: 'PASSENGER' })
+        : base(input))
+    window.history.replaceState(null, '', '/#staff-departures')
+    render(<App />)
+    await screen.findByText('403')
+    expect(screen.queryByRole('button', { name: 'Chuyến sắp khởi hành' })).toBeNull()
+    expect(fetcher.mock.calls.some(([input]) => String(input).includes('/api/v1/staff/upcoming-departures'))).toBe(false)
+  })
+
   it('opens A02 from shared Administrator navigation', async () => {
     const base = fetcher.getMockImplementation()!
     fetcher.mockImplementation(async (input: string) => {
