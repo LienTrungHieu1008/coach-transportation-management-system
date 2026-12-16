@@ -83,7 +83,7 @@ class A03GuardedManagementIT {
     }
 
     @Test void effectiveAllocationBlocksTimeAndFareEdit() {
-        guard(false, true);
+        guard(true, true);
         assertThatThrownBy(() -> service.updateTrip(trip.tripId(),
                 new TripUpdate(route, vehicle, LocalTime.of(8, 0), List.of(new StopTiming(first, null, 0L),
                         new StopTiming(last, 70L, null)), List.of(new LegFare(first, last, 10L)))))
@@ -97,6 +97,7 @@ class A03GuardedManagementIT {
                 List.of(new StopTiming(first, null, 0L), new StopTiming(last, 70L, null)),
                 List.of(new LegFare(first, last, 10L))));
         assertThat(updated.tripId()).isEqualTo(trip.tripId());
+        assertThat(updated.tripCode()).isEqualTo(trip.tripCode());
         assertThat(updated.fares()).extracting(LegFare::amountVnd).containsExactly(10L);
         service.deleteTrip(trip.tripId());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM trip WHERE trip_id = ?", Integer.class, trip.tripId()))
@@ -121,6 +122,7 @@ class A03GuardedManagementIT {
                         new StopTiming(replacementLast, 60L, null)),
                 List.of(new LegFare(replacementFirst, replacementLast, 25L))));
         assertThat(updated.tripId()).isEqualTo(trip.tripId());
+        assertThat(updated.tripCode()).isEqualTo(trip.tripCode());
         assertThat(updated.routeId()).isEqualTo(replacementRoute);
         assertThat(updated.fares()).extracting(LegFare::amountVnd).containsExactly(25L);
         assertThat(service.schedule(scheduleId).routeId()).isEqualTo(route);
@@ -165,5 +167,77 @@ class A03GuardedManagementIT {
         assertThatThrownBy(() -> service.updateTrip(trip.tripId(), new TripUpdate(route, vehicle,
                 LocalTime.of(8, 0), originalStops(), originalFares())))
                 .isInstanceOf(A03Failure.class).extracting("code").isEqualTo("VEHICLE_INTERVAL_UNVERIFIABLE");
+    }
+
+    @Test void tripCanMoveOffInactiveRouteOrInactiveStopAndRejectsInactiveTargetRoute() {
+        guard(false, false);
+        UUID replacementRoute = UUID.randomUUID();
+        UUID replacementFirst = UUID.randomUUID();
+        UUID replacementLast = UUID.randomUUID();
+        jdbc.update("INSERT INTO route(route_id, route_code, route_name) VALUES (?, ?, 'Replacement')",
+                replacementRoute, "REPL2-" + replacementRoute);
+        jdbc.update("INSERT INTO stop(stop_id, stop_name, address) VALUES (?, 'C', 'C'), (?, 'D', 'D')",
+                replacementFirst, replacementLast);
+        jdbc.update("INSERT INTO route_stop(route_id, stop_id, stop_order) VALUES (?, ?, 0), (?, ?, 1)",
+                replacementRoute, replacementFirst, replacementRoute, replacementLast);
+
+        jdbc.update("UPDATE route SET is_active = FALSE WHERE route_id = ?", route);
+        jdbc.update("UPDATE stop SET is_active = FALSE WHERE stop_id = ?", first);
+
+        UUID inactiveTarget = UUID.randomUUID();
+        UUID inactiveStopA = UUID.randomUUID();
+        UUID inactiveStopB = UUID.randomUUID();
+        jdbc.update("INSERT INTO route(route_id, route_code, route_name, is_active) VALUES (?, ?, 'Inactive', FALSE)",
+                inactiveTarget, "INACT-" + inactiveTarget);
+        jdbc.update("INSERT INTO stop(stop_id, stop_name, address) VALUES (?, 'E', 'E'), (?, 'F', 'F')",
+                inactiveStopA, inactiveStopB);
+        jdbc.update("INSERT INTO route_stop(route_id, stop_id, stop_order) VALUES (?, ?, 0), (?, ?, 1)",
+                inactiveTarget, inactiveStopA, inactiveTarget, inactiveStopB);
+
+        assertThatThrownBy(() -> service.updateTrip(trip.tripId(), new TripUpdate(inactiveTarget, vehicle,
+                LocalTime.of(8, 0), List.of(new StopTiming(inactiveStopA, null, 0L),
+                        new StopTiming(inactiveStopB, 60L, null)),
+                List.of(new LegFare(inactiveStopA, inactiveStopB, 20L)))))
+                .isInstanceOf(A03Failure.class).extracting("code").isEqualTo("ROUTE_INACTIVE");
+
+        TripView updated = service.updateTrip(trip.tripId(), new TripUpdate(replacementRoute, vehicle,
+                LocalTime.of(8, 0), List.of(new StopTiming(replacementFirst, null, 0L),
+                        new StopTiming(replacementLast, 60L, null)),
+                List.of(new LegFare(replacementFirst, replacementLast, 25L))));
+        assertThat(updated.routeId()).isEqualTo(replacementRoute);
+    }
+
+    @Test void tripEditKeepsExistingInactiveVehicleButRejectsSwitchingToInactiveVehicle() {
+        guard(false, false);
+        jdbc.update("UPDATE vehicle SET is_active = FALSE WHERE vehicle_id = ?", vehicle);
+        jdbc.update("UPDATE vehicle SET is_active = FALSE WHERE vehicle_id = ?", otherVehicle);
+
+        TripView kept = service.updateTrip(trip.tripId(), new TripUpdate(route, vehicle, LocalTime.of(9, 0),
+                List.of(new StopTiming(first, null, 0L), new StopTiming(last, 75L, null)),
+                List.of(new LegFare(first, last, 30L))));
+        assertThat(kept.vehicleId()).isEqualTo(vehicle);
+        assertThat(kept.fares()).extracting(LegFare::amountVnd).containsExactly(30L);
+        assertThat(jdbc.queryForObject("SELECT is_active FROM vehicle WHERE vehicle_id = ?", Boolean.class, vehicle))
+                .isFalse();
+
+        assertThatThrownBy(() -> service.updateTrip(trip.tripId(), new TripUpdate(route, otherVehicle,
+                LocalTime.of(9, 0), originalStops(), originalFares())))
+                .isInstanceOf(A03Failure.class).extracting("code").isEqualTo("VEHICLE_INACTIVE_OR_INCOMPLETE");
+    }
+
+    @Test void inconsistentBookingGuardFactsFailClosed() {
+        List<BookingTripGuardPort.ProtectedAllocationFacts> contradictory = List.of(
+                new BookingTripGuardPort.ProtectedAllocationFacts(false, true, 1, 0),
+                new BookingTripGuardPort.ProtectedAllocationFacts(true, true, 0, 0),
+                new BookingTripGuardPort.ProtectedAllocationFacts(true, false, 1, 0),
+                new BookingTripGuardPort.ProtectedAllocationFacts(true, false, 0, 1),
+                new BookingTripGuardPort.ProtectedAllocationFacts(true, true, -1, 0),
+                new BookingTripGuardPort.ProtectedAllocationFacts(true, true, 0, -1));
+        for (var facts : contradictory) {
+            when(guard.getProtectedAllocations(eq(trip.tripId()), any())).thenReturn(facts);
+            assertThatThrownBy(() -> service.updateTrip(trip.tripId(),
+                    new TripUpdate(route, vehicle, LocalTime.of(8, 0), originalStops(), originalFares())))
+                    .isInstanceOf(A03Failure.class).extracting("code").isEqualTo("BOOKING_GUARD_UNAVAILABLE");
+        }
     }
 }

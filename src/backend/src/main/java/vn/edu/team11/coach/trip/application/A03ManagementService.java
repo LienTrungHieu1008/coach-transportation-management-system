@@ -71,13 +71,11 @@ public class A03ManagementService {
     public ScheduleView updateSchedule(UUID id, ScheduleInput input) {
         validateSchedule(input);
         UUID oldRouteId = readSchedule(id).routeId(); // discovery only
-        lockEligibleRoutes(sortedIds(oldRouteId, input.routeId()));
+        lockRoutesAndStops(sortedIds(oldRouteId, input.routeId()));
         ScheduleView prior = lockSchedule(id);
         if (!prior.routeId().equals(oldRouteId)) throw stale();
         if (prior.retired()) throw conflict("SCHEDULE_RETIRED", "A retired Schedule cannot be revised.");
-        if (!prior.routeId().equals(input.routeId()) && hasTripsForSchedule(id)) {
-            throw conflict("SCHEDULE_ROUTE_USED", "Create another Schedule to change the Route after generation.");
-        }
+        eligibleRouteStops(input.routeId());
         jdbc.update("""
                 UPDATE schedule SET route_id = ?, operating_days = ?, first_stop_departure_time = ?,
                                     operating_start_date = ?, operating_end_date = ? WHERE schedule_id = ?
@@ -140,10 +138,9 @@ public class A03ManagementService {
             throw invalid("trip", "Route, Vehicle and first departure time are required.");
         }
         TripView discovered = readTrip(id);
-        lockEligibleRoutes(sortedIds(discovered.routeId(), input.routeId()));
+        lockRoutesAndStops(sortedIds(discovered.routeId(), input.routeId()));
         lockSchedule(discovered.scheduleId());
         for (UUID vehicleId : sortedIds(discovered.vehicleId(), input.vehicleId())) lockVehicleRow(vehicleId);
-        requireActiveVehicle(input.vehicleId());
         lockTrip(id);
         TripView prior = readTrip(id);
         if (!prior.vehicleId().equals(discovered.vehicleId()) || !prior.routeId().equals(discovered.routeId())
@@ -151,9 +148,15 @@ public class A03ManagementService {
             throw stale();
         }
         if (!"Scheduled".equals(prior.status())) throw conflict("TRIP_NOT_SCHEDULED", "Only Scheduled Trips can be edited.");
-        requireGuard(id, !prior.routeId().equals(input.routeId()) || !prior.vehicleId().equals(input.vehicleId()),
-                true);
-        List<UUID> routeStops = routeStops(input.routeId());
+        boolean routeChanged = !prior.routeId().equals(input.routeId());
+        boolean vehicleChanged = !prior.vehicleId().equals(input.vehicleId());
+        if (vehicleChanged) {
+            requireActiveVehicle(input.vehicleId());
+        } else {
+            requireVehicleLayoutComplete(input.vehicleId());
+        }
+        requireGuard(id, routeChanged || vehicleChanged, true);
+        List<UUID> routeStops = eligibleRouteStops(input.routeId());
         List<TripStopView> stops = makeStops(prior.departureDate(), input.firstDepartureTime(), input.stops());
         validateConfiguration(routeStops, stops, input.fares());
         checkOverlap(input.vehicleId(), stops, id);
@@ -276,10 +279,6 @@ public class A03ManagementService {
         return readSchedule(id);
     }
 
-    private boolean hasTripsForSchedule(UUID id) {
-        return jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM trip WHERE schedule_id = ?)", Boolean.class, id);
-    }
-
     private List<UUID> eligibleRouteStops(UUID routeId) {
         Boolean active = jdbc.query("SELECT is_active FROM route WHERE route_id = ?",
                 (rs, row) -> rs.getBoolean(1), routeId).stream().findFirst()
@@ -301,10 +300,11 @@ public class A03ManagementService {
     private record RouteStopRow(UUID id, int order, boolean active) { }
 
     private void lockEligibleRoute(UUID routeId) {
-        lockEligibleRoutes(List.of(routeId));
+        lockRoutesAndStops(List.of(routeId));
+        eligibleRouteStops(routeId);
     }
 
-    private void lockEligibleRoutes(List<UUID> routeIds) {
+    private void lockRoutesAndStops(List<UUID> routeIds) {
         for (UUID routeId : routeIds) {
             jdbc.query("SELECT route_id FROM route WHERE route_id = ? FOR UPDATE",
                     (rs, row) -> rs.getObject(1, UUID.class), routeId)
@@ -317,7 +317,6 @@ public class A03ManagementService {
         stopIds = canonicalIds(stopIds);
         for (UUID stopId : stopIds) jdbc.query("SELECT stop_id FROM stop WHERE stop_id = ? FOR UPDATE",
                 (rs, row) -> rs.getObject(1, UUID.class), stopId);
-        for (UUID routeId : routeIds) eligibleRouteStops(routeId);
     }
 
     private List<UUID> routeStops(UUID routeId) { return eligibleRouteStops(routeId); }
@@ -341,6 +340,16 @@ public class A03ManagementService {
                 """, (rs, row) -> rs.getBoolean(1), id).stream().findFirst()
                 .orElseThrow(() -> missing("VEHICLE_NOT_FOUND"));
         if (!active) throw conflict("VEHICLE_INACTIVE_OR_INCOMPLETE", "Vehicle is inactive or has an incomplete seat layout.");
+    }
+
+    private void requireVehicleLayoutComplete(UUID id) {
+        Boolean complete = jdbc.query("""
+                SELECT v.capacity > 0 AND
+                    (SELECT count(*) FROM physical_seat ps WHERE ps.vehicle_id = v.vehicle_id) = v.capacity
+                FROM vehicle v WHERE v.vehicle_id = ?
+                """, (rs, row) -> rs.getBoolean(1), id).stream().findFirst()
+                .orElseThrow(() -> missing("VEHICLE_NOT_FOUND"));
+        if (!complete) throw conflict("VEHICLE_INACTIVE_OR_INCOMPLETE", "Vehicle has an incomplete seat layout.");
     }
 
     private void lockVehicleTrips(UUID vehicleId) {
@@ -501,12 +510,23 @@ public class A03ManagementService {
         } catch (RuntimeException unavailable) {
             throw new A03Failure(503, "BOOKING_GUARD_UNAVAILABLE", null, "Booking protection cannot be verified.");
         }
-        if (facts == null) throw new A03Failure(503, "BOOKING_GUARD_UNAVAILABLE", null, "Booking protection cannot be verified.");
+        if (facts == null || !consistentGuardFacts(facts)) {
+            throw new A03Failure(503, "BOOKING_GUARD_UNAVAILABLE", null, "Booking protection cannot be verified.");
+        }
         if (!edit && facts.hasBookingHistory()) throw conflict("TRIP_HAS_BOOKING_HISTORY", "Referenced Trip cannot be deleted.");
         if (edit && routeOrVehicleChanged && facts.hasBookingHistory()) {
             throw conflict("TRIP_HAS_BOOKING_HISTORY", "Route or Vehicle cannot change after Booking history.");
         }
         if (facts.protectedByAllocation()) throw conflict("TRIP_PROTECTED", "Effective allocations protect this Trip.");
+    }
+
+    private static boolean consistentGuardFacts(BookingTripGuardPort.ProtectedAllocationFacts facts) {
+        if (facts.confirmedCount() < 0 || facts.effectiveHoldCount() < 0) return false;
+        long totalProtected = facts.confirmedCount() + facts.effectiveHoldCount();
+        if (facts.protectedByAllocation()) {
+            return facts.hasBookingHistory() && totalProtected > 0;
+        }
+        return totalProtected == 0;
     }
 
     static List<UUID> sortedIds(UUID first, UUID second) {

@@ -11,16 +11,20 @@ ALTER TABLE schedule ADD CONSTRAINT schedule_operating_range_valid CHECK (
 
 -- Keep V3 inserts and existing Trip references valid. Backfill codes deterministically once.
 CREATE SEQUENCE a03_trip_code_sequence AS BIGINT START WITH 1;
+CREATE FUNCTION a03_format_trip_code(seq_value BIGINT) RETURNS TEXT
+LANGUAGE SQL IMMUTABLE STRICT AS $$
+    SELECT 'TRP-' || lpad(seq_value::text, GREATEST(6, length(seq_value::text)), '0')
+$$;
 ALTER TABLE trip ADD COLUMN trip_code TEXT;
 WITH numbered AS (
     SELECT trip_id, row_number() OVER (ORDER BY trip_id) AS ordinal FROM trip
 )
-UPDATE trip t SET trip_code = 'TRP-' || lpad(n.ordinal::text, 10, '0')
+UPDATE trip t SET trip_code = a03_format_trip_code(n.ordinal)
 FROM numbered n WHERE n.trip_id = t.trip_id;
 SELECT setval('a03_trip_code_sequence', GREATEST((SELECT count(*) FROM trip), 1),
     (SELECT count(*) FROM trip) > 0);
 ALTER TABLE trip ALTER COLUMN trip_code SET DEFAULT
-    ('TRP-' || lpad(nextval('a03_trip_code_sequence')::text, 10, '0'));
+    a03_format_trip_code(nextval('a03_trip_code_sequence'));
 ALTER TABLE trip ALTER COLUMN trip_code SET NOT NULL;
 ALTER TABLE trip ADD CONSTRAINT trip_code_uk UNIQUE (trip_code);
 ALTER TABLE trip ADD CONSTRAINT trip_schedule_departure_uk UNIQUE (schedule_id, departure_date);

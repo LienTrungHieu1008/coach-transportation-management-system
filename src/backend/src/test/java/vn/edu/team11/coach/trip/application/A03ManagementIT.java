@@ -84,7 +84,7 @@ class A03ManagementIT {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM trip WHERE schedule_id = ?", Integer.class, scheduleId))
                 .isZero();
         TripView trip = service.confirm(input).getFirst();
-        assertThat(trip.tripCode()).startsWith("TRP-");
+        assertThat(trip.tripCode()).matches("^TRP-\\d{6,}$");
         assertThat(trip.stops()).hasSize(2);
         assertThat(trip.fares()).extracting(LegFare::amountVnd).containsExactly(0L);
         assertThatThrownBy(() -> service.confirm(input)).isInstanceOf(A03Failure.class)
@@ -163,7 +163,7 @@ class A03ManagementIT {
         assertThat(service.preview(generation(overlap, date, date)).departureDates()).containsExactly(date);
     }
 
-    @Test void scheduleRouteCannotChangeAfterGeneration() {
+    @Test void scheduleRouteCanChangeAfterGenerationWithoutModifyingExistingTrips() {
         UUID otherRoute = UUID.randomUUID();
         UUID otherFirst = UUID.randomUUID();
         UUID otherLast = UUID.randomUUID();
@@ -174,14 +174,31 @@ class A03ManagementIT {
         jdbc.update("INSERT INTO route_stop(route_id, stop_id, stop_order) VALUES (?, ?, 0)", otherRoute, otherFirst);
         jdbc.update("INSERT INTO route_stop(route_id, stop_id, stop_order) VALUES (?, ?, 1)", otherRoute, otherLast);
         UUID scheduleId = service.createSchedule(scheduleInput()).scheduleId();
+        TripView oldTrip = service.confirm(generation(scheduleId, date, date)).getFirst();
+
         ScheduleInput changed = new ScheduleInput(otherRoute, date, date.plusDays(40),
                 Set.of(DayOfWeek.MONDAY), LocalTime.of(8, 0));
         assertThat(service.updateSchedule(scheduleId, changed).routeId()).isEqualTo(otherRoute);
-        service.updateSchedule(scheduleId, scheduleInput());
-        TripView trip = service.confirm(generation(scheduleId, date, date)).getFirst();
-        assertThatThrownBy(() -> service.updateSchedule(scheduleId, changed))
-                .isInstanceOf(A03Failure.class).extracting("code").isEqualTo("SCHEDULE_ROUTE_USED");
-        assertThat(service.trip(trip.tripId()).routeId()).isEqualTo(route);
+
+        TripView preservedOldTrip = service.trip(oldTrip.tripId());
+        assertThat(preservedOldTrip.tripId()).isEqualTo(oldTrip.tripId());
+        assertThat(preservedOldTrip.tripCode()).isEqualTo(oldTrip.tripCode());
+        assertThat(preservedOldTrip.routeId()).isEqualTo(route);
+        assertThat(preservedOldTrip.stops()).isEqualTo(oldTrip.stops());
+        assertThat(preservedOldTrip.fares()).isEqualTo(oldTrip.fares());
+
+        LocalDate nextMonday = date.plusDays(7);
+        GenerationInput nextGeneration = new GenerationInput(scheduleId, vehicle, nextMonday, nextMonday,
+                List.of(new StopTiming(otherFirst, null, 0L), new StopTiming(otherLast, 90L, null)),
+                List.of(new LegFare(otherFirst, otherLast, 150000L)));
+        TripView newTrip = service.confirm(nextGeneration).getFirst();
+        assertThat(newTrip.routeId()).isEqualTo(otherRoute);
+        assertThat(newTrip.stops()).extracting(TripStopView::stopId).containsExactly(otherFirst, otherLast);
+        assertThat(newTrip.fares()).containsExactly(new LegFare(otherFirst, otherLast, 150000L));
+
+        assertThatThrownBy(() -> service.confirm(new GenerationInput(scheduleId, vehicle, date, date,
+                nextGeneration.stops(), nextGeneration.fares())))
+                .isInstanceOf(A03Failure.class).extracting("code").isEqualTo("DUPLICATE_GENERATION");
     }
 
     @Test void duplicateInsideRequestedRangeRejectsWholeBatch() {
@@ -224,5 +241,112 @@ class A03ManagementIT {
         UUID candidateSchedule = service.createSchedule(scheduleInput()).scheduleId();
         assertThatThrownBy(() -> service.preview(generation(candidateSchedule, date, date)))
                 .isInstanceOf(A03Failure.class).extracting("code").isEqualTo("VEHICLE_INTERVAL_UNVERIFIABLE");
+    }
+
+    @Test void scheduleCanMoveOffInactiveRouteOrStopAndRejectsInactiveOrIncompleteTarget() {
+        UUID scheduleId = service.createSchedule(scheduleInput()).scheduleId();
+        UUID validTarget = UUID.randomUUID();
+        UUID validA = UUID.randomUUID();
+        UUID validB = UUID.randomUUID();
+        jdbc.update("INSERT INTO route(route_id, route_code, route_name) VALUES (?, ?, 'Valid target')",
+                validTarget, "VT-" + validTarget);
+        jdbc.update("INSERT INTO stop(stop_id, stop_name, address) VALUES (?, 'V1', 'V1'), (?, 'V2', 'V2')",
+                validA, validB);
+        jdbc.update("INSERT INTO route_stop(route_id, stop_id, stop_order) VALUES (?, ?, 0), (?, ?, 1)",
+                validTarget, validA, validTarget, validB);
+
+        UUID incompleteTarget = UUID.randomUUID();
+        jdbc.update("INSERT INTO route(route_id, route_code, route_name) VALUES (?, ?, 'Incomplete')",
+                incompleteTarget, "INC-" + incompleteTarget);
+        jdbc.update("INSERT INTO route_stop(route_id, stop_id, stop_order) VALUES (?, ?, 0)",
+                incompleteTarget, validA);
+
+        jdbc.update("UPDATE route SET is_active = FALSE WHERE route_id = ?", route);
+        jdbc.update("UPDATE stop SET is_active = FALSE WHERE stop_id = ?", first);
+
+        assertThatThrownBy(() -> service.updateSchedule(scheduleId,
+                new ScheduleInput(incompleteTarget, date, date.plusDays(10), Set.of(DayOfWeek.MONDAY), LocalTime.of(8, 0))))
+                .isInstanceOf(A03Failure.class).extracting("code").isEqualTo("ROUTE_INCOMPLETE");
+
+        ScheduleView moved = service.updateSchedule(scheduleId,
+                new ScheduleInput(validTarget, date, date.plusDays(10), Set.of(DayOfWeek.MONDAY), LocalTime.of(8, 0)));
+        assertThat(moved.routeId()).isEqualTo(validTarget);
+    }
+
+    @Test void httpEndpointsEnforceAuthCsrfValidationConflictsMethodMediaAndFailClosedGuard() throws Exception {
+        var mvc = MockMvcBuilders.webAppContextSetup(web).apply(springSecurity()).build();
+
+        mvc.perform(get("/api/v1/admin/schedules"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+
+        mvc.perform(get("/api/v1/admin/schedules").with(user("staff").roles("STAFF")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+
+        mvc.perform(post("/api/v1/admin/schedules")
+                        .with(user("admin").roles("ADMINISTRATOR"))
+                        .contentType("application/json")
+                        .content("{}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+
+        mvc.perform(post("/api/v1/admin/schedules")
+                        .with(user("admin").roles("ADMINISTRATOR")).with(csrf())
+                        .contentType("application/json")
+                        .content("{invalid"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_JSON"));
+
+        mvc.perform(post("/api/v1/admin/schedules")
+                        .with(user("admin").roles("ADMINISTRATOR")).with(csrf())
+                        .contentType("application/json")
+                        .content("{}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("INVALID_A03_INPUT"));
+
+        mvc.perform(delete("/api/v1/admin/schedules")
+                        .with(user("admin").roles("ADMINISTRATOR")).with(csrf()))
+                .andExpect(status().isMethodNotAllowed());
+
+        mvc.perform(post("/api/v1/admin/schedules")
+                        .with(user("admin").roles("ADMINISTRATOR")).with(csrf())
+                        .contentType("text/plain")
+                        .content("plain"))
+                .andExpect(status().isUnsupportedMediaType());
+
+        UUID scheduleId = service.createSchedule(scheduleInput()).scheduleId();
+        TripView trip = service.confirm(generation(scheduleId, date, date)).getFirst();
+
+        String dupJson = """
+                {"scheduleId":"%s","vehicleId":"%s","startDate":"%s","endDate":"%s",
+                 "stops":[{"stopId":"%s","arrivalOffsetMinutes":null,"departureOffsetMinutes":0},
+                          {"stopId":"%s","arrivalOffsetMinutes":60,"departureOffsetMinutes":null}],
+                 "fares":[{"fromStopId":"%s","toStopId":"%s","amountVnd":0}]}
+                """.formatted(scheduleId, vehicle, date, date, first, last, first, last);
+        mvc.perform(post("/api/v1/admin/trip-generations")
+                        .with(user("admin").roles("ADMINISTRATOR")).with(csrf())
+                        .contentType("application/json")
+                        .content(dupJson))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DUPLICATE_GENERATION"));
+
+        String updateJson = """
+                {"routeId":"%s","vehicleId":"%s","firstDepartureTime":"08:00",
+                 "stops":[{"stopId":"%s","arrivalOffsetMinutes":null,"departureOffsetMinutes":0},
+                          {"stopId":"%s","arrivalOffsetMinutes":60,"departureOffsetMinutes":null}],
+                 "fares":[{"fromStopId":"%s","toStopId":"%s","amountVnd":0}]}
+                """.formatted(route, vehicle, first, last, first, last);
+        mvc.perform(put("/api/v1/admin/trips/" + trip.tripId())
+                        .with(user("admin").roles("ADMINISTRATOR")).with(csrf())
+                        .contentType("application/json")
+                        .content(updateJson))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("BOOKING_GUARD_UNAVAILABLE"));
+
+        mvc.perform(delete("/api/v1/admin/trips/" + trip.tripId())
+                        .with(user("admin").roles("ADMINISTRATOR")).with(csrf()))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("BOOKING_GUARD_UNAVAILABLE"));
     }
 }

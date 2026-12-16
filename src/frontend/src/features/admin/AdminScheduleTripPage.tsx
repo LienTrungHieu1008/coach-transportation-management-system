@@ -23,6 +23,15 @@ const emptySchedule: ScheduleInput = { routeId: '', startDate: '', endDate: '', 
 const emptyGeneration: GenerationInput = { scheduleId: '', vehicleId: '', startDate: '', endDate: '', stops: [], fares: [] }
 const emptyEdit: EditConfiguration = { vehicleId: '', stops: [], fares: [] }
 
+function orderedStopIds(route?: Route): string[] {
+  return [...(route?.stops ?? [])].sort((a, b) => a.order - b.order).map(stop => stop.id)
+}
+
+function sameStopOrder(stops: StopTiming[], route?: Route): boolean {
+  const next = orderedStopIds(route)
+  return stops.length === next.length && stops.every((stop, index) => stop.stopId === next[index])
+}
+
 function blankConfiguration(route?: Route): Pick<GenerationInput, 'stops' | 'fares'> {
   const ordered = [...(route?.stops ?? [])].sort((a, b) => a.order - b.order)
   return {
@@ -109,6 +118,15 @@ export function AdminScheduleTripPage() {
       apiRequest<Schedule[]>('/admin/schedules'), apiRequest<Trip[]>('/admin/trips'),
     ])
     setRoutes(nextRoutes); setVehicles(nextVehicles); setSchedules(nextSchedules); setTrips(nextTrips)
+    setGeneration(current => {
+      if (!current.scheduleId) return current
+      const nextSchedule = nextSchedules.find(item => item.scheduleId === current.scheduleId)
+      if (!nextSchedule || nextSchedule.retired) return emptyGeneration
+      const nextRoute = nextRoutes.find(item => item.id === nextSchedule.routeId)
+      if (!nextRoute) return { ...current, stops: [], fares: [] }
+      if (sameStopOrder(current.stops, nextRoute)) return current
+      return { ...current, ...blankConfiguration(nextRoute) }
+    })
   }
 
   useEffect(() => {
@@ -150,7 +168,7 @@ export function AdminScheduleTripPage() {
     setEditRouteId(trip.routeId)
     const base = firstDeparture(trip)
     if (base) setEditDepartureTime(base.toLocaleTimeString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh',
-      hour: '2-digit', minute: '2-digit', hour12: false }))
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))
     setEdit({ vehicleId: trip.vehicleId,
       stops: trip.stops.map(stop => ({ stopId: stop.stopId,
         arrivalOffsetMinutes: offsetMinutes(base, stop.arrival),
@@ -191,13 +209,15 @@ export function AdminScheduleTripPage() {
   }
 
   const selectedSchedule = schedules.find(item => item.scheduleId === generation.scheduleId)
+  const selectedTrip = trips.find(item => item.tripId === tripId)
+  const isScheduledTrip = selectedTrip?.status === 'Scheduled'
   const selectedRoute = routes.find(item => item.id === (tripId ? editRouteId : selectedSchedule?.routeId))
   const stopNames = new Map(selectedRoute?.stops.map(stop => [stop.id, stop.name]) ?? [])
   const active = tripId ? edit : generation
   const canPreview = !tripId && Boolean(generation.scheduleId && generation.vehicleId && selectedSchedule
     && !selectedSchedule.retired && validWindow(generation.startDate, generation.endDate, selectedSchedule)
     && completeConfiguration(generation.stops, generation.fares))
-  const canEdit = Boolean(tripId && editRouteId && edit.vehicleId && editDepartureTime
+  const canEdit = Boolean(tripId && isScheduledTrip && editRouteId && edit.vehicleId && editDepartureTime
     && completeConfiguration(edit.stops, edit.fares))
   const canConfirm = !tripId && preview !== null
     && JSON.stringify(generation) === JSON.stringify(preview.input)
@@ -223,7 +243,10 @@ export function AdminScheduleTripPage() {
             { method: scheduleId ? 'PUT' : 'POST', body: scheduleForm })
         }, 'Đã lưu lịch.') }}>
           <label>Tuyến<select required value={scheduleForm.routeId} onChange={event => setScheduleForm({ ...scheduleForm, routeId: event.target.value })}>
-            <option value="">Chọn tuyến</option>{routes.filter(route => route.active).map(route => <option key={route.id} value={route.id}>{route.code} · {route.name}</option>)}
+            <option value="">Chọn tuyến</option>{routes.filter(route => route.active || route.id === scheduleForm.routeId).map(route =>
+              <option key={route.id} value={route.id} disabled={!route.active}>
+                {route.code} · {route.name}{route.active ? '' : ' (Ngừng hoạt động)'}
+              </option>)}
           </select></label>
           <label>Ngày bắt đầu<input type="date" required value={scheduleForm.startDate} onChange={event => setScheduleForm({ ...scheduleForm, startDate: event.target.value })}/></label>
           <label>Ngày kết thúc<input type="date" required value={scheduleForm.endDate} onChange={event => setScheduleForm({ ...scheduleForm, endDate: event.target.value })}/></label>
@@ -244,7 +267,10 @@ export function AdminScheduleTripPage() {
           else setGeneration({ ...generation, vehicleId: event.target.value })
           invalidatePreview()
         }}>
-          <option value="">Chọn xe</option>{vehicles.filter(vehicle => vehicle.isActive).map(vehicle => <option key={vehicle.vehicleId} value={vehicle.vehicleId}>{vehicle.vehicleCode}</option>)}
+          <option value="">Chọn xe</option>{vehicles.filter(vehicle => vehicle.isActive || (Boolean(tripId) && vehicle.vehicleId === edit.vehicleId)).map(vehicle =>
+            <option key={vehicle.vehicleId} value={vehicle.vehicleId} disabled={!vehicle.isActive}>
+              {vehicle.vehicleCode}{vehicle.isActive ? '' : ' (Ngừng hoạt động)'}
+            </option>)}
         </select></label>
         {!tripId && <label>Từ ngày<input type="date" value={generation.startDate} onChange={event => { setGeneration({ ...generation, startDate: event.target.value }); invalidatePreview() }}/></label>}
         {!tripId && <label>Đến ngày<input type="date" value={generation.endDate} onChange={event => { setGeneration({ ...generation, endDate: event.target.value }); invalidatePreview() }}/></label>}
@@ -255,8 +281,10 @@ export function AdminScheduleTripPage() {
           setEditRouteId(event.target.value)
           setEdit(current => ({ ...current, ...blankConfiguration(route) }))
           invalidatePreview()
-        }}><option value="">Chọn tuyến</option>{routes.filter(route => route.active).map(route =>
-          <option key={route.id} value={route.id}>{route.code} · {route.name}</option>)}</select></label>}
+        }}><option value="">Chọn tuyến</option>{routes.filter(route => route.active || route.id === editRouteId).map(route =>
+          <option key={route.id} value={route.id} disabled={!route.active}>
+            {route.code} · {route.name}{route.active ? '' : ' (Ngừng hoạt động)'}
+          </option>)}</select></label>}
         <p>Giờ tại điểm dừng tính bằng phút từ giờ khởi hành đầu tiên.</p>
         {active.stops.map((stop, index) => <div key={stop.stopId}>
           <strong>{stopNames.get(stop.stopId) ?? stop.stopId}</strong>
@@ -293,7 +321,7 @@ export function AdminScheduleTripPage() {
         <ul>{trips.map(trip => <li key={trip.tripId}><button type="button" onClick={() => selectTrip(trip)}>
           {trip.tripCode} · {trip.departureDate} · {trip.status}
         </button></li>)}</ul>
-        {tripId && <button type="button" disabled={busy} onClick={() => { if (window.confirm('Xóa chuyến chưa được sử dụng?')) void run(async () => {
+        {tripId && <button type="button" disabled={busy || !isScheduledTrip} onClick={() => { if (window.confirm('Xóa chuyến chưa được sử dụng?')) void run(async () => {
           await apiRequest<void>(`/admin/trips/${tripId}`, { method: 'DELETE', expectEmpty: true }); setTripId(null)
         }, 'Đã xóa chuyến.') }}>Xóa chuyến chưa dùng</button>}
       </section>

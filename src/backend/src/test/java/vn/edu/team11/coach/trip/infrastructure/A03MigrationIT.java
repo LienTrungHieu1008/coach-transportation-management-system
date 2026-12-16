@@ -11,11 +11,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest
 class A03MigrationIT {
     @Autowired DataSource dataSource;
     @Autowired JdbcTemplate jdbc;
+    @Autowired PlatformTransactionManager transactionManager;
 
     @Test void legacyScheduleAndTripSurviveUpgradeAndReceiveCanonicalCode() {
         String schema = "a03_upgrade_" + UUID.randomUUID().toString().replace("-", "");
@@ -45,7 +48,26 @@ class A03MigrationIT {
                     """.formatted(schema), otherTrip, route, schedule, vehicle);
             Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).load().migrate();
             assertThat(jdbc.queryForObject("SELECT trip_code FROM " + schema + ".trip WHERE trip_id = ?",
-                    String.class, trip)).isEqualTo("TRP-0000000001");
+                    String.class, trip)).isEqualTo("TRP-000001");
+            assertThat(jdbc.queryForObject("SELECT trip_code FROM " + schema + ".trip WHERE trip_id = ?",
+                    String.class, otherTrip)).isEqualTo("TRP-000002");
+            jdbc.queryForObject("SELECT setval('" + schema + ".a03_trip_code_sequence', 999999, true)", Long.class);
+            UUID stopA = UUID.randomUUID();
+            UUID stopB = UUID.randomUUID();
+            jdbc.update("INSERT INTO " + schema + ".stop(stop_id, stop_name, address) VALUES (?, 'A', 'A'), (?, 'B', 'B')",
+                    stopA, stopB);
+            jdbc.update("INSERT INTO " + schema + ".route_stop(route_id, stop_id, stop_order) VALUES (?, ?, 0), (?, ?, 1)",
+                    route, stopA, route, stopB);
+            UUID overflowTrip = UUID.fromString("00000000-0000-0000-0000-000000000003");
+            new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+                jdbc.execute("SET LOCAL search_path TO " + schema + ", public");
+                jdbc.update("""
+                        INSERT INTO %s.trip(trip_id, route_id, schedule_id, vehicle_id, departure_date, status)
+                        VALUES (?, ?, ?, ?, DATE '2026-12-23', 'Scheduled')
+                        """.formatted(schema), overflowTrip, route, schedule, vehicle);
+            });
+            assertThat(jdbc.queryForObject("SELECT trip_code FROM " + schema + ".trip WHERE trip_id = ?",
+                    String.class, overflowTrip)).isEqualTo("TRP-1000000");
             assertThat(jdbc.queryForObject("SELECT operating_start_date FROM " + schema
                     + ".schedule WHERE schedule_id = ?", java.sql.Date.class, schedule)).isNull();
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema
