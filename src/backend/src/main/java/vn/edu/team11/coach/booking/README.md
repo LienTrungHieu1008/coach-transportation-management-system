@@ -222,7 +222,9 @@ PR #5 đã merge H1/V4/H2/H3 và tests; thay đổi này bàn giao public GET v�
 
 ## S02/S03 — tra cứu Booking và check-in (CTMS-30/31, Đức Hiếu)
 
-Contract đề xuất: `pa/PA5/ctms-30-31-ticket-lookup-checkin-contract-proposal.md` (chờ Huy/Phương/Trung Hiếu xác nhận).
+Contract: `pa/PA5/ctms-30-31-ticket-lookup-checkin-contract-proposal.md`. Đã chốt: 6.1 bảng vé/audit, mã, liên hệ,
+`paymentStatus` (CTMS-9, 05/12); 6.2 Trip contract (Phương, 01/12, hiện thực ở PR #54); 6.3 phiên Staff (Trung Hiếu,
+05/12); HTTP status (Trung Hiếu, 13/12); S02 dùng giờ vận hành hiện tại (phương án A, 15/12).
 
 | Method/path | UC | Ghi chú |
 |---|---|---|
@@ -235,11 +237,21 @@ Controller → `StaffLookupService` / `TicketCheckInService` → `CheckInEligibi
 → port `StaffTicketRecords`. Quyền: route `/api/v1/staff/**` đã yêu cầu đăng nhập qua security chung;
 controller kiểm tra authority `ROLE_STAFF` và principal name là `accountId` UUID (giả định chờ P02).
 
-**Chưa có adapter PostgreSQL** vì bảng `ticket` thuộc migration P09 của Huy. Khi chưa có bean
-`StaffTicketRecords`, các endpoint trả `503 LOOKUP_UNAVAILABLE` / `CHECK_IN_UNAVAILABLE`, không bịa dữ liệu.
-Tests dùng vé fixture trong bộ nhớ `StaffTicketFixture` (Trip/Stop của seed PA5, mã Booking/vé tổng hợp):
-`CheckInEligibilityPolicyTests`, `TicketCheckInServiceTests`, `StaffLookupServiceTests`,
-`StaffOperationsControllerTests` (security thật: 401/403/CSRF).
+`PostgresStaffTicketRecords` là adapter PostgreSQL, đọc snapshot Booking V8 (`booking_reference`,
+`contact_name`, `contact_phone`) và bảng `ticket`/`ticket_check_in_audit` V9 của P09:
+
+- S02, C01 lần 1, A7: read-only `REPEATABLE_READ`. Trạng thái Trip, tên Stop, giờ hiện tại lấy qua
+  `TripQueryPort.getOperationalTrip(s)Facts`. Sắp theo giờ lên hiện tại tại Stop lên rồi mã Booking **trước**
+  khi cắt giới hạn. `paymentStatus` dùng chung `PaymentRepository.summaries` với P06/P09.
+- Ghi check-in: `READ_COMMITTED`; `TripOperationsPort.lockTrip` → `booking FOR UPDATE` → `ticket FOR UPDATE`,
+  đọc lại Trip bằng `readExistingBookingTripAfterLock`, chạy lại C01, rồi `UPDATE ticket … WHERE status = 'Valid'`
+  và `INSERT ticket_check_in_audit` trong cùng transaction. Lỗi bất kỳ → rollback, `503`.
+- Lỗi từ port Trip (`TripQueryException`, `TripOperationsException`) quy về `503`, không thành "không tìm thấy".
+
+Tests: `CheckInEligibilityPolicyTests`, `TicketCheckInServiceTests`, `StaffLookupServiceTests`,
+`StaffOperationsControllerTests` (vé fixture trong bộ nhớ, security thật) và `StaffCheckInPostgresIT`
+(PostgreSQL thật, đăng nhập Staff thật: tra cứu theo giờ vận hành sau khi đổi lịch, check-in một vé, phiên
+hết hạn `401`, check-in đồng thời, tranh chấp với hủy vé, rollback khi ghi audit lỗi, chuyến Departed).
 
 ## PA5 — CTMS-16: kiểm tra VNPay Sandbox
 
