@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react'
-import type { SearchCriteria, StopOption, TripDetails, TripSearchItem, TripSearchPage } from '../../shared/api/journeyTypes'
+import { useCallback, useState, type FormEvent } from 'react'
+import type { SearchCriteria, SeatAvailability, StopOption, TripDetails, TripSearchItem, TripSearchPage } from '../../shared/api/journeyTypes'
+import { MAX_BOOKING_SEATS, type SelectedSeatDraft } from '../../shared/booking/bookingHandoffTypes'
 import { JourneyIcon } from './JourneyIcon'
 import { describeError } from './journeyErrors'
 import { useSeatAvailability, type SeatSelection } from './useSeatAvailability'
@@ -95,8 +96,32 @@ export function DetailsPage({ state, onNavigate, onRetry, onOpenSeats }: Navigat
   </section>
 }
 
-export function SeatsPage({ selection, onNavigate }: Navigation & { selection: SeatSelection }) {
-  const state = useSeatAvailability(selection)
+export function SeatsPage({
+  selection,
+  onNavigate,
+  onContinueToHold,
+}: Navigation & {
+  selection: SeatSelection
+  onContinueToHold?: (seats: SelectedSeatDraft[], availability: SeatAvailability) => void
+}) {
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [droppedNotice, setDroppedNotice] = useState<string | null>(null)
+  const [limitNotice, setLimitNotice] = useState<string | null>(null)
+
+  const handleFreshAvailability = useCallback((fresh: SeatAvailability) => {
+    const freeIds = new Set(
+      fresh.seats.filter(s => s.status === 'FREE').map(s => s.physicalSeatId),
+    )
+    setSelectedIds(current => {
+      const next = current.filter(id => freeIds.has(id))
+      if (next.length < current.length) {
+        setDroppedNotice('Một số ghế bạn chọn không còn trống và đã được bỏ chọn.')
+      }
+      return next.length === current.length ? current : next
+    })
+  }, [])
+
+  const state = useSeatAvailability(selection, { onFreshData: handleFreshAvailability })
   const data = state.data
   const statuses = new Map(data?.seats.map(s => [s.physicalSeatId, s]))
   const decks = [...new Set(data?.layout.seats.map(s => s.deck) ?? [])].sort((a, b) => a - b)
@@ -104,10 +129,45 @@ export function SeatsPage({ selection, onNavigate }: Navigation & { selection: S
   // and the way out instead of a seat map. Transient failures keep the map with every seat UNKNOWN.
   const blocked = state.error !== null && describeError(state.error).action !== 'retry'
   const soldOut = !!data && !state.stale && !state.error && data.seats.length > 0 && data.seats.every(s => s.status === 'UNAVAILABLE')
+
+  function toggleSeat(physicalSeatId: string) {
+    setLimitNotice(null)
+    setDroppedNotice(null)
+    setSelectedIds(current => {
+      if (current.includes(physicalSeatId)) {
+        return current.filter(id => id !== physicalSeatId)
+      }
+      if (current.length >= MAX_BOOKING_SEATS) {
+        setLimitNotice(`Mỗi lần giữ ghế chỉ chọn tối đa ${MAX_BOOKING_SEATS} ghế.`)
+        return current
+      }
+      return [...current, physicalSeatId]
+    })
+  }
+
+  function handleContinue() {
+    if (!onContinueToHold || !data || state.stale || selectedIds.length === 0) return
+    const layoutMap = new Map(data.layout.seats.map(s => [s.physicalSeatId, s]))
+    const picked: SelectedSeatDraft[] = selectedIds
+      .map(id => layoutMap.get(id))
+      .filter((seat): seat is NonNullable<typeof seat> => Boolean(seat))
+      .map(seat => ({
+        physicalSeatId: seat.physicalSeatId,
+        label: seat.label,
+        deck: seat.deck,
+        travellerName: '',
+      }))
+    if (picked.length > 0) {
+      onContinueToHold(picked, data)
+    }
+  }
+
   return <section className="page-section"><JourneyProgress current={2} onNavigate={onNavigate}/><button className="back-link" onClick={() => onNavigate('details')}>← Quay lại</button>
-    <div className="detail-heading"><div><span className="section-kicker">CHỈ XEM · KHÔNG GIỮ CHỖ</span><h1>Tình trạng ghế theo chặng</h1><p>Trạng thái được xác minh lại định kỳ và khi hết hạn giữ chỗ.</p></div></div>
+    <div className="detail-heading"><div><span className="section-kicker">{onContinueToHold ? 'XEM GHẾ · CHỌN ĐỂ GIỮ CHỖ' : 'CHỈ XEM · KHÔNG GIỮ CHỖ'}</span><h1>Tình trạng ghế theo chặng</h1><p>Trạng thái được xác minh lại định kỳ và khi hết hạn giữ chỗ.</p></div></div>
     {state.error && <ErrorPanel error={state.error} onRetry={state.refresh} onNavigate={onNavigate} onDetails={() => onNavigate('details')}/>}{state.loading && !data && <Loading text="Đang tải tình trạng ghế"/>}
     {state.stale && !blocked && <p className="state-message" role="status">Đang xác minh lại. Không có ghế nào được xem là trống từ dữ liệu cũ.</p>}
+    {droppedNotice && <p className="state-message" role="status">{droppedNotice}</p>}
+    {limitNotice && <p className="form-notice" role="alert">{limitNotice}</p>}
     {soldOut && <div className="empty-state sold-out-state" role="status"><h2>Đoạn này đã hết ghế trống</h2><p>Tất cả ghế trên đoạn đã chọn đều không khả dụng. Hãy chọn chuyến khác hoặc đổi điểm đón, điểm trả.</p>
       <div className="error-actions"><button className="outline-button" onClick={() => onNavigate('results')}>Chọn chuyến khác</button><button className="outline-button" onClick={() => onNavigate('home')}>Đổi điểm đón, điểm trả</button></div></div>}
     {data && !blocked && <div className="seat-layout"><div className="panel"><div className="seat-legend"><span><i className="legend-free"/>Còn trống</span><span><i className="legend-taken"/>Không khả dụng</span><span><i className="legend-unknown"/>Chưa xác minh</span></div>
@@ -115,9 +175,12 @@ export function SeatsPage({ selection, onNavigate }: Navigation & { selection: S
         const status = state.stale ? 'UNKNOWN' : statuses.get(seat.physicalSeatId)?.status ?? 'UNKNOWN'
         const label = status === 'FREE' ? 'Còn trống' : status === 'UNAVAILABLE' ? 'Không khả dụng' : 'Chưa xác minh'
         const expiry = !state.stale ? statuses.get(seat.physicalSeatId)?.expiresAt : null
-        return <div className="seat-cell" key={seat.physicalSeatId} style={{ gridRow: seat.row + 1, gridColumn: seat.column + 1 }}><div role="img" aria-label={`Ghế ${seat.label}: ${label}`} className={`seat seat-${status.toLowerCase()}`}><JourneyIcon name="seat"/><b>{seat.label}</b><small>{label}</small></div>{expiry && <small className="seat-expiry">Giữ đến {fullTime(expiry)}</small>}</div>
+        const isSelected = selectedIds.includes(seat.physicalSeatId)
+        return <div className="seat-cell" key={seat.physicalSeatId} style={{ gridRow: seat.row + 1, gridColumn: seat.column + 1 }}><div role="img" aria-label={`Ghế ${seat.label}: ${label}`} className={`seat seat-${status.toLowerCase()}${isSelected ? ' seat-selected' : ''}`}><JourneyIcon name="seat"/><b>{seat.label}</b><small>{label}</small></div>{onContinueToHold && status === 'FREE' && <button type="button" className={isSelected ? 'seat-pick-btn seat-pick-active' : 'seat-pick-btn'} aria-pressed={isSelected} onClick={() => toggleSeat(seat.physicalSeatId)}>{isSelected ? `Đã chọn ${seat.label}` : `Chọn ghế ${seat.label}`}</button>}{expiry && <small className="seat-expiry">Giữ đến {fullTime(expiry)}</small>}</div>
       })}</div></div>})}
       <div className="seat-bottom"><span>Cập nhật: {fullTime(data.serverTime)}</span><button className="outline-button" disabled={state.loading} onClick={state.refresh}>{state.loading ? 'Đang tải lại…' : 'Làm mới tình trạng ghế'}</button></div>
-    </div><aside className="panel fare-panel"><h2>Thông tin tra cứu</h2><p>{state.stale ? 'Chưa xác minh' : `${data.seats.filter(s => s.status === 'FREE').length} ghế còn trống`}</p><p>Đóng bán: {fullTime(data.bookingClosesAt)}</p><p className="read-only-note">Xem ghế không tạo Booking hoặc giữ chỗ. Ghế có thể thay đổi ở lần kiểm tra tiếp theo.</p></aside></div>}
+    </div><aside className="panel fare-panel"><h2>Thông tin tra cứu</h2><p>{state.stale ? 'Chưa xác minh' : `${data.seats.filter(s => s.status === 'FREE').length} ghế còn trống`}</p><p>Đóng bán: {fullTime(data.bookingClosesAt)}</p>
+      {onContinueToHold && <div className="seat-handoff-box"><p><b>Đã chọn: {selectedIds.length}/{MAX_BOOKING_SEATS} ghế</b></p><button type="button" className="primary-button full-button" disabled={selectedIds.length === 0 || state.stale || state.loading} onClick={handleContinue}>Tiếp tục giữ ghế →</button></div>}
+      <p className="read-only-note">Xem ghế không tạo Booking hoặc giữ chỗ. Ghế chỉ được giữ sau khi xác nhận ở bước P08.</p></aside></div>}
   </section>
 }

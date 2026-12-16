@@ -11,6 +11,7 @@ Nguồn: bộ guardrails/handoff và tài liệu gốc trong `docs/references.md
 - Kiểm tra role và ownership ở backend cho từng thao tác; không tin accountId/role client tự khai.
 - Booking 1 Trip, 1 Segment, 1–6 ghế khác nhau; mỗi ghế có tên hành khách.
 - Hold 10 phút bắt đầu khi tạo thành công; reload/retry không kéo dài. Không có hai phân bổ hiệu lực trùng ghế trên Segment giao nhau.
+- Vehicle inactive chặn gán/chuyển Trip vào xe đó. Deactivation không tự hủy Trip, Booking hoặc vé đã có, không release hay gia hạn Hold, và giữ nguyên `expiresAt` của Hold. Với Booking đã tạo, Vehicle deactivation một mình không chặn thanh toán P09: chỉ tiếp tục khi Hold còn hiệu lực, Trip chưa `Cancelled` và mọi điều kiện P09 khác đều đạt; P09 kiểm tra Booking/Hold hiện có theo điều kiện thanh toán, không dùng riêng cổng mở bán P07 để từ chối. Huy chịu trách nhiệm triển khai và kiểm thử quy tắc P09 này; chưa nghiệm thu P09.
 - Tạo Booking và holds nguyên tử. Không tạo phân bổ thành công một phần.
 - Từ chối đặt mới trong 30 phút trước giờ khởi hành tại Stop đầu tuyến; không dùng giờ lên ở Stop đã chọn để thay cutoff này. Đối chiếu UC gốc cho quy ước tại đúng mốc thời gian.
 - Payment tối đa 3 attempts, tối đa 1 Pending; thông báo lặp không phát hành vé lặp. PA4 mock phải ghi rõ mô phỏng, không nhận tiền thật.

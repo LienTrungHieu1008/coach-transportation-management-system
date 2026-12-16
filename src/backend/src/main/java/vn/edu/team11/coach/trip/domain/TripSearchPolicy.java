@@ -16,7 +16,7 @@ public final class TripSearchPolicy {
     public static final long MAX_SAFE_INTEGER = 9_007_199_254_740_991L;
     public static final ZoneId BOARDING_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
-    public record StopFact(UUID id, String name, int index, boolean configured,
+    public record StopFact(UUID id, String name, int index, boolean active, boolean configured,
                            Instant arrival, Instant departure) { }
     public record LegFare(UUID from, UUID to, long amount) { }
     public record Candidate(UUID id, UUID routeId, String routeName, String status,

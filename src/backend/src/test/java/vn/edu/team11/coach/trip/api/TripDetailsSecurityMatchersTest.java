@@ -35,12 +35,12 @@ class TripDetailsSecurityMatchersTest {
     @ValueSource(strings = {"POST", "PUT", "PATCH", "DELETE"})
     void realWriteProbeRequiresBothAuthenticationAndCsrf(String method) throws Exception {
         var verb = HttpMethod.valueOf(method);
-        mvc.perform(request(verb, PATH)).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+        mvc.perform(request(verb, PATH)).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
         mvc.perform(request(verb, PATH).with(csrf())).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
         mvc.perform(request(verb, PATH).with(user("passenger"))).andExpect(status().isForbidden());
         mvc.perform(request(verb, PATH).with(user("passenger")).with(csrf().useInvalidToken()))
-                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
         // The same route exists and is reachable with both credentials; no 404/405 evidence.
         mvc.perform(request(verb, PATH).with(user("passenger")).with(csrf()))
                 .andExpect(status().isOk()).andExpect(content().string("write probe"));

@@ -5,6 +5,7 @@ import java.time.Duration;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -13,7 +14,13 @@ import vn.edu.team11.coach.booking.application.BookingExpiryService;
 
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
+@EnableConfigurationProperties(VnpayProperties.class)
 public class BookingConfiguration {
+    @Bean
+    VnpayGateway vnpayGateway(VnpayProperties properties) {
+        return new VnpayGateway(properties);
+    }
+
     @Bean
     Clock bookingClock() {
         return Clock.systemUTC();

@@ -3,7 +3,9 @@ package vn.edu.team11.coach.trip.infrastructure;
 
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -11,25 +13,96 @@ import java.util.UUID;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.SqlArrayValue;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import vn.edu.team11.coach.trip.contract.LayoutSeat;
 import vn.edu.team11.coach.trip.contract.SeatLayout;
+import vn.edu.team11.coach.trip.contract.TripHistoryFacts;
+import vn.edu.team11.coach.trip.contract.TripHistoryKey;
 import vn.edu.team11.coach.trip.contract.TripQueryErrorCode;
 import vn.edu.team11.coach.trip.contract.TripQueryException;
 import vn.edu.team11.coach.trip.contract.TripQueryPort;
 import vn.edu.team11.coach.trip.contract.TripSeatFacts;
 import vn.edu.team11.coach.trip.contract.TripStatus;
+import vn.edu.team11.coach.trip.application.TripAiReadService;
+import vn.edu.team11.coach.trip.contract.PublicTripFacts;
+import vn.edu.team11.coach.trip.contract.SellableTrip;
+import vn.edu.team11.coach.trip.contract.TripSearchCatalog;
+import vn.edu.team11.coach.trip.contract.TripSearchCriteria;
 
 @Repository
 public class PostgresTripQueryAdapter implements TripQueryPort {
 
     private final JdbcTemplate jdbc;
+    private final TripAiReadService aiReads;
 
-    public PostgresTripQueryAdapter(JdbcTemplate jdbc) {
+    public PostgresTripQueryAdapter(JdbcTemplate jdbc, TripAiReadService aiReads) {
         this.jdbc = Objects.requireNonNull(jdbc, "jdbc");
+        this.aiReads = Objects.requireNonNull(aiReads, "aiReads");
+    }
+
+    @Override
+    public TripSearchCatalog getSearchCatalog() { return aiReads.getSearchCatalog(); }
+
+    @Override
+    public List<SellableTrip> findSellableTrips(TripSearchCriteria criteria, int limit) {
+        return aiReads.findSellableTrips(criteria, limit);
+    }
+
+    @Override
+    public PublicTripFacts getPublicTripFacts(UUID tripId) { return aiReads.getPublicTripFacts(tripId); }
+
+    @Override
+    @Transactional(readOnly = true, propagation = Propagation.MANDATORY)
+    public Map<TripHistoryKey, TripHistoryFacts> getHistoryFacts(List<TripHistoryKey> journeys) {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()
+                || !TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
+            throw new IllegalTransactionStateException("Trip history requires an existing read-only transaction");
+        }
+        List<TripHistoryKey> keys = journeys.stream().distinct().toList();
+        if (keys.isEmpty()) {
+            return Map.of();
+        }
+
+        try {
+            return jdbc.query("""
+                    SELECT t.trip_id, from_stop.stop_id AS from_stop_id, to_stop.stop_id AS to_stop_id,
+                           r.route_name, from_stop.stop_name AS from_stop_name, to_stop.stop_name AS to_stop_name
+                    FROM unnest(?::uuid[], ?::uuid[], ?::uuid[]) AS requested(trip_id, from_stop_id, to_stop_id)
+                    JOIN trip t ON t.trip_id = requested.trip_id
+                    JOIN route r ON r.route_id = t.route_id
+                    JOIN trip_stop from_trip_stop ON from_trip_stop.trip_id = t.trip_id
+                        AND from_trip_stop.route_id = r.route_id AND from_trip_stop.stop_id = requested.from_stop_id
+                    JOIN trip_stop to_trip_stop ON to_trip_stop.trip_id = t.trip_id
+                        AND to_trip_stop.route_id = r.route_id AND to_trip_stop.stop_id = requested.to_stop_id
+                    JOIN route_stop from_route_stop ON from_route_stop.route_id = r.route_id
+                        AND from_route_stop.stop_id = from_trip_stop.stop_id
+                    JOIN route_stop to_route_stop ON to_route_stop.route_id = r.route_id
+                        AND to_route_stop.stop_id = to_trip_stop.stop_id
+                    JOIN stop from_stop ON from_stop.stop_id = from_trip_stop.stop_id
+                    JOIN stop to_stop ON to_stop.stop_id = to_trip_stop.stop_id
+                    WHERE from_route_stop.stop_order < to_route_stop.stop_order
+                    """, rs -> {
+                Map<TripHistoryKey, TripHistoryFacts> facts = new HashMap<>();
+                while (rs.next()) {
+                    var key = new TripHistoryKey(rs.getObject("trip_id", UUID.class),
+                            rs.getObject("from_stop_id", UUID.class), rs.getObject("to_stop_id", UUID.class));
+                    facts.put(key, new TripHistoryFacts(key, rs.getString("route_name"),
+                            rs.getString("from_stop_name"), rs.getString("to_stop_name")));
+                }
+                return Map.copyOf(facts);
+            }, new SqlArrayValue("uuid", keys.stream().map(TripHistoryKey::tripId).toArray()),
+                    new SqlArrayValue("uuid", keys.stream().map(TripHistoryKey::fromStopId).toArray()),
+                    new SqlArrayValue("uuid", keys.stream().map(TripHistoryKey::toStopId).toArray()));
+        } catch (DataAccessException ex) {
+            throw new TripQueryException(TripQueryErrorCode.TRIP_DATA_UNAVAILABLE,
+                    "Unable to retrieve Trip history facts", ex);
+        }
     }
 
     @Override

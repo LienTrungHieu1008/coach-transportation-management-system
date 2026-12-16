@@ -7,14 +7,17 @@ import java.net.http.HttpResponse;
 import java.time.Clock;
 import java.util.UUID;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.jdbc.Sql;
@@ -27,11 +30,19 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static vn.edu.team11.coach.trip.TripSearchTestData.*;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "spring.flyway.schemas=a02_public_details_it",
+        "spring.flyway.default-schema=a02_public_details_it",
+        "spring.datasource.hikari.schema=a02_public_details_it"
+})
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @Sql(scripts = "/fixtures/trip_demo.sql", config = @SqlConfig(transactionMode = SqlConfig.TransactionMode.ISOLATED))
 @Sql(scripts = "/fixtures/trip_snapshot_cleanup.sql", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD,
         config = @SqlConfig(transactionMode = SqlConfig.TransactionMode.ISOLATED))
 class PublicTripDetailsSecurityIT {
+    @AfterAll
+    void dropOwnedSchema() { jdbc.execute("DROP SCHEMA a02_public_details_it CASCADE"); }
     private static final String PATH = "/api/v1/trips/" + DAY;
     private static final String PAIR = "?fromStopId=" + A + "&toStopId=" + C;
     @LocalServerPort private int port;
@@ -129,14 +140,14 @@ class PublicTripDetailsSecurityIT {
     @ParameterizedTest
     @ValueSource(strings = {"POST", "PUT", "PATCH", "DELETE"})
     void anonymousWritesRequireRealCsrfSessionAndStillRequireAuthentication(String method) throws Exception {
-        assertSecurityError(write(method, null, null), 403, "ACCESS_DENIED");
+        assertSecurityError(write(method, null, null), 403, "CSRF_INVALID");
         var bootstrap = get("/api/session/csrf");
         assertThat(bootstrap.statusCode()).isEqualTo(200);
         var token = json.readTree(bootstrap.body());
         assertThat(token.path("headerName").asText()).isEqualTo("X-CSRF-TOKEN");
         assertThat(token.path("token").asText()).isNotBlank();
         String cookie = bootstrap.headers().firstValue("set-cookie").orElseThrow().split(";", 2)[0];
-        assertSecurityError(write(method, cookie, "invalid-token"), 403, "ACCESS_DENIED");
+        assertSecurityError(write(method, cookie, "invalid-token"), 403, "CSRF_INVALID");
         assertSecurityError(write(method, cookie, token.path("token").asText()), 401, "UNAUTHENTICATED");
         verify(spyTarget(), never()).load(any());
     }

@@ -1,0 +1,193 @@
+package vn.edu.team11.coach.booking.infrastructure;
+
+import java.net.InetAddress;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.format.ResolverStyle;
+import java.util.HexFormat;
+import java.util.Map;
+import java.util.Objects;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+
+import org.springframework.util.MultiValueMap;
+
+public final class VnpayGateway {
+    private static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ofPattern("uuuuMMddHHmmss")
+            .withResolverStyle(ResolverStyle.STRICT);
+    private final VnpayProperties properties;
+
+    public VnpayGateway(VnpayProperties properties) {
+        this.properties = Objects.requireNonNull(properties, "properties");
+    }
+
+    public URI createPaymentUrl(Checkout checkout) {
+        requireConfigured();
+        Objects.requireNonNull(checkout, "checkout");
+        validateReference(checkout.reference());
+        long amount = providerAmount(checkout.amountVnd());
+        Objects.requireNonNull(checkout.createdAt(), "createdAt");
+        Objects.requireNonNull(checkout.expiresAt(), "expiresAt");
+        if (!checkout.expiresAt().isAfter(checkout.createdAt())) {
+            throw new IllegalArgumentException("Checkout expiry must follow creation");
+        }
+        String createdAt = TIMESTAMP.format(checkout.createdAt().atZone(VIETNAM));
+        String expiresAt = TIMESTAMP.format(checkout.expiresAt().atZone(VIETNAM));
+        if (expiresAt.compareTo(createdAt) <= 0) {
+            throw new IllegalArgumentException("Checkout must remain valid at second precision");
+        }
+        validateIp(checkout.ipAddress());
+        var fields = new TreeMap<String, String>();
+        fields.put("vnp_Version", "2.1.0");
+        fields.put("vnp_Command", "pay");
+        fields.put("vnp_TmnCode", properties.tmnCode());
+        fields.put("vnp_Amount", Long.toString(amount));
+        fields.put("vnp_CurrCode", "VND");
+        fields.put("vnp_TxnRef", checkout.reference());
+        fields.put("vnp_OrderInfo", "Payment " + checkout.reference());
+        fields.put("vnp_OrderType", "other");
+        fields.put("vnp_Locale", "vn");
+        fields.put("vnp_ReturnUrl", properties.returnUrl().toString());
+        fields.put("vnp_IpAddr", checkout.ipAddress());
+        fields.put("vnp_CreateDate", createdAt);
+        fields.put("vnp_ExpireDate", expiresAt);
+        String data = canonical(fields);
+        return URI.create(properties.paymentUrl() + "?" + data + "&vnp_SecureHash="
+                + HexFormat.of().formatHex(sign(data)));
+    }
+
+    public VerifiedResult verifyNotification(MultiValueMap<String, String> parameters,
+                                              String expectedReference, long expectedAmountVnd) {
+        requireConfigured();
+        validateReference(expectedReference);
+        long expectedAmount = providerAmount(expectedAmountVnd);
+        if (parameters == null) throw invalid(ResultError.INVALID_PARAMETERS);
+        var fields = new TreeMap<String, String>();
+        parameters.forEach((key, values) -> {
+            if (key != null && key.startsWith("vnp_")) {
+                if (values == null || values.size() != 1 || values.getFirst() == null) {
+                    throw invalid(ResultError.INVALID_PARAMETERS);
+                }
+                if (!values.getFirst().isEmpty()) fields.put(key, values.getFirst());
+            }
+        });
+        String suppliedHash = fields.remove("vnp_SecureHash");
+        fields.remove("vnp_SecureHashType");
+        if (suppliedHash == null || !suppliedHash.matches("[0-9a-fA-F]{128}")
+                || !MessageDigest.isEqual(sign(canonical(fields)), HexFormat.of().parseHex(suppliedHash))) {
+            throw invalid(ResultError.INVALID_SIGNATURE);
+        }
+        if (!properties.tmnCode().equals(fields.get("vnp_TmnCode"))) throw invalid(ResultError.INVALID_MERCHANT);
+        if (!expectedReference.equals(fields.get("vnp_TxnRef"))) throw invalid(ResultError.REFERENCE_MISMATCH);
+        String amount = required(fields, "vnp_Amount", "[0-9]{1,12}");
+        if (Long.parseLong(amount) != expectedAmount) throw invalid(ResultError.AMOUNT_MISMATCH);
+        String response = required(fields, "vnp_ResponseCode", "[0-9]{2}");
+        String status = required(fields, "vnp_TransactionStatus", "[0-9]{2}");
+        Outcome outcome = Outcome.PENDING;
+        if ("00".equals(response) && "00".equals(status)) outcome = Outcome.SUCCEEDED;
+        else if ("02".equals(status) && "24".equals(response)) outcome = Outcome.CANCELLED;
+        else if ("02".equals(status) && !"00".equals(response)) outcome = Outcome.FAILED;
+        String transactionNo = fields.get("vnp_TransactionNo");
+        Instant paidAt = null;
+        if (outcome == Outcome.SUCCEEDED) {
+            transactionNo = required(fields, "vnp_TransactionNo", "[0-9]{1,15}");
+            if (Long.parseLong(transactionNo) == 0) throw invalid(ResultError.INVALID_PARAMETERS);
+            try {
+                paidAt = LocalDateTime.parse(required(fields, "vnp_PayDate", "[0-9]{14}"), TIMESTAMP)
+                        .atZone(VIETNAM).toInstant();
+            } catch (java.time.DateTimeException invalidDate) {
+                throw invalid(ResultError.INVALID_PARAMETERS);
+            }
+        }
+        return new VerifiedResult(expectedReference, expectedAmountVnd, transactionNo, outcome, paidAt, response, status);
+    }
+
+    private void requireConfigured() {
+        if (!properties.configured()) throw new UnavailableException();
+    }
+
+    private byte[] sign(String data) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA512");
+            mac.init(new SecretKeySpec(properties.hashSecret().getBytes(StandardCharsets.UTF_8), "HmacSHA512"));
+            return mac.doFinal(data.getBytes(StandardCharsets.UTF_8));
+        } catch (GeneralSecurityException failure) {
+            throw new IllegalStateException("VNPay signature algorithm unavailable");
+        }
+    }
+
+    private static String canonical(Map<String, String> fields) {
+        return fields.entrySet().stream().map(entry -> encode(entry.getKey()) + "=" + encode(entry.getValue()))
+                .collect(Collectors.joining("&"));
+    }
+
+    private static String encode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
+    }
+
+    private static long providerAmount(long amountVnd) {
+        if (amountVnd <= 0 || amountVnd > 9_999_999_999L) {
+            throw new IllegalArgumentException("VNPay amount must be positive and fit 12 provider digits");
+        }
+        return Math.multiplyExact(amountVnd, 100);
+    }
+
+    private static void validateReference(String reference) {
+        if (reference == null || !reference.matches("[A-Za-z0-9]{1,100}")) {
+            throw new IllegalArgumentException("Invalid VNPay reference");
+        }
+    }
+
+    private static void validateIp(String ip) {
+        if (ip == null || !(ip.contains(":") && ip.matches("[0-9a-fA-F:.]+")
+                || ip.matches("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}"))) {
+            throw new IllegalArgumentException("VNPay IP address must be a literal address");
+        }
+        try {
+            InetAddress.getByName(ip);
+        } catch (UnknownHostException invalidIp) {
+            throw new IllegalArgumentException("Invalid VNPay IP address");
+        }
+    }
+
+    private static String required(Map<String, String> fields, String name, String pattern) {
+        String value = fields.get(name);
+        if (value == null || !value.matches(pattern)) throw invalid(ResultError.INVALID_PARAMETERS);
+        return value;
+    }
+
+    private static InvalidResultException invalid(ResultError error) {
+        return new InvalidResultException(error);
+    }
+
+    public record Checkout(String reference, long amountVnd, Instant createdAt, Instant expiresAt, String ipAddress) { }
+    public record VerifiedResult(String reference, long amountVnd, String transactionNo, Outcome outcome,
+                                 Instant paidAt, String responseCode, String transactionStatus) { }
+    public enum Outcome { PENDING, SUCCEEDED, FAILED, CANCELLED }
+    public enum ResultError { INVALID_SIGNATURE, INVALID_PARAMETERS, INVALID_MERCHANT, REFERENCE_MISMATCH, AMOUNT_MISMATCH }
+
+    public static final class InvalidResultException extends RuntimeException {
+        private final ResultError error;
+        private InvalidResultException(ResultError error) {
+            super("VNPay result rejected: " + error.name());
+            this.error = error;
+        }
+        public ResultError error() { return error; }
+    }
+
+    public static final class UnavailableException extends RuntimeException {
+        public UnavailableException() { super("VNPay Sandbox is disabled or not configured"); }
+    }
+}
