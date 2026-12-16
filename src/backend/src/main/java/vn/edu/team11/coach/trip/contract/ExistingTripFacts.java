@@ -15,6 +15,16 @@ public record ExistingTripFacts(UUID tripId, UUID vehicleId, TripStatus status,
         Objects.requireNonNull(asOf);
     }
 
-    public record Stop(UUID stopId, int index, Instant plannedArrivalTime,
-            Instant plannedDepartureTime) { }
+    public record Stop(UUID stopId, int index, String stopName, Instant plannedArrivalTime,
+            Instant plannedDepartureTime) {
+        public Stop {
+            Objects.requireNonNull(stopId, "stopId");
+            if (index < 0) {
+                throw new IllegalArgumentException("Stop index must be nonnegative");
+            }
+            if (stopName == null || stopName.isBlank()) {
+                throw new IllegalArgumentException("Stop name is required");
+            }
+        }
+    }
 }
