@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { AdminRouteStopPage } from './features/admin/AdminRouteStopPage'
 import { AiTripAssistantPage } from './features/ai/AiTripAssistantPage'
 import { AuthSlotPage } from './features/auth/AuthSlotPage'
+import { RegistrationPage } from './features/auth/RegistrationPage'
 import { BookingHoldHandoffPage } from './features/booking/BookingHoldHandoffPage'
 import { JourneyIcon } from './features/journey/JourneyIcon'
 import { DetailsPage, HomePage, ResultsPage, SeatsPage } from './features/journey/JourneyPages'
@@ -30,6 +32,8 @@ function AppShell() {
     setLoggingOut(true)
     try {
       await session.logout()
+      journey.navigate('home')
+      navigation.navigate('home', { replace: true, returnTo: null })
     } catch (error) {
       session.setNotice({
         type: 'error',
@@ -108,17 +112,26 @@ function AppShell() {
 
   // Fallback to 'home' if the hash points to a mid-journey step without in-memory journey state.
   const effectiveRoute =
+    (navigation.route === 'register' && !!session.user) ||
     (navigation.route === 'results' && !journey.submittedCriteria) ||
     (navigation.route === 'details' && !journey.selectedTrip) ||
     (navigation.route === 'seats' && (!journey.selectedTrip || !selected))
       ? 'home'
       : navigation.route
 
+  const { notice, clearNotice } = session
+
   useEffect(() => {
     if (effectiveRoute !== navigation.route) {
       navigation.navigate(effectiveRoute, { replace: true })
     }
   }, [effectiveRoute, navigation])
+
+  useEffect(() => {
+    if (notice?.type === 'logged_out' && effectiveRoute !== 'home') {
+      clearNotice()
+    }
+  }, [effectiveRoute, notice, clearNotice])
 
   const isJourneyActive =
     effectiveRoute === 'home' ||
@@ -190,6 +203,10 @@ function AppShell() {
               Quản trị
             </button>
           )}
+          {session.hasRole('ADMINISTRATOR') && (
+            <button type="button" className={effectiveRoute === 'admin-routes' ? 'nav-active' : undefined}
+              onClick={() => navigation.navigate('admin-routes')}>Tuyến và trạm</button>
+          )}
         </nav>
         <div className="session-controls">
           <span className="role-label">
@@ -208,19 +225,19 @@ function AppShell() {
             >
               {loggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
             </button>
-          ) : (
+          ) : effectiveRoute !== 'login' ? (
             <button
               type="button"
               className="outline-button session-btn"
-              onClick={() => navigation.navigate('login', { returnTo: effectiveRoute })}
+              onClick={() => navigation.navigate('login', { returnTo: effectiveRoute === 'register' ? null : effectiveRoute })}
             >
               Đăng nhập
             </button>
-          )}
+          ) : null}
         </div>
       </header>
 
-      {session.notice && (
+      {session.notice && !(session.notice.type === 'logged_out' && effectiveRoute !== 'home') && (
         <div
           className={
             session.notice.type === 'error'
@@ -275,7 +292,15 @@ function AppShell() {
             onContinueToHold={handleContinueToHold}
           />
         )}
-        {effectiveRoute === 'login' && <AuthSlotPage />}
+        {effectiveRoute === 'login' && (
+          <AuthSlotPage
+            onLogoutSuccess={() => {
+              journey.navigate('home')
+              navigation.navigate('home', { replace: true, returnTo: null })
+            }}
+          />
+        )}
+        {effectiveRoute === 'register' && <RegistrationPage />}
         {effectiveRoute === 'booking-hold' && (
           <RouteGuard
             allowedRoles={['PASSENGER']}
@@ -303,6 +328,11 @@ function AppShell() {
         {effectiveRoute === 'admin-dashboard' && (
           <RouteGuard allowedRoles={['ADMINISTRATOR']} returnToRoute="admin-dashboard">
             <FeatureSlotPage routeId="admin-dashboard" />
+          </RouteGuard>
+        )}
+        {effectiveRoute === 'admin-routes' && (
+          <RouteGuard allowedRoles={['ADMINISTRATOR']} returnToRoute="admin-routes">
+            <AdminRouteStopPage />
           </RouteGuard>
         )}
         {effectiveRoute === 'ai-assistant' && (

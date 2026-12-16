@@ -4,6 +4,7 @@ import { useBookingDraft } from '../../shared/booking/bookingDraftContext'
 import {
   MAX_BOOKING_SEATS,
   type BookingPreviewResponse,
+  type BookingConfirmRequest,
   type HoldErrorCategory,
 } from '../../shared/booking/bookingHandoffTypes'
 import { useNavigation } from '../../shared/navigation/navigationContext'
@@ -30,8 +31,15 @@ type HoldErrorState = {
 export function BookingHoldHandoffPage({ onReturnToSeats }: { onReturnToSeats: () => void }) {
   const session = useSession()
   const navigation = useNavigation()
-  const { draft, lastBooking, updateTravellerName, removeSeat, clearDraft, setLastBooking } =
+  const { draft, lastBooking, updateTravellerName, removeSeat, keyFor, clearDraft, setLastBooking } =
     useBookingDraft()
+
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    if (lastBooking?.status !== 'Pending') return
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [lastBooking])
 
   const [preview, setPreview] = useState<BookingPreviewResponse | null>(null)
   const [busy, setBusy] = useState<'idle' | 'preview' | 'confirm'>('idle')
@@ -72,6 +80,7 @@ export function BookingHoldHandoffPage({ onReturnToSeats }: { onReturnToSeats: (
             <button
               type="button"
               className="primary-button"
+              disabled={lastBooking.status !== 'Pending' || now >= Date.parse(lastBooking.expiresAt)}
               onClick={() => navigation.navigate('payment')}
             >
               Chuyển sang thanh toán (P09) →
@@ -165,7 +174,7 @@ export function BookingHoldHandoffPage({ onReturnToSeats }: { onReturnToSeats: (
     setBusy('confirm')
     setErrorState(null)
     try {
-      const created = await bookingHandoffApi.confirmBooking({
+      const request: BookingConfirmRequest = {
         tripId: draft.tripId,
         fromStopId: draft.fromStopId,
         toStopId: draft.toStopId,
@@ -174,7 +183,8 @@ export function BookingHoldHandoffPage({ onReturnToSeats }: { onReturnToSeats: (
           travellerName: s.travellerName.trim(),
         })),
         expectedTotalAmountVnd: preview.totalAmountVnd,
-      })
+      }
+      const created = await bookingHandoffApi.confirmBooking(request, keyFor(request))
       setLastBooking(created)
       clearDraft()
     } catch (error) {

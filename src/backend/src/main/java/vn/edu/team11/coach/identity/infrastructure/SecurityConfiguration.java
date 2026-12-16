@@ -72,7 +72,10 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, "/api/v1/trips").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/trips/{tripId}").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/trips/{tripId}/seat-availability").permitAll()
+                        .requestMatchers("/api/v1/admin/routes", "/api/v1/admin/routes/**",
+                                "/api/v1/admin/stops", "/api/v1/admin/stops/**").hasRole("ADMINISTRATOR")
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/register").anonymous()
                         .requestMatchers(HttpMethod.POST, "/api/v1/ai/trip-recommendations").permitAll()
                         .anyRequest().authenticated())
                 .sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
@@ -81,7 +84,10 @@ public class SecurityConfiguration {
                 .requestCache(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
-                .logout(AbstractHttpConfigurer::disable)
+                .logout(logout -> logout
+                        .logoutUrl("/api/v1/auth/logout")
+                        .logoutSuccessHandler((request, response, authentication) ->
+                                response.setStatus(HttpServletResponse.SC_NO_CONTENT)))
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((request, response, error) -> writeError(
                                 json, response, 401, "UNAUTHENTICATED", "Authentication is required."))

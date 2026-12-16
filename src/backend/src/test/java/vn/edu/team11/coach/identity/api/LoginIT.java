@@ -19,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestComponent;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -92,6 +93,65 @@ class LoginIT {
         assertThat(get("/api/session/csrf", authenticatedCookie).statusCode()).isEqualTo(200);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"PASSENGER", "STAFF", "ADMINISTRATOR"})
+    void logoutInvalidatesAuthenticatedSession(String role) throws Exception {
+        jdbc.update("UPDATE identity_account SET role = ? WHERE account_id = ?", role, ID);
+        var signedIn = login(bootstrap(), EMAIL, PASSWORD);
+        assertThat(signedIn.statusCode()).isEqualTo(200);
+
+        var sessionCookie = cookie(signedIn);
+        assertThat(get(SESSION, sessionCookie).statusCode()).isEqualTo(200);
+        if ("STAFF".equals(role)) {
+            assertThat(get("/api/private/login-role-probe", sessionCookie).statusCode()).isEqualTo(200);
+        }
+
+        var csrf = get("/api/session/csrf", sessionCookie);
+        assertThat(csrf.statusCode()).isEqualTo(200);
+        var token = json.readTree(csrf.body()).path("token").asText();
+
+        var signedOut = logout(sessionCookie, token);
+        assertThat(signedOut.statusCode()).isEqualTo(204);
+        assertThat(get(SESSION, sessionCookie).statusCode()).isEqualTo(401);
+        if ("STAFF".equals(role)) {
+            assertThat(get("/api/private/login-role-probe", sessionCookie).statusCode()).isEqualTo(401);
+        }
+    }
+
+    @Test
+    void logoutRejectsMissingOrInvalidCsrfWithoutEndingTheSession() throws Exception {
+        var signedIn = login(bootstrap(), EMAIL, PASSWORD);
+        assertThat(signedIn.statusCode()).isEqualTo(200);
+        var sessionCookie = cookie(signedIn);
+
+        assertCsrfRejected(logout(sessionCookie, null));
+        assertThat(get(SESSION, sessionCookie).statusCode()).isEqualTo(200);
+        assertCsrfRejected(logout(sessionCookie, "incorrect-token"));
+        assertThat(get(SESSION, sessionCookie).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void logoutWithExpiredSessionRecoversWithFreshGuestCsrf() throws Exception {
+        var signedIn = login(bootstrap(), EMAIL, PASSWORD);
+        assertThat(signedIn.statusCode()).isEqualTo(200);
+        var expiredCookie = cookie(signedIn);
+        var csrf = get("/api/session/csrf", expiredCookie);
+        assertThat(csrf.statusCode()).isEqualTo(200);
+        var expiredToken = json.readTree(csrf.body()).path("token").asText();
+        expireSession(1800);
+
+        assertCsrfRejected(logout(expiredCookie, expiredToken));
+        assertThat(get(SESSION, expiredCookie).statusCode()).isEqualTo(401);
+
+        var guestCsrf = get("/api/session/csrf", expiredCookie);
+        assertThat(guestCsrf.statusCode()).isEqualTo(200);
+        var guestCookie = cookie(guestCsrf);
+        var guestToken = json.readTree(guestCsrf.body()).path("token").asText();
+        assertThat(guestCookie).isNotEqualTo(expiredCookie);
+        assertThat(get(SESSION, guestCookie).statusCode()).isEqualTo(401);
+        assertThat(logout(guestCookie, guestToken).statusCode()).isEqualTo(204);
+    }
+
     @Test
     void invalidCredentialsAndDisabledAccountAreRejected() throws Exception {
         var bootstrap = bootstrap();
@@ -147,9 +207,7 @@ class LoginIT {
         var bootstrap = bootstrap();
         for (var attempt : List.of(new Bootstrap(bootstrap.cookie(), null),
                 new Bootstrap(bootstrap.cookie(), "incorrect-token"))) {
-            var rejected = login(attempt, EMAIL, PASSWORD);
-            assertThat(rejected.statusCode()).isEqualTo(403);
-            assertThat(json.readTree(rejected.body()).path("code").asText()).isEqualTo("CSRF_INVALID");
+            assertCsrfRejected(login(attempt, EMAIL, PASSWORD));
         }
     }
 
@@ -167,9 +225,7 @@ class LoginIT {
         }
         assertThat(jdbc.queryForObject("SELECT max_inactive_interval FROM spring_session WHERE principal_name = ?",
                 Integer.class, ID.toString())).isEqualTo(seconds);
-        long expiredAccess = System.currentTimeMillis() - (seconds + 1L) * 1000;
-        jdbc.update("UPDATE spring_session SET last_access_time = ?, expiry_time = ? WHERE principal_name = ?",
-                expiredAccess, expiredAccess + seconds * 1000L, ID.toString());
+        expireSession(seconds);
         assertThat(get(SESSION, cookie(login)).statusCode()).isEqualTo(401);
     }
 
@@ -213,6 +269,26 @@ class LoginIT {
         var response = get("/api/session/csrf", null);
         assertThat(response.statusCode()).isEqualTo(200);
         return new Bootstrap(cookie(response), json.readTree(response.body()).path("token").asText());
+    }
+
+    private HttpResponse<String> logout(String sessionCookie, String token) throws Exception {
+        var builder = request("/api/v1/auth/logout", sessionCookie);
+        if (token != null) {
+            builder.header("X-CSRF-TOKEN", token);
+        }
+        return send(builder.POST(HttpRequest.BodyPublishers.noBody()).build());
+    }
+
+    private void assertCsrfRejected(HttpResponse<String> response) throws Exception {
+        assertThat(response.statusCode()).isEqualTo(403);
+        assertThat(json.readTree(response.body()).path("code").asText()).isEqualTo("CSRF_INVALID");
+    }
+
+    private void expireSession(int timeoutSeconds) {
+        long expiredAccess = System.currentTimeMillis() - (timeoutSeconds + 1L) * 1000;
+        assertThat(jdbc.update(
+                "UPDATE spring_session SET last_access_time = ?, expiry_time = ? WHERE principal_name = ?",
+                expiredAccess, expiredAccess + timeoutSeconds * 1000L, ID.toString())).isEqualTo(1);
     }
 
     private HttpResponse<String> login(Bootstrap bootstrap, String email, String password) throws Exception {

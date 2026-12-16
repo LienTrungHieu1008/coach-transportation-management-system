@@ -26,6 +26,13 @@ services:
       SESSION_COOKIE_SECURE: 'false'
       BOOKING_EXPIRY_CLEANUP_ENABLED: ${BOOKING_EXPIRY_CLEANUP_ENABLED:-true}
       BOOKING_EXPIRY_CLEANUP_INTERVAL: ${BOOKING_EXPIRY_CLEANUP_INTERVAL:-PT5S}
+      VNPAY_ENABLED: ${VNPAY_ENABLED:-false}
+      VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:-}
+      VNPAY_HASH_SECRET: ${VNPAY_HASH_SECRET:-}
+      VNPAY_PAYMENT_URL: ${VNPAY_PAYMENT_URL:-https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
+      VNPAY_QUERY_URL: ${VNPAY_QUERY_URL:-https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
+      VNPAY_RETURN_URL: ${VNPAY_RETURN_URL:-}
+      VNPAY_TIMEOUT: ${VNPAY_TIMEOUT:-PT10S}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-flash-lite-latest}
       GEMINI_BASE_URL: ${GEMINI_BASE_URL:-https://generativelanguage.googleapis.com}

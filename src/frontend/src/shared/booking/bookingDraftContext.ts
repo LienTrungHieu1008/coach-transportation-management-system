@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { BookingConfirmResponse, SeatHoldDraft } from './bookingHandoffTypes'
+import type { BookingConfirmRequest, BookingConfirmResponse, SeatHoldDraft } from './bookingHandoffTypes'
 
 export type BookingDraftContextValue = {
   draft: SeatHoldDraft | null
@@ -7,6 +7,7 @@ export type BookingDraftContextValue = {
   setDraft: (draft: SeatHoldDraft | null) => void
   updateTravellerName: (physicalSeatId: string, travellerName: string) => void
   removeSeat: (physicalSeatId: string) => void
+  keyFor: (request: BookingConfirmRequest) => string
   clearDraft: () => void
   setLastBooking: (booking: BookingConfirmResponse | null) => void
 }
