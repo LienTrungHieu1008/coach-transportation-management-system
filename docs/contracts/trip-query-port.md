@@ -1,5 +1,38 @@
 # TripQueryPort — điểm ghép P07, contract 0.1
 
+## PA5 Operational read extension for S02/S03/C01 — contract 0.3 (16/12/2026)
+
+Contract 0.1/P07, 0.2/AI, and P06 `getHistoryFacts` remain unchanged. This extension is owned by Trip & Operations for Staff Booking Lookup (UC-S02) and Passenger Check-in (UC-S03 / UC-C01). It exposes no HTTP endpoint and performs no writes.
+
+```java
+OperationalTripFacts getOperationalTripFacts(UUID tripId);
+
+Map<UUID, OperationalTripFacts> getOperationalTripsFacts(Collection<UUID> tripIds);
+
+public record OperationalTripFacts(UUID tripId, TripStatus status, List<Stop> stops) {
+    public record Stop(
+            UUID stopId,
+            int index,
+            String stopName,
+            Instant plannedArrivalTime,
+            Instant plannedDepartureTime) {}
+}
+```
+
+- **Scope & independence:** Returns current `TripStatus` (`Scheduled`, `Departed`, `Completed`, `Cancelled`) and ordered `Stop`s (0-based `index` from `route_stop.stop_order`, current `stop_name`, `planned_arrival_time`, `planned_departure_time`). Does not apply P07/P08 sales cutoff, `is_active` flags on Route/Stop/Vehicle, `leg_fare`, Vehicle layout, or Seat Availability. First Stop may have `plannedArrivalTime == null`; last Stop may have `plannedDepartureTime == null`.
+- **Transaction:** Both methods use `@Transactional(readOnly = true, propagation = Propagation.MANDATORY)` and require an active PostgreSQL `REPEATABLE_READ` read-only snapshot. For an empty batch, Spring transaction context (active, read-only, `REPEATABLE_READ`) is verified and `Map.of()` is returned with 0 JDBC queries. For a non-empty batch (including single-trip lookup), PostgreSQL `transaction_isolation` and `transaction_read_only` are also verified (2 metadata queries) before querying Trip data. Calling without a transaction, in a write transaction, or in a non-`REPEATABLE_READ` transaction throws `IllegalTransactionStateException`. Never opens `REQUIRES_NEW` and never locks Trip rows.
+- **Batch semantics & SQL count:** `getOperationalTripsFacts` deduplicates `tripIds`, returns an empty map without querying DB for empty input, avoids N+1 queries (1–2 Trip data queries via `unnest(?::uuid[])`: 1 query when no Trip matches, 2 queries when Trips exist, in addition to the 2 snapshot-verification queries), and omits non-existent Trip IDs from the returned map. Existing Trips with incomplete or corrupt operational Stop/status data still throw `TripQueryException(ESSENTIAL_DATA_INCOMPLETE)`.
+- **Error mapping:** Single lookup missing Trip throws `TripQueryException(TRIP_NOT_FOUND)`. Incomplete operational data throws `TripQueryException(ESSENTIAL_DATA_INCOMPLETE)`. Database access failure throws `TripQueryException(TRIP_DATA_UNAVAILABLE)`. Callers (S02/S03) must map `TRIP_DATA_UNAVAILABLE` / `ESSENTIAL_DATA_INCOMPLETE` / unexpected omitted Trips to their `503` unavailable error instead of fabricating facts or returning `TICKET_NOT_FOUND`.
+- **S02 integration rule (mandatory):** Booking/Staff must use current `plannedDepartureTime` at `boardingStopId` from `OperationalTripFacts` for **both display and `ORDER BY (plannedBoardingTime, bookingReference)` before `LIMIT`**. Do **not** apply `LIMIT` using Booking's stored snapshot time first and re-sort afterward, and do **not** apply an arbitrary candidate cap before Trip-time sorting that could drop earlier departures from the top 50. P06 Booking History continues to use its stored Booking snapshot times.
+
+Example S02/C01 read-only integration pattern (inside Booking's `@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)`):
+
+```java
+Map<UUID, OperationalTripFacts> trips = tripQueries.getOperationalTripsFacts(candidateTripIds);
+// Resolve boardingStop.plannedDepartureTime() & stop names for each candidate,
+// sort by (plannedDepartureTime, bookingReference) ascending, then apply LIMIT.
+```
+
 ## PA5 AI read extension — contract 0.2 (05/12/2026)
 
 Contract 0.1/P07 below remains unchanged, including the signature and behavior of
