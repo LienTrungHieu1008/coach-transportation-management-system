@@ -14,6 +14,7 @@ export type AppRoute =
   | 'staff-trip-status'
   | 'admin-dashboard'
   | 'admin-routes'
+  | 'admin-bookings'
   | 'ai-assistant'
 
 export type RouteMeta = {
@@ -115,6 +116,14 @@ export const APP_ROUTES: Record<AppRoute, RouteMeta> = {
     access: 'authenticated',
     allowedRoles: ['ADMINISTRATOR'],
     ownerNote: 'A01–A04/S04 — Phương & owner quản trị nối giao diện',
+  },
+  'admin-bookings': {
+    id: 'admin-bookings',
+    hash: '#admin-bookings',
+    label: 'Quản lý đặt chỗ',
+    access: 'authenticated',
+    allowedRoles: ['ADMINISTRATOR'],
+    ownerNote: 'A04',
   },
   'admin-routes': {
     id: 'admin-routes',

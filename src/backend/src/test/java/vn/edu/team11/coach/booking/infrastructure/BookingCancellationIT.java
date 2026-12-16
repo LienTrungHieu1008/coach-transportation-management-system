@@ -135,6 +135,75 @@ class BookingCancellationIT {
         });
     }
 
+    @Test void adminOverviewCountsVerifiedMoneyOnceAcrossTicketsAndReconciliationCases() throws Exception {
+        String path = "/api/v1/admin/bookings/overview";
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
+                .user(PAX.toString()).roles("PASSENGER"))).andExpect(status().isForbidden());
+        var admin = org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
+                .user(STAFF.toString()).roles("ADMINISTRATOR");
+        mvc.perform(get(path).with(admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookingCount").value(0))
+                .andExpect(jsonPath("$.verifiedPaymentAmountVnd").value(0));
+
+        pay(booking());
+        for (String reason : List.of("TEST_REVIEW_ONE", "TEST_REVIEW_TWO")) {
+            jdbc.update("""
+                    insert into reconciliation_case(reconciliation_id, attempt_id, source_transaction_id,
+                        reason, status, created_at)
+                    select ?, attempt_id, transaction_id, ?, 'ReviewRequired', verified_at
+                    from payment_transaction
+                    """, UUID.randomUUID(), reason);
+        }
+        mvc.perform(get(path).with(admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookingCount").value(1))
+                .andExpect(jsonPath("$.ticketCounts.valid").value(2))
+                .andExpect(jsonPath("$.ticketCounts.checkedIn").value(0))
+                .andExpect(jsonPath("$.ticketCounts.cancelled").value(0))
+                .andExpect(jsonPath("$.verifiedPaymentAmountVnd").value(300000))
+                .andExpect(jsonPath("$.transactionsRequiringReconciliation").value(1));
+    }
+
+    @Test void adminCanFilterBookingsAndReadTheirLifecycleDetails() throws Exception {
+        String path = "/api/v1/admin/bookings";
+        UUID id = booking();
+        pay(id);
+        var admin = org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
+                .user(STAFF.toString()).roles("ADMINISTRATOR");
+        var passenger = org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
+                .user(PAX.toString()).roles("PASSENGER");
+        String reference = jdbc.queryForObject("select booking_reference from booking where booking_id=?", String.class, id);
+        UUID route = jdbc.queryForObject("select route_id from trip where trip_id=?", UUID.class, TRIP);
+        String day = jdbc.queryForObject("""
+                select (boarding_time at time zone 'Asia/Ho_Chi_Minh')::date::text from booking where booking_id=?
+                """, String.class, id);
+
+        mvc.perform(get(path).with(passenger)).andExpect(status().isForbidden());
+        mvc.perform(get(path + "/" + id).with(passenger)).andExpect(status().isForbidden());
+        mvc.perform(get(path).with(admin)
+                .param("reference", reference.toLowerCase(java.util.Locale.ROOT))
+                .param("routeId", route.toString()).param("tripId", TRIP.toString())
+                .param("travelDate", day).param("bookingStatus", "Confirmed").param("paymentStatus", "Succeeded"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].reference").value(reference))
+                .andExpect(jsonPath("$.items[0].routeName").isString());
+        mvc.perform(get(path).with(admin).param("travelDate", "2026-02-30")).andExpect(status().isBadRequest());
+        mvc.perform(get(path).with(admin).param("paymentStatus", "BadStatus")).andExpect(status().isBadRequest());
+        mvc.perform(get(path).with(admin).param("reference", "MISSING"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+        mvc.perform(get(path + "/" + UUID.randomUUID()).with(admin)).andExpect(status().isNotFound());
+
+        cancel(id);
+        mvc.perform(get(path + "/" + id).with(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.booking.status").value("Cancelled"))
+                .andExpect(jsonPath("$.seats.length()").value(2))
+                .andExpect(jsonPath("$.seats[0].ticketStatus").value("Cancelled"))
+                .andExpect(jsonPath("$.payments[0].verifiedAmountVnd").value(300000))
+                .andExpect(jsonPath("$.reconciliation").isEmpty())
+                .andExpect(jsonPath("$.refunds[0].requestedAmountVnd").value(270000));
+    }
+
     @Test void previewDoesNotWriteAndPendingCancellationIsWholeBookingAndIdempotent() {
         UUID b=booking();
         var q=cancellations.preview(PAX,b);
