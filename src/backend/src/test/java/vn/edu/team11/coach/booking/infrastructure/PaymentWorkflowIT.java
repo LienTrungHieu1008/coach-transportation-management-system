@@ -429,6 +429,36 @@ class PaymentWorkflowIT {
         assertThat(count("payment_attempt")).isEqualTo(1);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"Departed", "Completed", "Cancelled"})
+    void tripNoLongerScheduledCannotStartPayment(String status) {
+        UUID bookingId = booking();
+        jdbc.update("update trip set status=? where trip_id=?", status, TRIP);
+
+        code(() -> attempt(bookingId), "BOOKING_NOT_PAYABLE");
+        assertThat(count("payment_attempt")).isZero();
+        assertThat(count("ticket")).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Departed", "Completed"})
+    void paymentReceivedAfterTripLeavesScheduledIsRecordedWithoutTickets(String status) {
+        UUID bookingId = booking();
+        var payment = attempt(bookingId);
+        jdbc.update("update trip set status=? where trip_id=?", status, TRIP);
+
+        var notification = callback(payment.reference(), "20003", "00", "00", 500000);
+        payments.ipn(notification);
+        payments.ipn(notification);
+
+        assertThat(count("payment_transaction")).isEqualTo(1);
+        assertThat(count("reconciliation_case")).isEqualTo(1);
+        assertThat(count("refund_request")).isEqualTo(1);
+        assertThat(count("ticket")).isZero();
+        assertThat(jdbc.queryForObject("select status from booking where booking_id=?", String.class, bookingId))
+                .isNotEqualTo("Confirmed");
+    }
+
     @Test void expiredCancelledReleasedAndCancelledTripNeverIssueTickets() {
         for (String scenario : List.of("expired", "cancelled", "released", "trip")) {
             seed(); UUID b = booking(); var a = attempt(b);

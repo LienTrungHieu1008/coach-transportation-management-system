@@ -22,8 +22,7 @@ public record VnpayProperties(
         if (returnUrl != null && returnUrl.toString().isBlank()) returnUrl = null;
         validateUrl(paymentUrl);
         validateUrl(queryUrl);
-        if (!"sandbox.vnpayment.vn".equals(paymentUrl.getHost())
-                || !"sandbox.vnpayment.vn".equals(queryUrl.getHost())) {
+        if (!isSandboxHost(paymentUrl) || !isSandboxHost(queryUrl)) {
             throw new IllegalArgumentException("VNPay payment and query URLs must use the Sandbox host");
         }
         if (returnUrl != null) validateUrl(returnUrl);
@@ -34,6 +33,11 @@ public record VnpayProperties(
 
     public boolean configured() {
         return enabled && tmnCode.matches("[A-Za-z0-9]{8}") && !hashSecret.isBlank() && returnUrl != null;
+    }
+
+    private static boolean isSandboxHost(URI uri) {
+        return "sandbox.vnpayment.vn".equalsIgnoreCase(uri.getHost())
+                || "sandbox.vnpaytest.vn".equalsIgnoreCase(uri.getHost());
     }
 
     private static void validateUrl(URI uri) {

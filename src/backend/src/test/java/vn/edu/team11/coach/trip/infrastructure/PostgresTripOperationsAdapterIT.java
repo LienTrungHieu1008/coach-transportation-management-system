@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -15,10 +17,12 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import vn.edu.team11.coach.trip.contract.ExistingTripFacts;
 import vn.edu.team11.coach.trip.contract.TripOperationsErrorCode;
 import vn.edu.team11.coach.trip.contract.TripOperationsException;
 import vn.edu.team11.coach.trip.contract.TripOperationsPort;
 import vn.edu.team11.coach.trip.contract.TripQueryPort;
+import vn.edu.team11.coach.trip.contract.TripStatus;
 import vn.edu.team11.coach.trip.domain.TripSearchPolicy;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -333,6 +337,25 @@ class PostgresTripOperationsAdapterIT {
         }));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM stop WHERE stop_id = ?", Long.class, marker))
                 .isZero();
+    }
+
+    @ParameterizedTest
+    @EnumSource(TripStatus.class)
+    @Sql("/fixtures/trip_demo.sql")
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    void readExistingBookingTripAfterLockReturnsStopNamesAcrossAllStatuses(TripStatus status) {
+        jdbc.update("UPDATE trip SET status = ? WHERE trip_id = ?", status.name(), TRIP);
+        port.lockTrip(TRIP);
+        ExistingTripFacts facts = port.readExistingBookingTripAfterLock(TRIP, AFTER_CUTOFF);
+
+        assertThat(facts.tripId()).isEqualTo(TRIP);
+        assertThat(facts.status()).isEqualTo(status);
+        assertThat(facts.stops()).extracting(ExistingTripFacts.Stop::index).containsExactly(0, 1, 2);
+        assertThat(facts.stops()).extracting(ExistingTripFacts.Stop::stopName)
+                .containsExactly("Demo Stop A", "Demo Stop B", "Demo Stop C");
+        assertThat(facts.stops().get(0).plannedArrivalTime()).isNull();
+        assertThat(facts.stops().get(0).plannedDepartureTime()).isEqualTo(Instant.parse("2026-11-20T02:00:00Z"));
+        assertThat(facts.stops().get(2).plannedDepartureTime()).isNull();
     }
 
     private static void assertCode(TripOperationsErrorCode code, Runnable action) {

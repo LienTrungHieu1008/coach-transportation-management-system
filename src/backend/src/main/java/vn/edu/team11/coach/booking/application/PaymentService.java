@@ -260,7 +260,7 @@ public class PaymentService {
         TripStatus status = port.paymentStatus(booking.trip());
         if (status == null) throw new BookingProblem("PAYMENT_UNAVAILABLE");
         asOf = now();
-        if (status == TripStatus.Cancelled || !booking.status().equals("Pending") || !asOf.isBefore(booking.expiry())
+        if (status != TripStatus.Scheduled || !booking.status().equals("Pending") || !asOf.isBefore(booking.expiry())
                 || !repository.holdsEligible(booking, asOf)) return false;
         return !repository.hasConflict(booking, asOf);
     }
