@@ -5,6 +5,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -12,6 +13,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.jdbc.SqlConfig;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -28,14 +30,24 @@ import static org.springframework.aop.support.AopUtils.isAopProxy;
 import static vn.edu.team11.coach.trip.TripSearchTestData.*;
 
 /** Real Trip SQL and proxied service; Booking provider is test-only, not P09 integration. */
-@SpringBootTest
+@SpringBootTest(properties = {
+        "spring.flyway.schemas=a02_s01_snapshot_it",
+        "spring.flyway.default-schema=a02_s01_snapshot_it",
+        "spring.datasource.hikari.schema=a02_s01_snapshot_it"
+})
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @Import(UpcomingDeparturesSnapshotIT.ProviderConfiguration.class)
 @Sql(scripts = "/fixtures/trip_demo.sql", config = @SqlConfig(transactionMode = SqlConfig.TransactionMode.ISOLATED))
 @Sql(scripts = "/fixtures/trip_snapshot_cleanup.sql", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD,
         config = @SqlConfig(transactionMode = SqlConfig.TransactionMode.ISOLATED))
+@org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 class UpcomingDeparturesSnapshotIT {
     @Autowired private UpcomingDeparturesService service;
     @Autowired private JdbcTemplate jdbc;
+
+    @AfterAll void dropOwnedSchema() {
+        jdbc.execute("DROP SCHEMA a02_s01_snapshot_it CASCADE");
+    }
 
     @Test void realTripReadAndTestOnlyTicketReadShareReadOnlyRepeatableReadSnapshot() {
         assertThat(isAopProxy(service)).isTrue();
