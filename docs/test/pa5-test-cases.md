@@ -1,6 +1,6 @@
 # PA5 — Bộ ca kiểm thử và theo dõi lỗi (CTMS-34)
 
-**Người soạn/theo dõi:** Đinh Đức Hiếu · **Ngày:** 01/12/2026 · **Phiên bản:** 0.1 (bản nháp để owner rà)
+**Người soạn/theo dõi:** Đinh Đức Hiếu · **Ngày:** 01/12/2026, cập nhật 16/12/2026 · **Phiên bản:** 0.2 (sửa theo review PR #26 của Trung Hiếu 06/12 và Phương 12/12)
 
 Phạm vi: 20 UC mục tiêu PA5 (P01–P12, S01–S04, A01–A04) và C01 trong S03, theo `pa/PA5/C1_DECISIONS.md`.
 Nguồn Expected: UC 1.8 (BR và thiết kế nghiệm thu TC-01…TC-53), C1 PA5. Đây là **ca thiết kế, chưa chạy**;
@@ -33,7 +33,7 @@ Không ghi Pass khi chỉ có test tự động hoặc chạy trên nhánh chưa
 | TC5-P02-01 | N · UI+API | 3 tài khoản ACTIVE: Passenger, Staff, Admin | Đăng nhập từng tài khoản; gọi `GET /api/v1/auth/session` | 200 trả `accountId`, `fullName`, role đúng; phiên khôi phục khi tải lại (TC-03, C1 mục 1) |
 | TC5-P02-02 | E · API | Tài khoản DISABLED; mật khẩu sai | Đăng nhập | Không tạo phiên, không lộ dữ liệu bảo vệ; thông báo không tiết lộ email có tồn tại hay không (TC-03) |
 | TC5-P02-03 | B · API | Passenger | Sai mật khẩu 5 lần trong 15 phút, thử lại trong 5 phút bị hạn chế, sau 5 phút đăng nhập đúng | Bị hạn chế đúng 5 phút, không khóa vĩnh viễn; đăng nhập đúng reset bộ đếm (TC-04) |
-| TC5-P02-04 | B · API | Passenger và Staff đã đăng nhập | Để rảnh 29:59/30:00 (Passenger), 14:59/15:00 (Staff); gọi API bảo vệ | Trước mốc: 200; tại/sau mốc: 401; UI xóa dữ liệu bảo vệ (TC-05) |
+| TC5-P02-04 | B · API | Mỗi mốc dùng **một phiên đăng nhập riêng** (hoặc đồng hồ kiểm thử), vì request ở mốc trước làm mới thời gian hoạt động của phiên | Phiên 1: rảnh 29:59 (Passenger)/14:59 (Staff) rồi gọi API bảo vệ. Phiên 2: rảnh 30:00/15:00 rồi gọi | Phiên 1: 200; phiên 2: 401; UI xóa dữ liệu bảo vệ (TC-05) |
 | TC5-P03-01 | N · UI+API | Mỗi role đã đăng nhập | Đăng xuất; replay request bảo vệ cũ | Logout 204; request cũ 401; UI lấy lại CSRF token mới (TC-06, C1 mục 1) |
 | TC5-P03-02 | B · API | Passenger có Booking Pending, hold tạo lúc t0 | Đăng xuất rồi đăng nhập lại | Booking vẫn Pending, `expiresAt = t0+10'`, không tạo hold mới (TC-06) |
 | TC5-P03-03 | S · API | Phiên đã đăng xuất | POST có CSRF token cũ | 401/403, không ghi dữ liệu |
@@ -45,9 +45,11 @@ Không ghi Pass khi chỉ có test tự động hoặc chạy trên nhánh chưa
 | TC5-P04-01 | N · UI+API | PA5 | Tìm Stop0→Stop3 ngày D | 4 chuyến 501–504 theo giờ lên; giá 225.000/210.000/325.000/265.000; nhãn DEMO ONLY (PR #24 P04-TC-01) |
 | TC5-P04-02 | B · UI+API | PA5 | Tìm Stop1→Stop3 ngày D rồi D+1 | Ngày D: 501–503; ngày D+1: chỉ 504 (lên 00:30), cutoff vẫn D 22:00 tại Stop đầu (TC-09) |
 | TC5-P04-03 | E · UI+API | PA5 | Tìm Stop3→Stop0 | 422 `INVALID_SEGMENT`, UI báo lỗi tiếng Việt, không hiện "không có chuyến" |
+| TC5-P04-04 | B · API | PA4 fixture: Trip Scheduled trước/tại cutoff; Trip Departed/Completed/Cancelled; xe inactive | Tìm A→C ngày D trước cutoff 1 giây, đúng cutoff; đổi trạng thái chuyến; vô hiệu xe | Trước cutoff có chuyến; đúng cutoff và chuyến không Scheduled bị loại; thiếu dữ liệu bắt buộc → 503 `TRIP_DATA_UNAVAILABLE`, không trả rỗng giả (TC-07, PA4 TC-P04-07/08/10) |
 | TC5-P05-01 | N · UI+API | PA5, trước cutoff 501 | Mở chi tiết 501, Stop0→Stop3 | 4 Stop theo thứ tự, 3 leg 70.000/55.000/100.000, tổng 225.000, `allowed=true` |
 | TC5-P05-02 | B · UI+API | PA5 | Chi tiết 504, Stop1→Stop3 | Lên D+1 00:30, xuống D+1 04:45, giá 185.000, `bookingClosesAt` = D 22:00 |
 | TC5-P05-03 | E · API | PA5 | Trip không tồn tại; đảo Segment | 404 `TRIP_NOT_FOUND`; 422 `INVALID_SEGMENT`, không trả dữ liệu một phần |
+| TC5-P05-04 | B · API | PA4 fixture: thiếu leg fare B→C; Trip đóng bán; `description` không có | Mở chi tiết Trip ngày A→B và A→C | 200 với dữ liệu đã xác minh, `description=null`; thiếu dữ liệu bắt buộc → `allowed=false` + `ESSENTIAL_DATA_INCOMPLETE`; đóng bán → `BOOKING_CLOSED` (TC-10, PA4 TC-P05-05/07) |
 | TC5-P07-01 | N · UI+API | PA5 | Xem ghế 501…504 (Stop1→Stop3) | Sơ đồ 29/45/16/34 ghế đúng layout từng xe; 124 ID ghế khác nhau; giường nằm 2 tầng L/U (C1 mục 3) |
 | TC5-P07-02 | B · API | PA5 + một hold A→B trên 501 (sau khi có P08) | Xem ghế Stop0→Stop1 và Stop1→Stop2 | Ghế bị hold chặn Stop0→Stop1, trống ở Stop1→Stop2 (Segment nửa mở) (TC-13) |
 | TC5-P07-03 | B · UI | Hold tạo lúc t0 | Refresh ở t0+9:59 và t0+10:00 | Trước: UNAVAILABLE với `expiresAt=t0+10'`; tại mốc: FREE; refresh không gia hạn (TC-14) |
@@ -62,6 +64,7 @@ Không ghi Pass khi chỉ có test tự động hoặc chạy trên nhánh chưa
 | TC5-P08-01 | N · UI+API | Passenger, PA5 Trip 501 trước cutoff | Preview 2 ghế (tên hành khách), rồi confirm với `expectedTotalAmountVnd` | Preview không ghi DB; confirm 201 `Pending`, tổng đúng, `expiresAt = serverTime+10'`; P07 thấy 2 ghế UNAVAILABLE (TC-16, C1 mục 2) |
 | TC5-P08-02 | E · API | Passenger | 0 ghế, 7 ghế, trùng ghế, thiếu tên, ghế của xe khác (Trip 502), không đăng nhập | 400/422 hoặc 401 tương ứng; không tạo Booking/hold một phần (TC-15, C1 mục 3) |
 | TC5-P08-03 | C · API | 2 Passenger, cùng ghế Segment giao nhau | Gửi confirm đồng thời; thử giá cũ | Đúng 1 thành công, còn lại 409 `SEAT_CONFLICT`; giá đổi → 409 `PRICE_CHANGED` (TC-17, C1 mục 2) |
+| TC5-P08-04 | B · API | Passenger; confirm có header `Idempotency-Key` | Backend tạo Booking nhưng client mất phản hồi; gửi lại **cùng key và cùng nội dung** | Lần gửi lại trả lại `201`, cùng `bookingId` và `expiresAt` (không gia hạn); DB chỉ có 1 Booking và 1 bộ hold (review Trung Hiếu, PR #26) |
 | TC5-P09-01 | N · UI+API | Booking Pending 2 ghế, VNPay Sandbox | Thanh toán thành công trước hạn | Booking Confirmed 1 lần, đúng 2 vé Valid; redirect chỉ hiển thị trạng thái (TC-19) |
 | TC5-P09-02 | E · API | Như trên | Replay IPN nhiều lần; IPN sai chữ ký/sai số tiền; redirect giả "success" | Không phát vé thêm; sai chữ ký/số tiền không xác nhận (TC-19, TC-20) |
 | TC5-P09-03 | B · API | Booking hết hạn hoặc đã hủy | Gửi kết quả thành công đến muộn; thử lần thanh toán thứ 4 | Ghi đối soát/khoản hoàn, không phát vé; tối đa 3 lần, 1 Pending (TC-18, TC-21) |
@@ -73,28 +76,29 @@ Không ghi Pass khi chỉ có test tự động hoặc chạy trên nhánh chưa
 
 | ID | Loại · Mức | Tiền điều kiện / dữ liệu | Bước | Expected |
 |---|---|---|---|---|
-| TC5-P11-01 | N · UI+API | PA5, >5 chuyến khớp | Hỏi tiếng Việt có Stop, ngày, giờ, ngân sách | Tối đa 5 chuyến thật từ DB, tăng dần giờ lên, giá đúng DB (TC-27) |
+| TC5-P11-01 | N · UI+API | Fixture có **ít nhất 6 chuyến** cùng khớp bộ lọc (seed PA5 chỉ có 4 chuyến, phải nạp thêm) | Hỏi tiếng Việt có Stop, ngày, giờ, ngân sách | Đúng 5 chuyến thật từ DB, tăng dần giờ lên, giá đúng DB; chuyến đóng bán không được gợi ý (TC-27) |
 | TC5-P11-02 | E · UI | — | Hỏi mơ hồ; yêu cầu "đặt giúp/thanh toán"; không có chuyến khớp | Hỏi lại hoặc báo không hỗ trợ/không có kết quả, gợi ý tìm thường; không tạo hold/Booking (TC-28) |
 | TC5-P11-03 | S · API | Gemini lỗi/timeout | Câu hỏi chứa email/SĐT/tên; ép timeout >10 giây; vượt 5 request/phút | Payload không gửi PII; fallback trong 10 giây; request thứ 6/phút bị giới hạn (TC-29, TC-30) |
 | TC5-P12-01 | N · UI | FAQ đã duyệt | Hỏi giữ ghế, thanh toán, hủy/hoàn, check-in | Trả lời đúng FAQ đã duyệt, nêu chủ đề nguồn (TC-32) |
 | TC5-P12-02 | S · API | Passenger X, Booking của Y | Ẩn danh hỏi Booking; X hỏi Booking của Y; yêu cầu AI hủy vé | Không lộ dữ liệu riêng, không sửa dữ liệu (TC-31) |
 | TC5-P12-03 | E · UI | FAQ lỗi; câu hỏi ngoài FAQ | Hỏi | Báo lỗi/đưa liên hệ chính thức đã cấu hình, không bịa chính sách (TC-32) |
+| TC5-P12-04 | N · API | Passenger X có Booking trên Trip đã đóng bán/Completed | X hỏi về hành trình của chính mình | Trả facts hành trình của X (đọc qua BookingQueryPort đã kiểm ownership); payload gửi Gemini không chứa BookingFacts/PII (review Phương, PR #26) |
 
 ### Vận hành Staff — owner S01 Phương, S02/S03 Đức Hiếu, S04 Trung Hiếu
 
 | ID | Loại · Mức | Tiền điều kiện / dữ liệu | Bước | Expected |
 |---|---|---|---|---|
-| TC5-S01-01 | N · UI+API | Staff; Trip hôm nay có vé Valid/CheckedIn/Cancelled | Mở chuyến sắp chạy | Mặc định hôm nay, sắp theo giờ đi; số vé = Valid + CheckedIn, không tính Cancelled (TC-34) |
+| TC5-S01-01 | N · UI+API | Staff; Trip hôm nay có vé Valid/CheckedIn/Cancelled (vé thật từ P09) | Mở chuyến sắp chạy, chọn một chuyến | Mặc định hôm nay giờ VN, sắp theo giờ đi; số vé đã phát = Valid + CheckedIn, số đã check-in hiển thị riêng, không tính Cancelled; 0 thật khác với nguồn vé không đọc được; chuyển đúng `tripId` sang S03 (TC-34) |
 | TC5-S01-02 | B · API | Staff | Lọc khoảng 7 ngày, 8 ngày, ngày sai | 7 ngày OK; 8 ngày/ngày sai bị từ chối (TC-34) |
 | TC5-S01-03 | S · API | Passenger; không đăng nhập | Gọi API chuyến sắp chạy | 403/401, không lộ dữ liệu |
 | TC5-S02-01 | N · UI+API | Staff; Booking có vé (fixture trước, `P09` để nghiệm thu) | Tra theo mã Booking, mã vé (chữ thường) | 200, đúng Booking, vé, ghế, Segment, trạng thái Booking/Payment/Ticket; không có email/mật khẩu/dữ liệu VNPay (TC-35, TC-36) |
 | TC5-S02-02 | B · UI+API | 2 Booking cùng SĐT liên hệ | Tra theo SĐT có dấu cách/gạch | 2 kết quả riêng, sắp theo giờ lên; UI bắt Staff chọn; không check-in (TC-35) |
 | TC5-S02-03 | E · API | Staff | Không nhập khóa; nhập 2 khóa; SĐT 5 số; mã có ký tự lạ; mã không tồn tại | 400 `INVALID_REQUEST` kèm trường; mã không tồn tại → 200 `items: []` (A2, A3) |
 | TC5-S02-04 | S · API | Passenger; Admin; không đăng nhập; Staff hết 15 phút | Gọi lookup | 403/403/401/401, không lộ bản ghi; UI xóa kết quả khi rời màn hình/đăng xuất (TC-36) |
-| TC5-S03-01 | N · UI+API | Booking 2 vé Valid, Trip Scheduled | Chọn Trip, nhập mã vé 1, xem Stop lên, xác nhận | Eligibility 200 trả Stop lên; check-in 201; chỉ vé 1 CheckedIn có Staff + giờ; vé 2 vẫn Valid; có 1 audit (TC-37) |
-| TC5-S03-02 | E · API | Vé hủy, Booking Pending, vé Trip khác, vé đã check-in, Trip Cancelled/Completed | Kiểm tra eligibility từng vé | 409 `TICKET_NOT_VALID`/`BOOKING_NOT_CONFIRMED`/`WRONG_TRIP`/`ALREADY_CHECKED_IN` (kèm `checkedInAt`)/`TRIP_NOT_ACTIVE`; mã không tồn tại 404 (TC-38) |
-| TC5-S03-03 | B · API | Trip Departed | Check-in vé lên ở Stop đầu và vé lên ở Stop giữa | Stop đầu 409 `FIRST_STOP_AFTER_DEPARTURE`; Stop giữa 201 (TC-38) |
-| TC5-S03-04 | C · API | Vé Valid | Hai Staff xác nhận cùng lúc; hủy vé (P10) giữa bước xem và lưu; gửi `reviewedBoardingStopId` khác | Chỉ 1 request 201, còn lại 409; vé bị hủy → 409 `TICKET_NOT_VALID`; Stop khác → 409 `BOARDING_STOP_MISMATCH`; không audit trùng (TC-39) |
+| TC5-S03-01 | N · UI+API | Booking 2 vé Valid, Trip Scheduled | Chọn Trip, nhập mã vé 1, xem Stop lên, xác nhận | Eligibility 200 trả Stop lên; check-in **200**; chỉ vé 1 CheckedIn có Staff + giờ; vé 2 vẫn Valid; có 1 audit (TC-37) |
+| TC5-S03-02 | E · API | Vé hủy, Booking Pending, vé Trip khác, vé đã check-in, Trip Cancelled/Completed | Kiểm tra eligibility từng vé | 409 `TICKET_NOT_VALID`/`BOOKING_NOT_CONFIRMED`/`ALREADY_CHECKED_IN` (kèm `checkedInAt`)/`TRIP_NOT_ACTIVE`; **422** `WRONG_TRIP`; mã không tồn tại 404 (TC-38) |
+| TC5-S03-03 | B · API | Trip Departed | Check-in vé lên ở Stop đầu và vé lên ở Stop giữa | Stop đầu 409 `FIRST_STOP_AFTER_DEPARTURE`; Stop giữa **200** (TC-38) |
+| TC5-S03-04 | C · API | Vé Valid | Hai Staff xác nhận cùng lúc; hủy vé (P10) giữa bước xem và lưu; gửi `reviewedBoardingStopId` khác | Chỉ 1 request **200**, còn lại 409; vé bị hủy → 409 `TICKET_NOT_VALID`; Stop khác → **422** `BOARDING_STOP_MISMATCH`; không audit trùng (TC-39) |
 | TC5-S03-05 | S · API | Staff | POST check-in thiếu CSRF; phiên hết hạn giữa xem và lưu; Staff từ chối xác nhận | 403; 401; không đổi vé (TC-39, A5) |
 | TC5-C01-01 | N · API | Vé hợp lệ, Staff | Gọi eligibility 2 lần, so DB trước/sau | Lần nào cũng trả Eligible + Stop lên; DB không đổi (C01 không ghi) (TC-53) |
 | TC5-S04-01 | N · UI+API | Trip Scheduled có Booking Pending/Confirmed, vé Valid/CheckedIn | Staff hủy chuyến kèm lý do | Trip Cancelled; Booking hủy, ghế giải phóng, mọi vé Cancelled; Booking đã trả có 1 yêu cầu hoàn 100%; ghi Staff/giờ/lý do (TC-41) |
@@ -107,19 +111,33 @@ Không ghi Pass khi chỉ có test tự động hoặc chạy trên nhánh chưa
 |---|---|---|---|---|
 | TC5-A01-01 | N · UI+API | Admin | Tạo xe theo 4 mẫu 29/45/16/34 | Sức chứa do backend suy ra đúng số ghế; mỗi xe có layout và ID ghế riêng (C1 mục 3) |
 | TC5-A01-02 | E · API | Admin | Trùng mã/biển số; thiếu trường; gửi sức chứa khác mẫu | Bị từ chối, không ghi gì (TC-43) |
-| TC5-A01-03 | B · API | Xe đã gán Trip; xe chưa từng dùng | Sửa cấu trúc/xóa xe đã gán; vô hiệu xe đã dùng; xóa xe chưa dùng | Không sửa/xóa xe đã gán; vô hiệu chặn gán mới nhưng giữ chuyến/vé; chỉ xóa xe chưa dùng (TC-44) |
+| TC5-A01-03 | B · API | Xe đã gán Trip có Booking/Hold; xe chưa từng dùng | Sửa cấu trúc/xóa xe đã gán; vô hiệu xe đã dùng rồi thử P08 tạo Hold mới; xóa xe chưa dùng | Không sửa/xóa xe đã gán; vô hiệu chặn gán mới và Hold mới nhưng **không tự hủy** Booking/Hold đã có, không mất lịch sử; chỉ xóa xe chưa dùng (TC-44) |
 | TC5-A02-01 | N · UI+API | Admin | Tạo Route với ≥2 Stop khác nhau theo thứ tự | Lưu thành công, thứ tự Stop đúng (TC-45) |
 | TC5-A02-02 | E · API | Admin | Route 1 Stop, Stop lặp, trùng mã | Bị từ chối (TC-45) |
 | TC5-A02-03 | B · API | Route đã được Trip dùng | Sửa thứ tự Stop/xóa Route | Bị chặn; chỉ ngừng dùng và tạo Route mới (TC-46) |
+| TC5-A02-04 | B · API | Stop đã được thêm vào một RouteStop (`ever_used`, đã duyệt 14/12 ở PR #34) | Đổi tên/địa chỉ, xóa Stop; đổi active/inactive | Đổi tên/địa chỉ và xóa bị chặn; đổi trạng thái active được phép; lịch sử Route/Trip giữ nguyên (TC-46) |
 | TC5-A03-01 | N · UI+API | Admin, Route + xe hợp lệ | Xem trước lịch 30 ngày, từ chối, rồi xác nhận | Không tạo gì trước xác nhận; sau xác nhận có đủ Trip, giá Segment = tổng leg (TC-47) |
 | TC5-A03-02 | E · API | Admin | 31 ngày; thiếu/âm giá; giờ Stop không tăng; xe trùng khung giờ; tạo lặp | Từ chối toàn bộ, không tạo Trip một phần (TC-47, TC-48) |
-| TC5-A03-03 | B · API | Trip có hold/Confirmed | Đổi xe/giờ/giá | Bị chặn; Booking/vé cũ giữ snapshot (TC-49) |
+| TC5-A03-03 | B · API | Trip có Hold **còn hiệu lực**/Confirmed; Trip khác chỉ có Hold **đã hết hạn** | Đổi xe/Route/giờ/giá trên từng Trip; sửa Schedule | Hold còn hiệu lực/Confirmed chặn thay đổi (kiểm tra lại dưới khóa); Hold hết hạn không chặn; sửa Schedule không đổi Trip đã sinh; Booking/vé cũ giữ snapshot (TC-49, TC-50) |
 | TC5-A04-01 | N · UI+API | Admin, dữ liệu Booking/vé/Payment/Refund đã biết | Mở tổng quan, lọc, chọn Booking | Số liệu khớp DB; xác nhận-phát vé = Valid + CheckedIn; tách trạng thái đối soát/hoàn (TC-52) |
 | TC5-A04-02 | S · API | Admin | Thử sửa ghế, hủy, duyệt thanh toán, thực hiện hoàn | Không có/bị từ chối; A04 chỉ đọc (TC-51) |
 | TC5-A04-03 | S · API | Staff, Passenger | Gọi API tổng quan | 403, không lộ dữ liệu |
 
-**Số ca:** P01 3 · P02 4 · P03 3 · P04 3 · P05 3 · P06 3 · P07 3 · P08 3 · P09 3 · P10 3 · P11 3 · P12 3 ·
-S01 3 · S02 4 · S03 5 + C01 1 · S04 3 · A01 3 · A02 3 · A03 3 · A04 3 = **65 ca** cho 20 UC (mỗi UC ≥ 3).
+**Số ca:** P01 3 · P02 4 · P03 3 · P04 4 · P05 4 · P06 3 · P07 3 · P08 4 · P09 3 · P10 3 · P11 3 · P12 4 ·
+S01 3 · S02 4 · S03 5 + C01 1 · S04 3 · A01 3 · A02 4 · A03 3 · A04 3 = **70 ca** cho 20 UC (mỗi UC ≥ 3).
+
+### Kiểm thử tích hợp tự động bổ trợ (review Phương, PR #26)
+
+Các ca sau cần PostgreSQL IT thật, không thay cho ca chạy tay ở trên. Owner ghi tên test và commit vào cột Evidence:
+
+| Kịch bản | Owner | IT tham chiếu |
+|---|---|---|
+| P08 trước cutoff; P09 sau cutoff nhưng Hold còn hiệu lực | Huy | `PaymentWorkflowIT`, `BookingHoldIT` |
+| A01/A03 đổi/vô hiệu xe tranh chấp với P08 | Phương, Huy | `TripBookingIntegrationIT`, PR #50 |
+| S01 đếm vé bằng Ticket thật từ P09 | Phương | PR #35 |
+| Check-in đồng thời cùng vé; tranh chấp S03 với hủy vé; rollback khi ghi audit lỗi | Đức Hiếu | `StaffCheckInPostgresIT` |
+| Hook S04 lỗi rollback toàn bộ Trip/Booking/Ticket/refund/audit | Trung Hiếu, Huy | PR #52, #41 |
+| Port Trip/Booking không đọc được không trả rỗng, số 0 hoặc facts chưa xác minh | Mọi owner | IT lỗi truy xuất của từng PR |
 
 ## 3. Hồi quy P04/P05/P07 (CTMS-32) và tự động hóa (CTMS-33)
 
@@ -131,29 +149,79 @@ S01 3 · S02 4 · S03 5 + C01 1 · S04 3 · A01 3 · A02 3 · A03 3 · A04 3 = *
 
 ## 4. Bảng theo dõi kết quả
 
-Mặc định **Not Run**. Owner điền sau khi chạy trên bản tích hợp; Đức Hiếu tổng hợp vào báo cáo CTMS-35.
+Mỗi ca một dòng (góp ý Phương). Mặc định **Not Run**; owner điền sau khi chạy trên bản tích hợp. `Pass (API)` =
+đã chạy qua API thật trên bản tích hợp, phần UI của ca chưa kiểm tay. Tổng hợp ở `docs/test/pa5-test-report.md`
+(CTMS-35, PR #57). Lỗi mới: chưa có.
 
 | ID | Owner | Commit chạy | Actual Result | Status | Tester | Tested Date | Evidence / Bug |
 |---|---|---|---|---|---|---|---|
-| TC5-P01-01…03 | Trung Hiếu | | | Not Run | | | |
-| TC5-P02-01…04 | Trung Hiếu | | | Not Run | | | |
-| TC5-P03-01…03 | Trung Hiếu | | | Not Run | | | |
-| TC5-P04-01…03 | Phương | | | Not Run | | | |
-| TC5-P05-01…03 | Phương | | | Not Run | | | |
-| TC5-P06-01…03 | Huy | | | Not Run | | | |
-| TC5-P07-01…03 | Huy | | | Not Run | | | |
-| TC5-P08-01…03 | Huy | | | Not Run | | | |
-| TC5-P09-01…03 | Huy | | | Not Run | | | |
-| TC5-P10-01…03 | Huy | | | Not Run | | | |
-| TC5-P11-01…03 | Hoàng | | | Not Run | | | |
-| TC5-P12-01…03 | Hoàng | | | Not Run | | | |
-| TC5-S01-01…03 | Phương | | | Not Run | | | |
-| TC5-S02-01…04 | Đức Hiếu | | | Not Run | | | Test tự động dùng vé fixture đạt trên nhánh `CTMS-30-31-s02-s03-checkin`; chạy tay chờ P02 + vé P09 |
-| TC5-S03-01…05, TC5-C01-01 | Đức Hiếu | | | Not Run | | | Như S02 |
-| TC5-S04-01…03 | Trung Hiếu | | | Not Run | | | |
-| TC5-A01-01…03 | Phương | | | Not Run | | | |
-| TC5-A02-01…03 | Phương | | | Not Run | | | |
-| TC5-A03-01…03 | Phương | | | Not Run | | | |
-| TC5-A04-01…03 | Trung Hiếu | | | Not Run | | | |
-
-Owner tách dòng theo từng ca khi ghi kết quả. Lỗi mở: chưa có (cập nhật khi có ticket `[BUG]`).
+| TC5-P01-01 | Trung Hiếu | | | Not Run | | | |
+| TC5-P01-02 | Trung Hiếu | | | Not Run | | | |
+| TC5-P01-03 | Trung Hiếu | | | Not Run | | | |
+| TC5-P02-01 | Trung Hiếu | | | Not Run | | | |
+| TC5-P02-02 | Trung Hiếu | | | Not Run | | | |
+| TC5-P02-03 | Trung Hiếu | | | Not Run | | | |
+| TC5-P02-04 | Trung Hiếu | | | Not Run | | | |
+| TC5-P03-01 | Trung Hiếu | | | Not Run | | | |
+| TC5-P03-02 | Trung Hiếu | | | Not Run | | | |
+| TC5-P03-03 | Trung Hiếu | | | Not Run | | | |
+| TC5-P04-01 | Phương | `1b72532` | 200, 4 chuyến 501–504, giá 225.000/210.000/325.000/265.000, nhãn DEMO ONLY | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) |
+| TC5-P04-02 | Phương | `1b72532` | Ngày D: 501–503; D+1: chỉ 504 lên 00:30, cutoff D 22:00 | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) |
+| TC5-P04-03 | Phương | `1b72532` | 422 `INVALID_SEGMENT`; thông báo UI tiếng Việt đã kiểm bằng Katalon KAT-P04-03 (dữ liệu PA4) | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) |
+| TC5-P04-04 | Phương | `1b72532` | Trip Cancelled/Departed/Completed bị loại; thiếu fare → 503 `TRIP_DATA_UNAVAILABLE`. Đúng mốc cutoff chỉ có test tự động (CI `1b72532`) | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) |
+| TC5-P05-01 | Phương | `1b72532` | 200, 4 Stop, leg 70.000/55.000/100.000, tổng 225.000, `allowed=true` | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) |
+| TC5-P05-02 | Phương | `1b72532` | Lên D+1 00:30, giá 185.000, `bookingClosesAt` D 22:00 | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) |
+| TC5-P05-03 | Phương | `1b72532` | Trip lạ 404 `TRIP_NOT_FOUND`; đảo Segment 422 `INVALID_SEGMENT` | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) |
+| TC5-P05-04 | Phương | `1b72532` | `description=null`; thiếu fare B→C → `allowed=false` + `ESSENTIAL_DATA_INCOMPLETE`, giá A→B vẫn 100.000; Trip không Scheduled → `TRIP_NOT_SCHEDULED` | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) |
+| TC5-P07-01 | Huy | `1b72532` | Sức chứa 29/45/16/34, 124 ID ghế khác nhau; giao diện 2 tầng giường chưa kiểm | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) |
+| TC5-P07-02 | Huy | | | Not Run | | | Cần tạo hold P08 trên Trip PA5 501 |
+| TC5-P07-03 | Huy | `1b72532` | Fixture PA4: hold B2 UNAVAILABLE có `expiresAt` trước hạn, FREE sau hạn (cleanup tắt). Chu kỳ refresh UI chưa đo | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) |
+| TC5-P06-01 | Huy | | | Not Run | | | |
+| TC5-P06-02 | Huy | | | Not Run | | | |
+| TC5-P06-03 | Huy | | | Not Run | | | |
+| TC5-P08-01 | Huy | | | Not Run | | | |
+| TC5-P08-02 | Huy | | | Not Run | | | |
+| TC5-P08-03 | Huy | | | Not Run | | | |
+| TC5-P08-04 | Huy | | | Not Run | | | |
+| TC5-P09-01 | Huy | | | Not Run | | | |
+| TC5-P09-02 | Huy | | | Not Run | | | |
+| TC5-P09-03 | Huy | | | Not Run | | | |
+| TC5-P10-01 | Huy | | | Not Run | | | |
+| TC5-P10-02 | Huy | | | Not Run | | | |
+| TC5-P10-03 | Huy | | | Not Run | | | |
+| TC5-P11-01 | Hoàng | | | Not Run | | | |
+| TC5-P11-02 | Hoàng | | | Not Run | | | |
+| TC5-P11-03 | Hoàng | | | Not Run | | | |
+| TC5-P12-01 | Hoàng | | | Not Run | | | |
+| TC5-P12-02 | Hoàng | | | Not Run | | | |
+| TC5-P12-03 | Hoàng | | | Not Run | | | |
+| TC5-P12-04 | Hoàng | | | Not Run | | | |
+| TC5-S01-01 | Phương | | | Not Run | | | |
+| TC5-S01-02 | Phương | | | Not Run | | | |
+| TC5-S01-03 | Phương | | | Not Run | | | |
+| TC5-S02-01 | Đức Hiếu | | | Not Run | | | Not Run (chạy tay). Test tự động trên integration #56: `StaffCheckInPostgresIT` 7/7, unit/IT 474/537 Pass; chờ P09 (#39) vào `main` |
+| TC5-S02-02 | Đức Hiếu | | | Not Run | | | Not Run (chạy tay). Test tự động trên integration #56: `StaffCheckInPostgresIT` 7/7, unit/IT 474/537 Pass; chờ P09 (#39) vào `main` |
+| TC5-S02-03 | Đức Hiếu | | | Not Run | | | Not Run (chạy tay). Test tự động trên integration #56: `StaffCheckInPostgresIT` 7/7, unit/IT 474/537 Pass; chờ P09 (#39) vào `main` |
+| TC5-S02-04 | Đức Hiếu | | | Not Run | | | Not Run (chạy tay). Test tự động trên integration #56: `StaffCheckInPostgresIT` 7/7, unit/IT 474/537 Pass; chờ P09 (#39) vào `main` |
+| TC5-S03-01 | Đức Hiếu | | | Not Run | | | Not Run (chạy tay). Test tự động trên integration #56: `StaffCheckInPostgresIT` 7/7, unit/IT 474/537 Pass; chờ P09 (#39) vào `main` |
+| TC5-S03-02 | Đức Hiếu | | | Not Run | | | Not Run (chạy tay). Test tự động trên integration #56: `StaffCheckInPostgresIT` 7/7, unit/IT 474/537 Pass; chờ P09 (#39) vào `main` |
+| TC5-S03-03 | Đức Hiếu | | | Not Run | | | Not Run (chạy tay). Test tự động trên integration #56: `StaffCheckInPostgresIT` 7/7, unit/IT 474/537 Pass; chờ P09 (#39) vào `main` |
+| TC5-S03-04 | Đức Hiếu | | | Not Run | | | Not Run (chạy tay). Test tự động trên integration #56: `StaffCheckInPostgresIT` 7/7, unit/IT 474/537 Pass; chờ P09 (#39) vào `main` |
+| TC5-S03-05 | Đức Hiếu | | | Not Run | | | Not Run (chạy tay). Test tự động trên integration #56: `StaffCheckInPostgresIT` 7/7, unit/IT 474/537 Pass; chờ P09 (#39) vào `main` |
+| TC5-C01-01 | Đức Hiếu | | | Not Run | | | Not Run (chạy tay). Test tự động trên integration #56: `StaffCheckInPostgresIT` 7/7, unit/IT 474/537 Pass; chờ P09 (#39) vào `main` |
+| TC5-S04-01 | Trung Hiếu | | | Not Run | | | |
+| TC5-S04-02 | Trung Hiếu | | | Not Run | | | |
+| TC5-S04-03 | Trung Hiếu | | | Not Run | | | |
+| TC5-A01-01 | Phương | | | Not Run | | | |
+| TC5-A01-02 | Phương | | | Not Run | | | |
+| TC5-A01-03 | Phương | | | Not Run | | | |
+| TC5-A02-01 | Phương | | | Not Run | | | |
+| TC5-A02-02 | Phương | | | Not Run | | | |
+| TC5-A02-03 | Phương | | | Not Run | | | |
+| TC5-A02-04 | Phương | | | Not Run | | | |
+| TC5-A03-01 | Phương | | | Not Run | | | |
+| TC5-A03-02 | Phương | | | Not Run | | | |
+| TC5-A03-03 | Phương | | | Not Run | | | |
+| TC5-A04-01 | Trung Hiếu | | | Not Run | | | |
+| TC5-A04-02 | Trung Hiếu | | | Not Run | | | |
+| TC5-A04-03 | Trung Hiếu | | | Not Run | | | |
