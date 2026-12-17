@@ -108,6 +108,9 @@ public final class PaymentApiDemo {
                             "pa4.passenger.one@example.invalid"));
                     if (fresh) new ResourceDatabasePopulator(new ClassPathResource("fixtures/identity_accounts.sql"),
                             new ClassPathResource("fixtures/pa5_trip_demo.sql")).populate(bound);
+                    if (!Boolean.TRUE.equals(jdbc.queryForObject(
+                            "select exists(select 1 from trip where trip_id='ca190000-0000-4000-8000-000000000701')", Boolean.class)))
+                        new ResourceDatabasePopulator(new ClassPathResource("fixtures/booking_p10_demo.sql")).populate(bound);
                 } finally {
                     org.springframework.jdbc.datasource.DataSourceUtils.releaseConnection(bound, jdbc.getDataSource());
                 }
