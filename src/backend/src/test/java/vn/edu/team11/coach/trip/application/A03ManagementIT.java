@@ -104,15 +104,17 @@ class A03ManagementIT {
         assertThatThrownBy(() -> service.preview(badFare)).isInstanceOf(A03Failure.class);
     }
 
-    @Test void missingProductionBookingGuardFailsClosedForEditAndDelete() {
+    @Test void productionBookingGuardAllowsEditAndDeleteWithoutBookingHistory() {
         UUID scheduleId = service.createSchedule(scheduleInput()).scheduleId();
         TripView trip = service.confirm(generation(scheduleId, date, date)).getFirst();
-        assertThatThrownBy(() -> service.deleteTrip(trip.tripId())).isInstanceOf(A03Failure.class)
-                .extracting("code").isEqualTo("BOOKING_GUARD_UNAVAILABLE");
-        assertThatThrownBy(() -> service.updateTrip(trip.tripId(),
-                new TripUpdate(route, vehicle, LocalTime.of(8, 0), generation(scheduleId, date, date).stops(),
-                        generation(scheduleId, date, date).fares()))).isInstanceOf(A03Failure.class)
-                .extracting("code").isEqualTo("BOOKING_GUARD_UNAVAILABLE");
+        var input = generation(scheduleId, date, date);
+
+        TripView updated = service.updateTrip(trip.tripId(),
+                new TripUpdate(route, vehicle, LocalTime.of(8, 0), input.stops(), input.fares()));
+        assertThat(updated.tripCode()).isEqualTo(trip.tripCode());
+        service.deleteTrip(trip.tripId());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM trip WHERE trip_id = ?", Long.class, trip.tripId()))
+                .isZero();
     }
 
     @Test void administratorAndCsrfProtectA03Endpoints() throws Exception {
@@ -273,7 +275,7 @@ class A03ManagementIT {
         assertThat(moved.routeId()).isEqualTo(validTarget);
     }
 
-    @Test void httpEndpointsEnforceAuthCsrfValidationConflictsMethodMediaAndFailClosedGuard() throws Exception {
+    @Test void httpEndpointsEnforceAuthCsrfValidationConflictsAndAllowUnreferencedTripChanges() throws Exception {
         var mvc = MockMvcBuilders.webAppContextSetup(web).apply(springSecurity()).build();
 
         mvc.perform(get("/api/v1/admin/schedules"))
@@ -341,12 +343,11 @@ class A03ManagementIT {
                         .with(user("admin").roles("ADMINISTRATOR")).with(csrf())
                         .contentType("application/json")
                         .content(updateJson))
-                .andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.code").value("BOOKING_GUARD_UNAVAILABLE"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tripId").value(trip.tripId().toString()));
 
         mvc.perform(delete("/api/v1/admin/trips/" + trip.tripId())
                         .with(user("admin").roles("ADMINISTRATOR")).with(csrf()))
-                .andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.code").value("BOOKING_GUARD_UNAVAILABLE"));
+                .andExpect(status().isNoContent());
     }
 }
