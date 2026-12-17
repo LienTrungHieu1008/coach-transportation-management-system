@@ -16,11 +16,11 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import javax.sql.DataSource;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
-import javax.sql.DataSource;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.*;
@@ -231,15 +231,36 @@ class BookingCancellationIT {
         }
         assertThat(count("booking_cancellation")).isEqualTo(1);assertThat(count("refund_request")).isEqualTo(1);
     }
-    @Test void operatorCancellationKeepsCheckInAuditAndDoesNotUpgradePriorPassengerCancellation() {
+    private org.springframework.test.web.servlet.ResultActions cancelTrip(String reason, UUID operationId) throws Exception {
+        return mvc.perform(patch("/api/v1/staff/trips/{tripId}/status", TRIP)
+                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
+                        .user(STAFF.toString()).roles("STAFF"))
+                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+                .contentType("application/json")
+                .content(json.writeValueAsString(Map.of("reviewedStatus", "Scheduled", "nextStatus", "Cancelled",
+                        "cancellationReason", reason, "operationId", operationId))));
+    }
+
+    @Test void operatorCancellationKeepsCheckInAuditAndDoesNotUpgradePriorPassengerCancellation() throws Exception {
         UUID previous=booking(1,100000,A);pay(previous);cancel(previous);
         UUID paid=booking(1,200000,A);pay(paid);UUID pending=booking(1,300000,A);var late=attempt(pending);
         UUID ticket=jdbc.queryForObject("select t.ticket_id from ticket t join booking_seat s using(booking_seat_id) where s.booking_id=?",UUID.class,paid);
         jdbc.update("update ticket set status='CheckedIn',checked_in_at=issued_at,checked_in_by_staff_id=? where ticket_id=?",STAFF,ticket);
         jdbc.update("insert into ticket_check_in_audit(check_in_id,ticket_id,staff_account_id,checked_in_at,booking_id,trip_id,boarding_stop_id) select ?,t.ticket_id,t.checked_in_by_staff_id,t.checked_in_at,t.booking_id,t.trip_id,b.from_stop_id from ticket t join booking b using(booking_id) where t.ticket_id=?",UUID.randomUUID(),ticket);
         var audit=jdbc.queryForList("select * from ticket_check_in_audit");
-        var result=operator();assertThat(result.bookingsCancelled()).isEqualTo(2);assertThat(result.ticketsCancelled()).isEqualTo(1);
-        assertThat(operator().bookingsCancelled()).isZero();assertThat(jdbc.queryForList("select * from ticket_check_in_audit")).isEqualTo(audit);
+        UUID operationId = UUID.randomUUID();
+        cancelTrip("  ", operationId).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("CANCELLATION_REASON_REQUIRED"));
+        cancelTrip("  Service cancelled  ", operationId).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("Cancelled"));
+        cancelTrip("Service cancelled", operationId).andExpect(status().isOk());
+        cancelTrip("Different reason", operationId).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("OPERATION_CONFLICT"));
+        assertThat(count("trip_status_history")).isEqualTo(1);
+        cancelTrip("Service cancelled", UUID.randomUUID()).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STATUS_CHANGED"));
+        assertThat(jdbc.queryForObject("select cancellation_reason from trip_status_history where trip_id=?", String.class, TRIP))
+                .isEqualTo("Service cancelled");
+        assertThat(jdbc.queryForObject("select status from ticket where ticket_id=?", String.class, ticket)).isEqualTo("Cancelled");
+        assertThat(jdbc.queryForList("select * from ticket_check_in_audit")).isEqualTo(audit);
         assertThat(jdbc.queryForObject("select requested_amount_vnd from refund_request where booking_id=?",Long.class,previous)).isEqualTo(90000);
         assertThat(jdbc.queryForObject("select requested_amount_vnd from refund_request where booking_id=?",Long.class,paid)).isEqualTo(200000);
         assertThat(count("booking_cancellation")).isEqualTo(3);
@@ -257,12 +278,13 @@ class BookingCancellationIT {
         assertThatThrownBy(() -> tx.execute(t -> operations.cancelForOperatorTripCancellation(TRIP,"Reason",staff())))
                 .isInstanceOf(org.springframework.transaction.IllegalTransactionStateException.class);
     }
-    @Test void failureInOperatorHookRollsBackTripAndAllBookings() {
+    @Test void failureInOperatorHookRollsBackTripAndAllBookings() throws Exception {
         UUID first=booking(1,100000,A);pay(first);UUID second=booking(1,200000,A);pay(second);
         jdbc.execute("alter table refund_request add constraint injected_failure check(requested_amount_vnd<>200000)");
-        try { assertThatThrownBy(this::operator).isInstanceOf(org.springframework.dao.DataAccessException.class); }
+        try { cancelTrip("Service cancelled", UUID.randomUUID()).andExpect(status().isServiceUnavailable()); }
         finally { jdbc.execute("alter table refund_request drop constraint injected_failure"); }
         assertThat(jdbc.queryForObject("select status from trip where trip_id=?",String.class,TRIP)).isEqualTo("Scheduled");
+        assertThat(count("trip_status_history")).isZero();
         assertThat(jdbc.queryForList("select status from booking",String.class)).containsOnly("Confirmed");
         assertThat(count("booking_cancellation")).isZero();assertThat(count("refund_request")).isZero();
         assertThat(jdbc.queryForList("select status from ticket",String.class)).containsOnly("Valid");

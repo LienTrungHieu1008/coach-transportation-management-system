@@ -11,6 +11,7 @@ export type AppRoute =
   | 'my-bookings'
   | 'payment'
   | 'staff-checkin'
+  | 'staff-trip-status'
   | 'admin-dashboard'
   | 'admin-routes'
   | 'ai-assistant'
@@ -98,6 +99,14 @@ export const APP_ROUTES: Record<AppRoute, RouteMeta> = {
     access: 'authenticated',
     allowedRoles: ['STAFF', 'ADMINISTRATOR'],
     ownerNote: 'S02/S03/C01 — Đức Hiếu nối tra cứu & check-in',
+  },
+  'staff-trip-status': {
+    id: 'staff-trip-status',
+    hash: '#staff-trip-status',
+    label: 'Trạng thái chuyến',
+    access: 'authenticated',
+    allowedRoles: ['STAFF'],
+    ownerNote: 'S04',
   },
   'admin-dashboard': {
     id: 'admin-dashboard',

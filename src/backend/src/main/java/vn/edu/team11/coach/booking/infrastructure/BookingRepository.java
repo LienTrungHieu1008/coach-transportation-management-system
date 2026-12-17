@@ -201,7 +201,7 @@ public class BookingRepository {
     }
 
     public List<UUID> operatorCancellationCandidates(UUID trip) {
-        return jdbc.queryForList("select booking_id from booking where trip_id=? and status in ('Pending','Confirmed') order by booking_id",
+        return jdbc.queryForList("select booking_id from booking where trip_id=? and status in ('Pending','Confirmed') order by booking_id for update",
                 UUID.class, trip);
     }
 
