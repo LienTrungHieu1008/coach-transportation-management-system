@@ -20,7 +20,7 @@ class VnpayAccessIT {
     @Autowired private VnpayGateway gateway;
 
     @Test
-    void missingMerchantCredentialsLeaveApplicationHealthyWithoutOpeningPaymentCallbacks() throws Exception {
+    void missingMerchantCredentialsKeepPublicCallbacksUnavailable() throws Exception {
         assertThat(properties.enabled()).isTrue();
         assertThat(properties.configured()).isFalse();
         var client = HttpClient.newHttpClient();
@@ -32,6 +32,15 @@ class VnpayAccessIT {
                 .isInstanceOf(VnpayGateway.UnavailableException.class);
         var callback = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port
                 + "/api/v1/payments/vnpay/ipn")).GET().build(), HttpResponse.BodyHandlers.ofString());
-        assertThat(callback.statusCode()).isEqualTo(401);
+        assertThat(callback.statusCode()).isEqualTo(200);
+        assertThat(callback.body()).contains("\"RspCode\":\"99\"");
+        assertThat(callback.headers().firstValue("Cache-Control")).contains("no-store");
+        var returned = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port
+                + "/api/v1/payments/vnpay/return")).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(returned.statusCode()).isEqualTo(503);
+        assertThat(returned.body()).contains("PAYMENT_UNAVAILABLE");
+        var privateCallback = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port
+                + "/api/v1/payments/vnpay/ipn/private")).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(privateCallback.statusCode()).isEqualTo(401);
     }
 }

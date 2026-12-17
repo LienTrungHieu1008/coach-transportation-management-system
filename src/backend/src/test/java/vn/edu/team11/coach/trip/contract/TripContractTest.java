@@ -136,4 +136,47 @@ class TripContractTest {
                 exception.getCode()
         );
     }
+
+    @Test
+    void operationalTripFactsCopiesStopsAndValidatesStopFields() {
+        Instant now = Instant.parse("2026-11-20T01:00:00Z");
+        OperationalTripFacts.Stop first = new OperationalTripFacts.Stop(
+                FROM_STOP_ID, 0, "Stop A", null, now);
+        OperationalTripFacts.Stop last = new OperationalTripFacts.Stop(
+                TO_STOP_ID, 1, "Stop B", now.plusSeconds(3600), null);
+
+        List<OperationalTripFacts.Stop> source = new ArrayList<>();
+        source.add(first);
+        source.add(last);
+
+        OperationalTripFacts facts = new OperationalTripFacts(TRIP_ID, TripStatus.Departed, source);
+        source.clear();
+
+        assertEquals(2, facts.stops().size());
+        assertEquals("Stop A", facts.stops().get(0).stopName());
+        assertNull(facts.stops().get(0).plannedArrivalTime());
+        assertNull(facts.stops().get(1).plannedDepartureTime());
+        assertThrows(UnsupportedOperationException.class, () -> facts.stops().clear());
+
+        assertThrows(IllegalArgumentException.class, () ->
+                new OperationalTripFacts.Stop(FROM_STOP_ID, -1, "Stop A", null, now));
+        assertThrows(IllegalArgumentException.class, () ->
+                new OperationalTripFacts.Stop(FROM_STOP_ID, 0, " ", null, now));
+    }
+
+    @Test
+    void existingTripFactsStopRetainsStopNameAndValidatesFields() {
+        Instant now = Instant.parse("2026-11-20T01:00:00Z");
+        ExistingTripFacts.Stop stop = new ExistingTripFacts.Stop(
+                FROM_STOP_ID, 0, "Stop A", null, now);
+        assertEquals("Stop A", stop.stopName());
+        assertThrows(NullPointerException.class, () ->
+                new ExistingTripFacts.Stop(null, 0, "Stop A", null, now));
+        assertThrows(IllegalArgumentException.class, () ->
+                new ExistingTripFacts.Stop(FROM_STOP_ID, -1, "Stop A", null, now));
+        assertThrows(IllegalArgumentException.class, () ->
+                new ExistingTripFacts.Stop(FROM_STOP_ID, 0, " ", null, now));
+        assertThrows(NullPointerException.class, () ->
+                new OperationalTripFacts(null, TripStatus.Scheduled, List.of()));
+    }
 }

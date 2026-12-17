@@ -78,8 +78,11 @@ public class SecurityConfiguration {
                                 "/api/v1/admin/trips", "/api/v1/admin/trips/**",
                                 "/api/v1/admin/trip-generations", "/api/v1/admin/trip-generations/**")
                                 .hasRole("ADMINISTRATOR")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/payments/vnpay/ipn", "/api/v1/payments/vnpay/return").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register").anonymous()
+                        .requestMatchers(HttpMethod.PATCH, "/api/v1/staff/trips/{tripId}/status").hasRole("STAFF")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/ai/trip-recommendations").permitAll()
                         .anyRequest().authenticated())
                 .sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .securityContext(security -> security.securityContextRepository(contexts))

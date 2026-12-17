@@ -50,7 +50,7 @@ Quyết định PA5 mở rộng danh mục hai mẫu trong BR-A01-01 thành bố
 ## 6. Hủy Booking, hủy chuyến và xem tổng quan (P10/S04/A04)
 
 - P10 hủy cả Booking. Booking `Pending` được phép hủy trước xác nhận; chưa trả tiền thì không cần hoàn. Với `Confirmed`, phải còn ít nhất 12 giờ trước giờ lên tại Stop đã chọn và chưa có vé check-in. Tính hoàn 90% một lần trên tổng giá vé đã trả, làm tròn half-up đến VND.
-- S04 hủy chuyến `Scheduled` phải ghi lý do và người thực hiện. Hủy các Booking `Pending`/`Confirmed` bị ảnh hưởng, giải phóng ghế và vô hiệu vé, kể cả vé đã check-in. Với Booking đã thanh toán, ghi yêu cầu hoàn 100%, có đối soát khoản hoàn đã ghi để không hoàn trùng hoặc vượt khoản đã trả.
+- S04 hủy chuyến `Scheduled` phải ghi lý do và người thực hiện. Hủy các Booking `Pending`/`Confirmed` bị ảnh hưởng, giải phóng ghế và vô hiệu vé, kể cả vé đã check-in. Với Booking đã thanh toán, ghi yêu cầu hoàn 100%, có đối soát khoản hoàn đã ghi để không hoàn trùng hoặc vượt khoản đã trả. Booking đã được khách hủy và được hoàn 90% giữ nguyên khoản hoàn, không tạo thêm khoản hoàn 10% khi nhà xe hủy chuyến.
 - Hoàn tiền thực hiện ngoài ứng dụng theo UC. A04 chỉ đọc dữ liệu và trạng thái Booking/vé/Payment/Refund/đối soát. Khoản thanh toán đến sau khi hủy đi theo P09.
 
 ## 7. AI và dữ liệu được phép đọc (P11/P12)
