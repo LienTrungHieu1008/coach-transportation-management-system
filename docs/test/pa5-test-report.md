@@ -1,6 +1,6 @@
 # PA5 — Báo cáo kiểm thử và minh chứng (CTMS-35)
 
-**Người lập:** Đinh Đức Hiếu · **Ngày chạy/lập:** 16/12/2026 · **Phiên bản:** 0.2 (thêm lượt chạy trên `main` `02d525e`)
+**Người lập:** Đinh Đức Hiếu · **Ngày chạy/lập:** 16/12/2026 · **Phiên bản:** 0.3 (thêm lượt chạy trên `main` `02d525e`; cập nhật trạng thái merge 17/12)
 
 Báo cáo tổng hợp kết quả **đã thực thi thật** cho CTMS-32 (hồi quy P04/P05/P07), CTMS-33 (Katalon), các ca
 seed PA5 của CTMS-21 sau merge, và S02/S03 (CTMS-30/31). Bộ 70 ca PA5 và bảng theo dõi theo từng ca nằm ở
@@ -28,9 +28,9 @@ một lần này và được khôi phục ngay sau ca. Minh chứng từng requ
 | Hồi quy 30 ca PA4 (P04/P05/P07) | CTMS-32 | 26 Pass runtime · 3 Pass bằng test tự động (như PA4) · 1 Not Run runtime · 0 Fail |
 | 15 ca seed PA5 của PR #24, chạy lại trên `main` | CTMS-21/32 | 11 Pass · 4 không chạy lại (lý do ở mục 4) · 0 Fail |
 | Katalon P04/P07 trên `main` | CTMS-33 | 5/5 Passed (41,9 s) |
-| S02/S03/C01 | CTMS-30/31 | Test tự động trên nhánh tích hợp #56: unit 474/474, IT 537/537 (`StaffCheckInPostgresIT` 7/7); chạy tay Not Run, chờ P09 (#39) vào `main` |
+| S02/S03/C01 | CTMS-30/31 | **Test tự động** trên integration #56: unit 474/474, IT 537/537 (`StaffCheckInPostgresIT` 7/7). **Chạy tay** Not Run: P09 (#39) đã merge 17/12; còn chờ đưa adapter vào #27 và merge #27 |
 | Ca TC5 của UC đã merge (P01–P03, P07-02, P08, A01, A02), chạy trên `main` `02d525e` | CTMS-34 | 22/22 Pass (chi tiết ở PR #26, `docs/test/evidence/pa5-tc5-main/`) |
-| Hồi quy + ca seed PA5 chạy lại trên `main` `02d525e` (sau khi #54 merge) | CTMS-32 | 41/41 kiểm tra Pass, cùng kết quả với `1b72532` |
+| Hồi quy + ca seed PA5 chạy lại trên `main` `02d525e` (sau khi #54 merge) | CTMS-32 | 41/41 kiểm tra Pass. Kết quả lượt này: [`evidence/pa5-tc5-main/regression-results.json`](evidence/pa5-tc5-main/regression-results.json), log [`regression-run-log.txt`](evidence/pa5-tc5-main/regression-run-log.txt) (vào `main` qua #26). Minh chứng lượt `1b72532` giữ riêng ở [`evidence/pa5-regression-main/`](evidence/pa5-regression-main/) |
 | Bảng 70 ca PA5 | CTMS-34 | 15 Pass · 17 Pass (API) · 38 Blocked (UC chưa merge, ghi rõ PR) · 0 Fail · 0 Not Run |
 | Lỗi mới | CTMS-34 | Không phát hiện lỗi mới; chưa mở ticket `[BUG]` |
 
@@ -88,8 +88,11 @@ và ảnh Log Viewer. Lượt đầu 01/12 trên `f0252e6` cũng 5/5 (PR #28).
 
 ## 6. S02/S03/C01 (CTMS-30/31)
 
-Tầng đọc/ghi PostgreSQL ở integration Draft **#56** (= #27 + P09 #39 + Trip #54, cả hai chưa merge). `clean
-verify` 16/12: Surefire 474/474, Failsafe 537/537. `StaffCheckInPostgresIT` 7/7 trên PostgreSQL thật:
+Trạng thái merge: Trip read contract #54 vào `main` ngày 16/12; P09 #39 vào `main` ngày 17/12. Tầng đọc/ghi PostgreSQL
+của S02/S03 hiện ở integration Draft **#56** (#27 + `main`), chưa nằm trong #27.
+
+**Kết quả test tự động** (không thay cho chạy tay). `clean verify` trên #56 ngày 16/12, sau khi đồng bộ `main` có #54
+(head `b136d12`): Surefire 474/474, Failsafe 537/537. `StaffCheckInPostgresIT` 7/7 trên PostgreSQL thật:
 
 - Đăng nhập Staff thật: tra cứu, kiểm tra điều kiện, check-in `200`; vé cùng Booking vẫn Valid; check-in lại 409;
   sai điểm lên 422; phiên Staff hết hạn 401.
@@ -98,13 +101,14 @@ verify` 16/12: Surefire 474/474, Failsafe 537/537. `StaffCheckInPostgresIT` 7/7 
 - Hủy vé giữ khóa Trip trước: check-in chờ rồi `TICKET_NOT_VALID`; check-in trước thì bên hủy thấy `CheckedIn`.
 - Ghi audit lỗi: rollback cả cập nhật vé. Trip Departed: Stop đầu bị chặn, Stop giữa được.
 
-Các ca tay TC5-S02-01…04, TC5-S03-01…05, TC5-C01-01 vẫn **Not Run**: cần P09 vào `main` để có vé phát thật.
+**Kết quả chạy tay:** TC5-S02-01…04, TC5-S03-01…05, TC5-C01-01 vẫn **Not Run**. P09 đã có trên `main`; còn chờ đưa adapter vào #27, merge #27, rồi chạy bằng vé phát thật từ P09.
 
 ## 7. Rủi ro và việc còn lại
 
-1. **Phụ thuộc merge:** #39 (P09) và #54 (Trip read contract) chưa vào `main` nên S02/S03 chưa có trên bản tích hợp.
-   Owner: Huy, Phương; maintainer: Trung Hiếu.
-2. **Ca Blocked (38):** UC chưa vào `main` — P06 (#40), P09 (#39), P10 (#41), P11 (#45), P12 (#47), S01 (#35), S02/S03/C01
-   (#27/#56, chờ #39), S04 (#49/#52), A03 (#55), A04 (chưa có PR). Chạy ngay khi từng PR merge và cập nhật báo cáo.
+1. **S02/S03 chưa có trên `main`:** #54 (16/12) và #39 (17/12) đã merge; việc còn lại là đưa adapter từ #56 vào #27,
+   review và merge #27 (Đức Hiếu; maintainer Trung Hiếu).
+2. **Ca Blocked (38) tại lượt `02d525e`:** P06 (#40), P09 (#39), P10 (#41), P11 (#45), P12 (#47), S01 (#35), S02/S03/C01
+   (#27/#56), S04 (#52), A03 (#55), A04 (Draft PR #59). Đến 17/12, #39, #40, #41, #45, #52, #55 đã merge, nên các ca P06,
+   P09, P10, P11, S04, A03 chạy được và sẽ cập nhật ở lượt tiếp theo. Còn chờ: S01 #35, P12 #47, A04 #59, S02/S03 #27.
 3. **Chưa chạy runtime:** TC-P07-09 (đo chu kỳ làm mới), P07-TC-03 PA5 (đúng mốc 22:00), biến thể xóa ghế của TC-P07-07.
 4. Bản này chưa chạy lại toàn bộ trên commit khóa bản demo (CTMS-15). Khi Trung Hiếu khóa bản, chạy lại runner và Katalon.
