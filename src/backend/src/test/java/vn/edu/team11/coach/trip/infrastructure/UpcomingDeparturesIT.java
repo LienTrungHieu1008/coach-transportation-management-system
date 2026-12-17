@@ -23,6 +23,7 @@ import vn.edu.team11.coach.trip.contract.TripStatus;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.contains;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -46,12 +47,18 @@ class UpcomingDeparturesIT {
         return new Filters(from, to, route, status);
     }
 
+    private String storedTripCode(UUID tripId) {
+        String tripCode = jdbc.queryForObject("SELECT trip_code FROM trip WHERE trip_id = ?", String.class, tripId);
+        assertThat(tripCode).isNotBlank();
+        return tripCode;
+    }
+
     @Test void firstStopTimeDeterminesDateAndOrderingWithoutCutoff() {
         jdbc.update("UPDATE trip SET departure_date = DATE '2026-11-19' WHERE trip_id = ?", DAY);
         var result = service.list(filter(DATE, DATE, null, null));
         assertThat(result.items()).extracting(item -> item.tripId()).containsExactly(DAY, NIGHT);
         assertThat(result.items().getFirst().firstStopDepartureTime()).isEqualTo(Instant.parse("2026-11-20T02:00:00Z"));
-        assertThat(result.items().getFirst().tripCode()).isNull();
+        assertThat(result.items().getFirst().tripCode()).isEqualTo(storedTripCode(DAY));
         assertThat(result.items().getFirst().ticketStatisticsAvailable()).isTrue();
         assertThat(result.items().getFirst().confirmedIssuedTicketCount()).isZero();
         assertThat(result.items().getFirst().checkedInTicketCount()).isZero();
@@ -120,6 +127,15 @@ class UpcomingDeparturesIT {
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.items[0].ticketStatisticsAvailable").value(true))
                 .andExpect(jsonPath("$.items[0].confirmedIssuedTicketCount").value(0));
+    }
+
+    @Test void staffGetReturnsTheStoredTripCodeForTheMatchingTrip() throws Exception {
+        String tripCode = storedTripCode(NIGHT);
+        mvc.perform(get("/api/v1/staff/upcoming-departures")
+                        .param("fromDate", DATE.toString()).param("toDate", DATE.toString())
+                        .with(user("s").roles("STAFF")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.tripId == '%s')].tripCode".formatted(NIGHT), contains(tripCode)));
     }
 
     @Test void headHasTheSameStaffBoundaryAsGet() throws Exception {

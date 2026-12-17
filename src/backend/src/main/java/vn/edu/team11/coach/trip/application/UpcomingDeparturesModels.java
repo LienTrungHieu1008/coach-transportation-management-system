@@ -13,7 +13,7 @@ public final class UpcomingDeparturesModels {
     public record Filters(LocalDate fromDate, LocalDate toDate, UUID routeId, TripStatus status) { }
     public record Route(UUID routeId, String routeCode, String routeName) { }
     public record Vehicle(UUID vehicleId, String vehicleCode, String licensePlate) { }
-    public record TripRow(UUID tripId, Route route, Instant firstStopDepartureTime, Vehicle vehicle,
+    public record TripRow(UUID tripId, String tripCode, Route route, Instant firstStopDepartureTime, Vehicle vehicle,
                           TripStatus status) { }
     public record Item(UUID tripId, String tripCode, Route route, Instant firstStopDepartureTime,
                        Vehicle vehicle, TripStatus status, Long confirmedIssuedTicketCount,

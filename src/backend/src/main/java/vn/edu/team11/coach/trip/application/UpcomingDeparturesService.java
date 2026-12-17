@@ -60,7 +60,7 @@ public class UpcomingDeparturesService {
                     || count.checkedInTicketCount() < 0
                     || count.checkedInTicketCount() > count.confirmedIssuedTicketCount()))
                 throw UpcomingDeparturesException.unavailable(new IllegalStateException("Invalid Ticket aggregate"));
-            return new Item(row.tripId(), null, row.route(), row.firstStopDepartureTime(), row.vehicle(),
+            return new Item(row.tripId(), row.tripCode(), row.route(), row.firstStopDepartureTime(), row.vehicle(),
                     row.status(), count == null ? null : count.confirmedIssuedTicketCount(),
                     count == null ? null : count.checkedInTicketCount(), count != null);
         }).toList();

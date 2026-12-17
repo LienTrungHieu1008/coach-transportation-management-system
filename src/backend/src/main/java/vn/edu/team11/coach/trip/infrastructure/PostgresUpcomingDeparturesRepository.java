@@ -55,7 +55,7 @@ public class PostgresUpcomingDeparturesRepository implements UpcomingDeparturesR
                 throw UpcomingDeparturesException.unavailable(new IllegalStateException("Incomplete first-Stop departure"));
             }
             return jdbc.query("""
-                    SELECT t.trip_id, r.route_id, r.route_code, r.route_name,
+                    SELECT t.trip_id, t.trip_code, r.route_id, r.route_code, r.route_name,
                            first_time.planned_departure_time, v.vehicle_id, v.vehicle_code, v.license_plate, t.status
                     FROM trip t JOIN route r ON r.route_id = t.route_id
                     JOIN route_stop first_stop ON first_stop.route_id = t.route_id AND first_stop.stop_order = 0
@@ -67,6 +67,7 @@ public class PostgresUpcomingDeparturesRepository implements UpcomingDeparturesR
                       AND first_time.planned_departure_time < :end
                     ORDER BY first_time.planned_departure_time ASC, t.trip_id ASC
                     """, params, (rs, n) -> new TripRow(rs.getObject("trip_id", UUID.class),
+                    rs.getString("trip_code"),
                     new Route(rs.getObject("route_id", UUID.class), rs.getString("route_code"), rs.getString("route_name")),
                     rs.getObject("planned_departure_time", OffsetDateTime.class).toInstant(),
                     new Vehicle(rs.getObject("vehicle_id", UUID.class), rs.getString("vehicle_code"), rs.getString("license_plate")),

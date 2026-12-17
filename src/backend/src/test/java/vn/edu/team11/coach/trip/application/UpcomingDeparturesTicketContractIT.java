@@ -47,7 +47,7 @@ class UpcomingDeparturesTicketContractIT {
 
     private Filters filters() { return new Filters(LocalDate.of(2026, 11, 20), LocalDate.of(2026, 11, 20), null, null); }
     private void row() {
-        when(repository.load(filters())).thenReturn(List.of(new TripRow(ID,
+        when(repository.load(filters())).thenReturn(List.of(new TripRow(ID, "TEST-TRIP",
                 new Route(UUID.randomUUID(), "R", "Route"), Instant.parse("2026-11-20T02:00:00Z"),
                 new Vehicle(UUID.randomUUID(), "V", "Plate"), TripStatus.Scheduled)));
     }
