@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { AdminBookingPage } from './AdminBookingPage'
 
@@ -32,4 +32,18 @@ it('filters bookings, opens the selected detail and returns to the filtered list
 
   fireEvent.click(screen.getByRole('button', { name: 'Về danh sách' }))
   expect((screen.getByLabelText('Mã đặt chỗ') as HTMLInputElement).value).toBe('BK-ONE')
+})
+
+it('shows the A04 service error when the booking API returns 503', async () => {
+  const message = 'Chưa thể tải dữ liệu đặt chỗ.'
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => path.includes('/routes')
+    ? Response.json([])
+    : Response.json({ code: 'BOOKING_OVERVIEW_UNAVAILABLE', message, fieldErrors: [] }, { status: 503 })))
+  render(<AdminBookingPage />)
+
+  await waitFor(() => {
+    const alerts = screen.getAllByRole('alert')
+    expect(alerts.map(alert => alert.textContent)).toEqual([message, message])
+  })
+  expect(screen.queryByText('Không có đặt chỗ phù hợp.')).toBeNull()
 })

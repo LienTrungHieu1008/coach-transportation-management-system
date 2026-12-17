@@ -204,6 +204,26 @@ class BookingCancellationIT {
                 .andExpect(jsonPath("$.refunds[0].requestedAmountVnd").value(270000));
     }
 
+    @Test void adminSeesCancelledBookingTicketsAndFullRefundAfterStaffCancelsTrip() throws Exception {
+        UUID id = booking();
+        pay(id);
+        cancelTrip("Staff stopped service", UUID.randomUUID())
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("Cancelled"));
+
+        mvc.perform(get("/api/v1/admin/bookings/" + id).with(
+                org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
+                        .user(STAFF.toString()).roles("ADMINISTRATOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.booking.status").value("Cancelled"))
+                .andExpect(jsonPath("$.seats.length()").value(2))
+                .andExpect(jsonPath("$.seats[0].ticketStatus").value("Cancelled"))
+                .andExpect(jsonPath("$.seats[1].ticketStatus").value("Cancelled"))
+                .andExpect(jsonPath("$.refunds.length()").value(1))
+                .andExpect(jsonPath("$.refunds[0].status").value("Pending"))
+                .andExpect(jsonPath("$.refunds[0].reason").value("OPERATOR_CANCELLATION"))
+                .andExpect(jsonPath("$.refunds[0].requestedAmountVnd").value(300000));
+    }
+
     @Test void previewDoesNotWriteAndPendingCancellationIsWholeBookingAndIdempotent() {
         UUID b=booking();
         var q=cancellations.preview(PAX,b);
