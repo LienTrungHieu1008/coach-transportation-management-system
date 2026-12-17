@@ -1,0 +1,222 @@
+.support-shell {
+  display: grid;
+  gap: 24px;
+}
+
+.support-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.support-header h1 {
+  margin: 8px 0 6px;
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 650;
+  letter-spacing: -0.8px;
+}
+
+.support-header p {
+  margin: 0;
+  max-width: 720px;
+  color: var(--color-muted-foreground);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.support-scope-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.support-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-muted);
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.support-badge-public {
+  background: color-mix(in srgb, var(--color-success) 10%, var(--color-surface));
+  border-color: color-mix(in srgb, var(--color-success) 35%, var(--color-border));
+  color: var(--color-success);
+}
+
+.support-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.support-topic-chip {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid #93a3b5;
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.support-topic-chip:hover:not(:disabled) {
+  background: var(--color-muted);
+  border-color: var(--color-primary);
+}
+
+.support-form {
+  display: grid;
+  gap: 16px;
+}
+
+.support-textarea {
+  width: 100%;
+  min-height: 108px;
+  padding: 12px 14px;
+  border: 1px solid #93a3b5;
+  border-radius: 9px;
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.support-textarea:focus-visible {
+  outline: 3px solid #3279bb;
+  outline-offset: 2px;
+}
+
+.support-ref-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.support-form-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.support-hint {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+}
+
+.support-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.support-result-panel {
+  display: grid;
+  gap: 16px;
+}
+
+.support-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--color-muted-foreground);
+}
+
+.support-answer-text {
+  margin: 0;
+  white-space: pre-line;
+  font-size: 15px;
+  line-height: 1.75;
+  color: var(--color-foreground);
+}
+
+.support-facts-card {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-muted);
+}
+
+.support-facts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.support-fact-item {
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+}
+
+.support-fact-item small {
+  display: block;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+
+.support-fact-item b {
+  font-size: 14px;
+  color: var(--color-foreground);
+}
+
+.support-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.support-alert {
+  display: grid;
+  gap: 12px;
+  padding: 20px 22px;
+  border-left: 4px solid var(--color-danger);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-danger) 7%, var(--color-surface));
+}
+
+.support-alert-info {
+  border-left-color: #183b60;
+  background: color-mix(in srgb, #183b60 6%, var(--color-surface));
+}
+
+.support-alert h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.support-alert p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+@media (max-width: 768px) {
+  .support-ref-grid {
+    grid-template-columns: 1fr;
+  }
+}
