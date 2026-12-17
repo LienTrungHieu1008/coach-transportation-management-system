@@ -2,6 +2,7 @@
 package vn.edu.team11.coach.trip.infrastructure;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -11,8 +12,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import vn.edu.team11.coach.trip.contract.TripQueryErrorCode;
 import vn.edu.team11.coach.trip.contract.TripQueryException;
@@ -27,6 +33,8 @@ class PostgresTripQueryAdapterIT {
         private TripQueryPort tripQueryPort;
         @Autowired
         private JdbcTemplate jdbc;
+        @Autowired
+        private PlatformTransactionManager transactionManager;
         @Test
         void missingTripReturnsTypedNotFoundError() {
                 UUID missingTripId = UUID.randomUUID();
@@ -616,6 +624,51 @@ class PostgresTripQueryAdapterIT {
                 .isInstanceOf(
                         org.springframework.transaction.IllegalTransactionStateException.class
                 );
+        }
+
+        @Test
+        @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+        void operationalSingleLookupMissingTripThrowsTripNotFound() {
+                assertThatThrownBy(() -> tripQueryPort.getOperationalTripFacts(UUID.randomUUID()))
+                        .isInstanceOf(TripQueryException.class)
+                        .extracting(error -> ((TripQueryException) error).getCode())
+                        .isEqualTo(TripQueryErrorCode.TRIP_NOT_FOUND);
+        }
+
+        @Test
+        @Transactional(propagation = Propagation.NOT_SUPPORTED)
+        void operationalReadRejectsMissingWriteAndNonRepeatableReadTransactions() {
+                UUID tripId = UUID.fromString("11111111-1111-4111-8111-111111111111");
+                assertThatThrownBy(() -> tripQueryPort.getOperationalTripFacts(tripId))
+                        .isInstanceOf(IllegalTransactionStateException.class);
+                assertThatThrownBy(() -> tripQueryPort.getOperationalTripsFacts(List.of(tripId)))
+                        .isInstanceOf(IllegalTransactionStateException.class);
+
+                var writeTx = new TransactionTemplate(transactionManager);
+                writeTx.executeWithoutResult(status -> {
+                        status.setRollbackOnly();
+                        assertThatThrownBy(() -> tripQueryPort.getOperationalTripFacts(tripId))
+                                .isInstanceOf(IllegalTransactionStateException.class);
+                });
+                writeTx.executeWithoutResult(status -> {
+                        status.setRollbackOnly();
+                        assertThatThrownBy(() -> tripQueryPort.getOperationalTripsFacts(List.of(tripId)))
+                                .isInstanceOf(IllegalTransactionStateException.class);
+                });
+
+                var readCommittedTx = new TransactionTemplate(transactionManager);
+                readCommittedTx.setReadOnly(true);
+                readCommittedTx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+                readCommittedTx.executeWithoutResult(status -> {
+                        status.setRollbackOnly();
+                        assertThatThrownBy(() -> tripQueryPort.getOperationalTripFacts(tripId))
+                                .isInstanceOf(IllegalTransactionStateException.class);
+                });
+                readCommittedTx.executeWithoutResult(status -> {
+                        status.setRollbackOnly();
+                        assertThatThrownBy(() -> tripQueryPort.getOperationalTripsFacts(List.of(tripId)))
+                                .isInstanceOf(IllegalTransactionStateException.class);
+                });
         }
 
 }
