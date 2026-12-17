@@ -1218,4 +1218,3 @@ Mẫu bàn giao hoàn ngoài ứng dụng (không phải endpoint mới):
 ```
 
 Mẫu kết quả đầu mối gửi lại: refundId, sourceTransactionId, kết quả Completed/Failed, số tiền thực tế, thời điểm và mã chứng từ ngoài ứng dụng. Cần owner/leader xác nhận quyền ghi và cách xử lý số tiền lệch trước khi thêm luồng cập nhật. Không suy đã hoàn khi mới tạo nghĩa vụ, không đưa HashSecret/PII vào bàn giao.
-
