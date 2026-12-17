@@ -99,8 +99,10 @@ public class PostgresStaffTicketRecords implements StaffTicketRecords {
         Map<UUID, OperationalTripFacts> trips = tripFacts(() -> tripQueries.getOperationalTripsFacts(tripIds));
         var bookingIds = bookings.stream().map(BookingRow::bookingId).toList();
         var asOf = now();
-        var paymentStatuses = new LinkedHashMap<UUID, String>();
-        bookingIds.forEach(id -> paymentStatuses.put(id, payments.summary(id, asOf)));
+        Map<UUID, String> paymentStatuses = payments.summaries(bookingIds, asOf);
+        if (!paymentStatuses.keySet().containsAll(bookingIds)) {
+            throw new StaffRecordsUnavailableException("Payment summary missing for a looked-up Booking");
+        }
         var tickets = ticketsByBooking(bookingIds);
         var records = new ArrayList<StaffBookingRecord>();
         for (var booking : bookings) {
