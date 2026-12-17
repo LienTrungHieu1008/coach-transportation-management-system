@@ -1,0 +1,15 @@
+{
+ "url": "/api/v1/trips?fromStopId=aaaaaaaa-0000-4000-8000-000000000000&toStopId=33333333-3333-4333-8333-333333333333&boardingDate=2026-12-17",
+ "status": 422,
+ "cacheControl": "no-store",
+ "body": {
+  "fieldErrors": [
+   {
+    "field": "fromStopId",
+    "message": "Select a served Stop."
+   }
+  ],
+  "code": "STOP_NOT_SERVED",
+  "message": "Select a served Stop."
+ }
+}

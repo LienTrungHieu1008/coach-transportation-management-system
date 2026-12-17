@@ -1,0 +1,49 @@
+flyway: 1,2,3,4,5,6,7,8
+seed exit=0 at 2026-12-16T14:00:41Z on main 1b72532
+== regression run 2026-12-16T14:00:44.736380+00:00 base=http://127.0.0.1:8090 D=2026-12-17 seedTime~2026-12-16 14:00:40.017344+00
+TC-P07-01: PASS | 200 A→B {'A1': 'FREE', 'A2': 'UNAVAILABLE', 'B1': 'UNAVAILABLE', 'B2': 'FREE', 'C1': 'FREE', 'C2': 'FREE'} cache=no-store
+TC-P07-02: PASS | B→C {'A1': 'FREE', 'A2': 'FREE', 'B1': 'UNAVAILABLE', 'B2': 'UNAVAILABLE', 'C1': 'FREE', 'C2': 'FREE'} B2.expiresAt=2026-12-16T14:02:40.017344Z; A→C A2=UNAVAILABLE
+TC-P04-01: PASS | 200 trips=['111', '112'] boarding=['2026-12-17 09:00', '2026-12-17 22:30'] cache=no-store
+TC-P04-02: PASS | 200 fares=[250000, 250000]
+TC-P04-03: PASS | D+1=[('112', '2026-12-18 00:30')] D=['111']
+TC-P04-04: PASS | 422 PAST_BOARDING_DATE
+TC-P04-05: PASS | AA=422 INVALID_SEGMENT; CA=422 INVALID_SEGMENT; unknown=422 STOP_NOT_SERVED
+TC-P04-06: PASS | 200 total=0
+TC-P04-09: PASS | [400, 400, 400]
+TC-P05-01: PASS | 200 fare=250000 allowed={'allowed': True, 'reasons': []} stops=3
+TC-P05-02: PASS | 200 selectedSegment=None
+TC-P05-03: PASS | 400 INVALID_REQUEST
+TC-P05-04: PASS | 404 TRIP_NOT_FOUND
+TC-P05-08: PASS | 200 description=None allowed=True
+TC-P05-09: PASS | 422 INVALID_SEGMENT
+TC-P07-05: PASS | BA=422 INVALID_SEGMENT; missing=400; unknown=404 TRIP_NOT_FOUND
+waiting 115s for B2 hold expiry 2026-12-16T14:02:40.017344Z
+TC-P07-03: PASS | B2 after expiry=('FREE', None) DB booking still Pending (cleanup disabled)
+TC-P04-08[Cancelled]: PASS | 200 trips=['112']
+TC-P05-05[Cancelled]: PASS | 200 eligibility={'allowed': False, 'reasons': ['TRIP_NOT_SCHEDULED']}
+TC-P07-06[Cancelled]: PASS | 409 TRIP_NOT_BOOKABLE
+TC-P04-08[Departed]: PASS | 200 trips=['112']
+TC-P05-05[Departed]: PASS | 200 eligibility={'allowed': False, 'reasons': ['TRIP_NOT_SCHEDULED']}
+TC-P07-06[Departed]: PASS | 409 TRIP_NOT_BOOKABLE
+TC-P04-08[Completed]: PASS | 200 trips=['112']
+TC-P05-05[Completed]: PASS | 200 eligibility={'allowed': False, 'reasons': ['TRIP_NOT_SCHEDULED']}
+TC-P07-06[Completed]: PASS | 409 TRIP_NOT_BOOKABLE
+TC-P04-10: PASS | 503 TRIP_DATA_UNAVAILABLE
+TC-P05-07: PASS | 200 A→B fare kept=100000 eligibility={'allowed': False, 'reasons': ['ESSENTIAL_DATA_INCOMPLETE']}
+TC-P07-07: PASS | 409 ESSENTIAL_DATA_INCOMPLETE
+TC-P07-10: PASS | booking,booking_seat,allocation before=5,5,5 after=5,5,5
+PA5-P04-TC-01: PASS | 200 ['501', '502', '503', '504'] [225000, 210000, 325000, 265000]
+PA5-P04-TC-02: PASS | 200 ['501', '502', '503']
+PA5-P04-TC-03: PASS | 200 boarding=2026-12-18 00:30 closes=2026-12-17 22:00
+PA5-P04-TC-04: PASS | 422 INVALID_SEGMENT
+PA5-P05-TC-01: PASS | 200 stops=4 fare=225000
+PA5-P05-TC-02: PASS | 200 fare=185000 closes=2026-12-17 22:00
+PA5-P05-TC-03: PASS | 422 INVALID_SEGMENT
+PA5-P05-TC-04: PASS | 404 TRIP_NOT_FOUND
+PA5-P07-TC-01: PASS | {'501': 29, '502': 45, '503': 16, '504': 34} ids=124
+PA5-P07-TC-02: PASS | 200/200
+PA5-P07-TC-04: PASS | 422 INVALID_SEGMENT
+== summary: 41/41 Pass
+AB 200 ['UNAVAILABLE', 'UNAVAILABLE', 'UNAVAILABLE', 'UNAVAILABLE', 'UNAVAILABLE', 'UNAVAILABLE'] [None, None, None, None, None, None]
+AC 200 ['UNAVAILABLE', 'UNAVAILABLE', 'UNAVAILABLE', 'UNAVAILABLE', 'UNAVAILABLE', 'UNAVAILABLE'] [None, None, None, None, None, None]
+BC 200 ['UNAVAILABLE', 'UNAVAILABLE', 'UNAVAILABLE', 'UNAVAILABLE', 'UNAVAILABLE', 'UNAVAILABLE'] [None, None, None, None, None, None]
