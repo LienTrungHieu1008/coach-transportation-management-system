@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AdminScheduleTripPage } from './features/admin/AdminScheduleTripPage'
 import { AdminRouteStopPage } from './features/admin/AdminRouteStopPage'
-import { AiTripAssistantPage } from './features/ai/AiTripAssistantPage'
+import { AiAssistantHubPage } from './features/ai/AiAssistantHubPage'
 import { AuthSlotPage } from './features/auth/AuthSlotPage'
 import { RegistrationPage } from './features/auth/RegistrationPage'
 import { StaffTripStatusPage } from './features/staff/StaffTripStatusPage'
@@ -352,7 +352,7 @@ function AppShell() {
           </RouteGuard>
         )}
         {effectiveRoute === 'ai-assistant' && (
-          <AiTripAssistantPage
+          <AiAssistantHubPage
             onSelectTrip={handleSelectTrip}
             onOpenManualSearch={() => navigateJourney('home')}
           />
