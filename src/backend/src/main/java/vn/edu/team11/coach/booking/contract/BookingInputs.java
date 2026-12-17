@@ -24,7 +24,7 @@ public final class BookingInputs {
     }
 
     public interface PaymentTrips {
-        /** Locks Trip until commit; inactive Vehicle does not invalidate an existing hold. */
+        /** Locks Trip then Vehicle until commit; inactive Vehicle must not invalidate an existing hold. */
         void lockForPayment(UUID tripId);
         TripStatus paymentStatus(UUID tripId);
     }

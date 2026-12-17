@@ -3,7 +3,11 @@ package vn.edu.team11.coach.trip.infrastructure;
 
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -11,12 +15,19 @@ import java.util.UUID;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.SqlArrayValue;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import vn.edu.team11.coach.trip.contract.LayoutSeat;
+import vn.edu.team11.coach.trip.contract.OperationalTripFacts;
 import vn.edu.team11.coach.trip.contract.SeatLayout;
+import vn.edu.team11.coach.trip.contract.TripHistoryFacts;
+import vn.edu.team11.coach.trip.contract.TripHistoryKey;
 import vn.edu.team11.coach.trip.contract.TripQueryErrorCode;
 import vn.edu.team11.coach.trip.contract.TripQueryException;
 import vn.edu.team11.coach.trip.contract.TripQueryPort;
@@ -49,6 +60,216 @@ public class PostgresTripQueryAdapter implements TripQueryPort {
 
     @Override
     public PublicTripFacts getPublicTripFacts(UUID tripId) { return aiReads.getPublicTripFacts(tripId); }
+
+    @Override
+    @Transactional(readOnly = true, propagation = Propagation.MANDATORY)
+    public Map<TripHistoryKey, TripHistoryFacts> getHistoryFacts(List<TripHistoryKey> journeys) {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()
+                || !TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
+            throw new IllegalTransactionStateException("Trip history requires an existing read-only transaction");
+        }
+        List<TripHistoryKey> keys = journeys.stream().distinct().toList();
+        if (keys.isEmpty()) {
+            return Map.of();
+        }
+
+        try {
+            return jdbc.query("""
+                    SELECT t.trip_id, from_stop.stop_id AS from_stop_id, to_stop.stop_id AS to_stop_id,
+                           r.route_name, from_stop.stop_name AS from_stop_name, to_stop.stop_name AS to_stop_name
+                    FROM unnest(?::uuid[], ?::uuid[], ?::uuid[]) AS requested(trip_id, from_stop_id, to_stop_id)
+                    JOIN trip t ON t.trip_id = requested.trip_id
+                    JOIN route r ON r.route_id = t.route_id
+                    JOIN trip_stop from_trip_stop ON from_trip_stop.trip_id = t.trip_id
+                        AND from_trip_stop.route_id = r.route_id AND from_trip_stop.stop_id = requested.from_stop_id
+                    JOIN trip_stop to_trip_stop ON to_trip_stop.trip_id = t.trip_id
+                        AND to_trip_stop.route_id = r.route_id AND to_trip_stop.stop_id = requested.to_stop_id
+                    JOIN route_stop from_route_stop ON from_route_stop.route_id = r.route_id
+                        AND from_route_stop.stop_id = from_trip_stop.stop_id
+                    JOIN route_stop to_route_stop ON to_route_stop.route_id = r.route_id
+                        AND to_route_stop.stop_id = to_trip_stop.stop_id
+                    JOIN stop from_stop ON from_stop.stop_id = from_trip_stop.stop_id
+                    JOIN stop to_stop ON to_stop.stop_id = to_trip_stop.stop_id
+                    WHERE from_route_stop.stop_order < to_route_stop.stop_order
+                    """, rs -> {
+                Map<TripHistoryKey, TripHistoryFacts> facts = new HashMap<>();
+                while (rs.next()) {
+                    var key = new TripHistoryKey(rs.getObject("trip_id", UUID.class),
+                            rs.getObject("from_stop_id", UUID.class), rs.getObject("to_stop_id", UUID.class));
+                    facts.put(key, new TripHistoryFacts(key, rs.getString("route_name"),
+                            rs.getString("from_stop_name"), rs.getString("to_stop_name")));
+                }
+                return Map.copyOf(facts);
+            }, new SqlArrayValue("uuid", keys.stream().map(TripHistoryKey::tripId).toArray()),
+                    new SqlArrayValue("uuid", keys.stream().map(TripHistoryKey::fromStopId).toArray()),
+                    new SqlArrayValue("uuid", keys.stream().map(TripHistoryKey::toStopId).toArray()));
+        } catch (DataAccessException ex) {
+            throw new TripQueryException(TripQueryErrorCode.TRIP_DATA_UNAVAILABLE,
+                    "Unable to retrieve Trip history facts", ex);
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true, propagation = Propagation.MANDATORY)
+    public OperationalTripFacts getOperationalTripFacts(UUID tripId) {
+        Objects.requireNonNull(tripId, "tripId");
+        OperationalTripFacts facts = getOperationalTripsFacts(List.of(tripId)).get(tripId);
+        if (facts == null) {
+            throw new TripQueryException(TripQueryErrorCode.TRIP_NOT_FOUND, "Trip not found");
+        }
+        return facts;
+    }
+
+    @Override
+    @Transactional(readOnly = true, propagation = Propagation.MANDATORY)
+    public Map<UUID, OperationalTripFacts> getOperationalTripsFacts(Collection<UUID> tripIds) {
+        requireRepeatableReadTransactionContext();
+        Objects.requireNonNull(tripIds, "tripIds");
+        List<UUID> distinctIds = tripIds.stream()
+                .peek(id -> Objects.requireNonNull(id, "tripId"))
+                .distinct()
+                .toList();
+        if (distinctIds.isEmpty()) {
+            return Map.of();
+        }
+        verifyPostgresRepeatableReadSnapshot();
+
+        SqlArrayValue idArray = new SqlArrayValue("uuid", distinctIds.toArray());
+        try {
+            List<OperationalTripRow> trips = jdbc.query("""
+                    SELECT t.trip_id, t.status,
+                           (SELECT count(*) FROM route_stop rs WHERE rs.route_id = t.route_id) AS route_stop_count
+                    FROM unnest(?::uuid[]) AS requested(trip_id)
+                    JOIN trip t ON t.trip_id = requested.trip_id
+                    """, (rs, rowNum) -> new OperationalTripRow(
+                    rs.getObject("trip_id", UUID.class),
+                    rs.getString("status"),
+                    rs.getLong("route_stop_count")
+            ), idArray);
+
+            if (trips.isEmpty()) {
+                return Map.of();
+            }
+
+            Map<UUID, List<OperationalStopRow>> stopsByTrip = new HashMap<>();
+            jdbc.query("""
+                    SELECT ts.trip_id, ts.stop_id, rs.stop_order, s.stop_name,
+                           ts.planned_arrival_time, ts.planned_departure_time
+                    FROM unnest(?::uuid[]) AS requested(trip_id)
+                    JOIN trip t ON t.trip_id = requested.trip_id
+                    JOIN trip_stop ts ON ts.trip_id = t.trip_id AND ts.route_id = t.route_id
+                    JOIN route_stop rs ON rs.route_id = ts.route_id AND rs.stop_id = ts.stop_id
+                    JOIN stop s ON s.stop_id = ts.stop_id
+                    ORDER BY ts.trip_id, rs.stop_order
+                    """, rs -> {
+                UUID tripId = rs.getObject("trip_id", UUID.class);
+                OffsetDateTime arrival = rs.getObject("planned_arrival_time", OffsetDateTime.class);
+                OffsetDateTime departure = rs.getObject("planned_departure_time", OffsetDateTime.class);
+                stopsByTrip.computeIfAbsent(tripId, ignored -> new ArrayList<>())
+                        .add(new OperationalStopRow(
+                                rs.getObject("stop_id", UUID.class),
+                                rs.getInt("stop_order"),
+                                rs.getString("stop_name"),
+                                arrival == null ? null : arrival.toInstant(),
+                                departure == null ? null : departure.toInstant()
+                        ));
+            }, idArray);
+
+            Map<UUID, OperationalTripFacts> result = new HashMap<>();
+            for (OperationalTripRow trip : trips) {
+                TripStatus status;
+                try {
+                    status = TripStatus.valueOf(trip.status());
+                } catch (IllegalArgumentException | NullPointerException ex) {
+                    throw new TripQueryException(TripQueryErrorCode.ESSENTIAL_DATA_INCOMPLETE,
+                            "Invalid Trip status", ex);
+                }
+                List<OperationalStopRow> rows = stopsByTrip.getOrDefault(trip.tripId(), List.of());
+                List<OperationalTripFacts.Stop> stops = validateAndBuildOperationalStops(
+                        rows, trip.routeStopCount());
+                result.put(trip.tripId(), new OperationalTripFacts(trip.tripId(), status, stops));
+            }
+            return Map.copyOf(result);
+        } catch (DataAccessException ex) {
+            throw new TripQueryException(TripQueryErrorCode.TRIP_DATA_UNAVAILABLE,
+                    "Unable to retrieve operational Trip facts", ex);
+        }
+    }
+
+    private static void requireRepeatableReadTransactionContext() {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()
+                || !TransactionSynchronizationManager.isCurrentTransactionReadOnly()
+                || TransactionSynchronizationManager.getCurrentTransactionIsolationLevel() == null
+                || TransactionSynchronizationManager.getCurrentTransactionIsolationLevel()
+                        != Isolation.REPEATABLE_READ.value()) {
+            throw new IllegalTransactionStateException(
+                    "Operational Trip read requires an existing read-only REPEATABLE_READ transaction");
+        }
+    }
+
+    private void verifyPostgresRepeatableReadSnapshot() {
+        try {
+            String isolation = jdbc.queryForObject("SHOW transaction_isolation", String.class);
+            Boolean readOnly = jdbc.queryForObject("SELECT current_setting('transaction_read_only')::boolean",
+                    Boolean.class);
+            if (!"repeatable read".equalsIgnoreCase(isolation) || !Boolean.TRUE.equals(readOnly)) {
+                throw new IllegalTransactionStateException(
+                        "PostgreSQL REPEATABLE READ read-only transaction required");
+            }
+        } catch (DataAccessException ex) {
+            throw new TripQueryException(TripQueryErrorCode.TRIP_DATA_UNAVAILABLE,
+                    "Unable to verify PostgreSQL snapshot transaction", ex);
+        }
+    }
+
+    private static List<OperationalTripFacts.Stop> validateAndBuildOperationalStops(
+            List<OperationalStopRow> rows, long expectedRouteStopCount) {
+        if (rows.size() != expectedRouteStopCount || rows.size() < 2) {
+            throw new TripQueryException(TripQueryErrorCode.ESSENTIAL_DATA_INCOMPLETE,
+                    "Trip stops incomplete");
+        }
+        List<OperationalTripFacts.Stop> stops = new ArrayList<>(rows.size());
+        for (int i = 0; i < rows.size(); i++) {
+            OperationalStopRow current = rows.get(i);
+            if (current.stopId() == null) {
+                throw new TripQueryException(TripQueryErrorCode.ESSENTIAL_DATA_INCOMPLETE,
+                        "Trip stop ID missing");
+            }
+            if (current.index() != i) {
+                throw new TripQueryException(TripQueryErrorCode.ESSENTIAL_DATA_INCOMPLETE,
+                        "Trip stop order invalid");
+            }
+            if ((i < rows.size() - 1 && current.departure() == null)
+                    || (i > 0 && current.arrival() == null)) {
+                throw new TripQueryException(TripQueryErrorCode.ESSENTIAL_DATA_INCOMPLETE,
+                        "Trip stop time missing");
+            }
+            if (current.arrival() != null && current.departure() != null
+                    && current.departure().isBefore(current.arrival())) {
+                throw new TripQueryException(TripQueryErrorCode.ESSENTIAL_DATA_INCOMPLETE,
+                        "Trip stop times invalid");
+            }
+            if (i > 0) {
+                OperationalStopRow previous = rows.get(i - 1);
+                if (!current.arrival().isAfter(previous.departure())) {
+                    throw new TripQueryException(TripQueryErrorCode.ESSENTIAL_DATA_INCOMPLETE,
+                            "Trip stop times invalid");
+                }
+            }
+            if (current.name() == null || current.name().isBlank()) {
+                throw new TripQueryException(TripQueryErrorCode.ESSENTIAL_DATA_INCOMPLETE,
+                        "Trip stop name missing");
+            }
+            stops.add(new OperationalTripFacts.Stop(
+                    current.stopId(),
+                    current.index(),
+                    current.name(),
+                    current.arrival(),
+                    current.departure()
+            ));
+        }
+        return stops;
+    }
 
     @Override
     @Transactional(
@@ -468,6 +689,22 @@ public class PostgresTripQueryAdapter implements TripQueryPort {
         private record VehicleRow(
                 UUID seatLayoutId,
                 int capacity
+        ) {
+        }
+
+        private record OperationalTripRow(
+                UUID tripId,
+                String status,
+                long routeStopCount
+        ) {
+        }
+
+        private record OperationalStopRow(
+                UUID stopId,
+                int index,
+                String name,
+                Instant arrival,
+                Instant departure
         ) {
         }
 

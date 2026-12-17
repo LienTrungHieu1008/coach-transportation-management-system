@@ -3,6 +3,7 @@ package vn.edu.team11.coach.trip.application;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -151,6 +152,88 @@ class RouteStopConcurrencyIT {
                     .isInstanceOf(ExecutionException.class)
                     .hasCauseInstanceOf(DataIntegrityViolationException.class);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM trip WHERE trip_id = ?", Long.class, newTrip)).isZero();
+        }
+    }
+
+    @Test
+    void reversedStopInputLocksLowestCanonicalUuidBeforeHigherStop() throws Exception {
+        CountDownLatch stopALocked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch createStarted = new CountDownLatch(1);
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            AtomicInteger holderPid = new AtomicInteger();
+            Future<?> holder = workers.submit(() -> new TransactionTemplate(transactions).executeWithoutResult(status -> {
+                holderPid.set(jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class));
+                jdbc.queryForObject("SELECT stop_id FROM stop WHERE stop_id = ? FOR UPDATE", UUID.class, STOP_A);
+                stopALocked.countDown();
+                await(release);
+            }));
+
+            AtomicInteger creatorPid = new AtomicInteger();
+            Future<RouteStopManagementService.RouteView> created = null;
+            try {
+                assertThat(stopALocked.await(10, TimeUnit.SECONDS)).isTrue();
+                created = workers.submit(() -> new TransactionTemplate(transactions).execute(status -> {
+                    creatorPid.set(jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class));
+                    createStarted.countDown();
+                    return service.createRoute(new RouteInput(
+                            "REV-" + UUID.randomUUID(), "Reversed", List.of(STOP_B, STOP_A), true));
+                }));
+                assertThat(createStarted.await(10, TimeUnit.SECONDS)).isTrue();
+                assertThat(awaitPostgresLockWait(creatorPid.get(), holderPid.get()))
+                        .as("createRoute with [STOP_B, STOP_A] must block on STOP_A before locking STOP_B")
+                        .isTrue();
+
+                // Prove STOP_B is not locked while createRoute is waiting on STOP_A.
+                UUID unlockedStopB = new TransactionTemplate(transactions).execute(status ->
+                        jdbc.queryForObject("SELECT stop_id FROM stop WHERE stop_id = ? FOR UPDATE NOWAIT",
+                                UUID.class, STOP_B));
+                assertThat(unlockedStopB).isEqualTo(STOP_B);
+            } finally {
+                release.countDown();
+            }
+
+            holder.get(10, TimeUnit.SECONDS);
+            RouteStopManagementService.RouteView routeView = created.get(10, TimeUnit.SECONDS);
+            assertThat(routeView.stops())
+                    .extracting(RouteStopManagementService.RouteStopView::id)
+                    .containsExactly(STOP_B, STOP_A);
+            assertThat(routeView.stops())
+                    .extracting(RouteStopManagementService.RouteStopView::order)
+                    .containsExactly(0, 1);
+        }
+    }
+
+    @Test
+    void concurrentReversedStopUpdatesCompleteWithoutDeadlock() throws Exception {
+        UUID extraStop = service.createStop(new RouteStopManagementService.StopInput("Extra", "Addr", true)).id();
+        UUID routeOne = service.createRoute(new RouteInput(
+                "CONC-1-" + UUID.randomUUID(), "Route 1", List.of(STOP_A, extraStop), true)).id();
+        UUID routeTwo = service.createRoute(new RouteInput(
+                "CONC-2-" + UUID.randomUUID(), "Route 2", List.of(extraStop, STOP_B), true)).id();
+
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            for (int round = 0; round < 5; round++) {
+                List<UUID> orderOne = round % 2 == 0 ? List.of(STOP_A, STOP_B) : List.of(STOP_B, STOP_A);
+                List<UUID> orderTwo = round % 2 == 0 ? List.of(STOP_B, STOP_A) : List.of(STOP_A, STOP_B);
+                CyclicBarrier startTogether = new CyclicBarrier(2);
+
+                Future<RouteStopManagementService.RouteView> f1 = workers.submit(() -> {
+                    startTogether.await(10, TimeUnit.SECONDS);
+                    return service.updateRoute(routeOne, new RouteInput("CONC-1", "Route 1", orderOne, true));
+                });
+                Future<RouteStopManagementService.RouteView> f2 = workers.submit(() -> {
+                    startTogether.await(10, TimeUnit.SECONDS);
+                    return service.updateRoute(routeTwo, new RouteInput("CONC-2", "Route 2", orderTwo, true));
+                });
+
+                RouteStopManagementService.RouteView r1 = f1.get(10, TimeUnit.SECONDS);
+                RouteStopManagementService.RouteView r2 = f2.get(10, TimeUnit.SECONDS);
+                assertThat(r1.stops()).extracting(RouteStopManagementService.RouteStopView::id)
+                        .containsExactlyElementsOf(orderOne);
+                assertThat(r2.stops()).extracting(RouteStopManagementService.RouteStopView::id)
+                        .containsExactlyElementsOf(orderTwo);
+            }
         }
     }
 

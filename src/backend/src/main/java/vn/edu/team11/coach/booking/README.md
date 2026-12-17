@@ -251,7 +251,7 @@ và [PAY 2.1.0 của VNPay](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pa
 | `VNPAY_ENABLED` | `false`; chỉ bật khi thử Sandbox |
 | `VNPAY_TMN_CODE` | Rỗng; merchant code 8 ký tự do VNPay cấp |
 | `VNPAY_HASH_SECRET` | Rỗng; nhận riêng từ Trung Hiếu, không đưa vào chat/PR/log |
-| `VNPAY_PAYMENT_URL` | `https://sandbox.vnpayment.vn/paymentv2/vpcpay.html` |
+| `VNPAY_PAYMENT_URL` | Dùng URL checkout trong email merchant Sandbox. Hỗ trợ `sandbox.vnpayment.vn` và `sandbox.vnpaytest.vn`. |
 | `VNPAY_QUERY_URL` | `https://sandbox.vnpayment.vn/merchant_webapi/api/transaction`; cấu hình dự phòng cho P09, chưa gọi QueryDr |
 | `VNPAY_RETURN_URL` | Rỗng; HTTPS đã thống nhất, trỏ `/return` của probe khi thử |
 | `VNPAY_TIMEOUT` | `PT10S`, phải dương; timeout kết nối/HEAD của probe |
@@ -1144,10 +1144,10 @@ Hai callback chỉ mở đúng GET; mọi browser write giữ xác thực/CSRF. 
 | Đề xuất | Nội dung và phụ thuộc |
 |---|---|
 | V8 P08 | Reference/contact/time/key/hash, seat label; cần Account/Trip/Booking V2–V4 |
-| V9 P09 | `src/backend/src/main/resources/db/proposals/booking_p09.sql`: attempts → transactions → liên kết fulfilment → Ticket/audit, inbox, reconciliation, refund; cần P08/BookingSeat |
+| V9 P09 | `src/backend/src/main/resources/db/migration/V9__booking_payment_ticket.sql`: attempts → transactions → liên kết fulfilment → Ticket/audit, inbox, reconciliation, refund; cần P08/BookingSeat |
 | V10 P10 | Cancellation; cần Booking, Ticket và nguồn tiền P09; thuộc PR CTMS-20 |
 
-V5/V6 đã thuộc Login/A01, V7 đang phối hợp A02. Chỉ là version đề xuất, chưa runtime Flyway. DDL P09 consolidated dùng cho DB mới sau V6/P08; các proposal/upgrade cũ vẫn giữ để kiểm thử lịch sử. `refund_request.source_transaction_id` trỏ `payment_transaction.transaction_id`; `idempotency_key` chống trùng nghĩa vụ. Khóa nguồn tiền rồi kiểm tra tổng nghĩa vụ không vượt tiền nhận, kể cả Pending/Completed/Failed. Không sửa migration đã chia sẻ.
+V7 đã dành cho A02, V8 cho P08 và V9 cho P09. Flyway áp dụng V9 sau V8. Các fixture P09 cũ giữ lại để kiểm thử lịch sử. `refund_request.source_transaction_id` trỏ `payment_transaction.transaction_id`; `idempotency_key` chống trùng nghĩa vụ. Khóa nguồn tiền rồi kiểm tra tổng nghĩa vụ không vượt tiền nhận, kể cả Pending/Completed/Failed. Không sửa migration đã chia sẻ.
 
 ### Mẫu bàn giao A04 — chờ owner xác nhận và leader duyệt
 
@@ -1193,6 +1193,10 @@ Bản tích hợp thử gồm CTMS-16/17/18/19/20 trên main `c408807` (các s�
 
 Login/session/CSRF thật đã kiểm chứng bằng hai Passenger; Trip/contact và provider vẫn dùng doubles/HTTP test. Chưa nghiệm thu Sandbox merchant, UI P09, caller S04/A04 hoặc DB chung. Tests/logs chỉ giữ local theo yêu cầu Huy; không commit/push. Bằng chứng ngoài repo: `/home/nagahuy/Documents/Project/.ctms-contract-evidence-20261210/`.
 
+### Flyway V9
+
+V9 tạo bảng Payment, Ticket, Inbox, đối soát và nghĩa vụ hoàn tiền sau V8. `refund_request.source_transaction_id` liên kết giao dịch thanh toán gốc. Fixture P09 cũ chỉ dùng cho kiểm tra tương thích schema thử nghiệm.
+
 ## Feedback leader 10/12/2026 — CTMS-20
 
 Ba ca đều cần thành viên review, tests pass không thay cho duyệt nghiệp vụ:
@@ -1201,11 +1205,11 @@ Ba ca đều cần thành viên review, tests pass không thay cho duyệt nghi�
 |---|---|---|
 | Quote hủy thay đổi | `BookingCancellationService.cancel`; `paymentBetweenPreviewAndConfirmationRequiresNewConsent` | 409 CANCELLATION_PREVIEW_CHANGED; không ghi hủy/hoàn bằng quote cũ |
 | Hai yêu cầu hủy | `simultaneousCancellationCreatesOneRecordAndRefund` | Cùng cancellationId, một cancellation và nghĩa vụ hoàn; không release trùng |
-| Passenger đã hủy 90% rồi S04 | `operatorCancellationKeepsCheckInAuditAndDoesNotUpgradePriorPassengerCancellation`, `passengerWinsAgainstOperatorCancellationKeepsOriginalPolicy` | Hiện giữ 90%, không bù 10%; CHỜ NHÓM CHỐT, chưa duyệt chính sách này |
+| Passenger đã hủy 90% rồi S04 | `operatorCancellationKeepsCheckInAuditAndDoesNotUpgradePriorPassengerCancellation`, `passengerWinsAgainstOperatorCancellationKeepsOriginalPolicy` | Đã chốt giữ 90%, không bù thêm 10% |
 
 `BookingOperationsPort.cancelForOperatorTripCancellation` yêu cầu transaction ghi MANDATORY, cùng DataSource với caller. Caller S04 khóa/đổi Trip rồi gọi Booking; lỗi Booking phải rollback cả Trip. `failureInOperatorHookRollsBackTripAndAllBookings` chứng minh bằng test caller; chưa phải API S04 production. Không đổi xe inactive thành hủy Booking.
 
-V10 đề xuất dùng `booking_p10_schema_proposal.sql`, sau V8 P08 và V9 P09; chờ leader cấp version, không đặt vào runtime Flyway.
+Flyway V10 dùng `V10__booking_cancellation.sql` sau V9. P10 áp mốc 12 giờ theo giờ lên xe vận hành hiện tại tại điểm đã chọn; snapshot Booking vẫn giữ nguyên.
 
 Mẫu bàn giao hoàn ngoài ứng dụng (không phải endpoint mới):
 
@@ -1214,9 +1218,3 @@ Mẫu bàn giao hoàn ngoài ứng dụng (không phải endpoint mới):
 ```
 
 Mẫu kết quả đầu mối gửi lại: refundId, sourceTransactionId, kết quả Completed/Failed, số tiền thực tế, thời điểm và mã chứng từ ngoài ứng dụng. Cần owner/leader xác nhận quyền ghi và cách xử lý số tiền lệch trước khi thêm luồng cập nhật. Không suy đã hoàn khi mới tạo nghĩa vụ, không đưa HashSecret/PII vào bàn giao.
-
-### Kiểm chứng local sau feedback 10/12/2026
-
-Bản tích hợp thử gồm CTMS-16/17/18/19/20 trên main `c408807` (các sửa local chưa commit): full Java 21/PostgreSQL 16 verify **391 unit + 471 integration = 862 PASS**, không failure/error/skip. Sau khi chuyển workflow tests sang P09 consolidated DDL, chạy lại 92 ca liên quan, PASS; không cộng chúng thành các ca mới khác nhau. FE Node 24.19.0: 85 tests PASS, lint/typecheck/build PASS; kiểm tra cuối P08 8 tests và build PASS. Đây là kết quả bản tích hợp local, không phải kết quả CI mới của từng PR.
-
-Login/session/CSRF thật đã kiểm chứng bằng hai Passenger; Trip/contact và provider vẫn dùng doubles/HTTP test. Chưa nghiệm thu Sandbox merchant, UI P09, caller S04/A04 hoặc DB chung. Tests/logs chỉ giữ local theo yêu cầu Huy; không commit/push. Bằng chứng ngoài repo: `/home/nagahuy/Documents/Project/.ctms-contract-evidence-20261210/`.
