@@ -10,6 +10,7 @@ export type AppRoute =
   | 'booking-hold'
   | 'my-bookings'
   | 'payment'
+  | 'staff-departures'
   | 'staff-checkin'
   | 'staff-trip-status'
   | 'admin-dashboard'
@@ -91,6 +92,14 @@ export const APP_ROUTES: Record<AppRoute, RouteMeta> = {
     access: 'authenticated',
     allowedRoles: ['PASSENGER'],
     ownerNote: 'P09 — Huy nối thanh toán VNPay Sandbox & kết quả phát vé',
+  },
+  'staff-departures': {
+    id: 'staff-departures',
+    hash: '#staff-departures',
+    label: 'Chuyến sắp khởi hành',
+    access: 'authenticated',
+    allowedRoles: ['STAFF'],
+    ownerNote: 'S01 — Danh sách chuyến sắp khởi hành',
   },
   'staff-checkin': {
     id: 'staff-checkin',
