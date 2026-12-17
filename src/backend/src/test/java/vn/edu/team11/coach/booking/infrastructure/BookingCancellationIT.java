@@ -205,7 +205,7 @@ class BookingCancellationIT {
         mvc.perform(get(path).with(passenger)).andExpect(status().isForbidden());
         mvc.perform(get(path + "/" + id).with(passenger)).andExpect(status().isForbidden());
         mvc.perform(get(path).with(admin)
-                .param("reference", reference.toLowerCase(java.util.Locale.ROOT))
+                .param("reference", "  " + reference.toLowerCase(java.util.Locale.ROOT) + "  ")
                 .param("routeId", route.toString()).param("tripId", TRIP.toString())
                 .param("travelDate", day).param("bookingStatus", "Confirmed").param("paymentStatus", "Succeeded"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))

@@ -45,11 +45,12 @@ class BookingOverviewController {
                            @RequestParam(required = false) String bookingStatus,
                            @RequestParam(required = false) String paymentStatus,
                            @RequestParam(defaultValue = "0") int page) {
-        if (page < 0 || (reference != null && (reference.isBlank() || reference.length() > 100))
+        String normalizedReference = reference == null ? null : reference.strip();
+        if (page < 0 || (normalizedReference != null && (normalizedReference.isEmpty() || normalizedReference.length() > 100))
                 || (bookingStatus != null && !BOOKING_STATUSES.contains(bookingStatus))
                 || (paymentStatus != null && !PAYMENT_STATUSES.contains(paymentStatus))) return invalid();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(bookings.list(
-                new BookingReviewQuery.Filter(reference, routeId, tripId, travelDate, bookingStatus, paymentStatus, page)));
+                new BookingReviewQuery.Filter(normalizedReference, routeId, tripId, travelDate, bookingStatus, paymentStatus, page)));
     }
 
     @GetMapping("/api/v1/admin/bookings/{bookingId}")
