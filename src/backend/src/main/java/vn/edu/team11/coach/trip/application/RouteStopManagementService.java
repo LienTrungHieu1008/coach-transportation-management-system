@@ -1,5 +1,6 @@
 package vn.edu.team11.coach.trip.application;
 
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
@@ -10,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class RouteStopManagementService {
+    private static final Comparator<UUID> UUID_ORDER = Comparator.comparing(UUID::toString);
     private final JdbcTemplate jdbc;
 
     public RouteStopManagementService(JdbcTemplate jdbc) {
@@ -144,13 +146,21 @@ public class RouteStopManagementService {
     }
 
     private void replaceStops(UUID id, List<UUID> ids) {
-        jdbc.update("DELETE FROM route_stop WHERE route_id = ?", id);
-        for (int order = 0; order < ids.size(); order++) {
-            UUID stopId = ids.get(order);
-            if (stopId == null) throw invalid("stopIds", "Stop ID is required.");
+        List<UUID> lockOrder = ids.stream()
+                .peek(stopId -> {
+                    if (stopId == null) throw invalid("stopIds", "Stop ID is required.");
+                })
+                .distinct()
+                .sorted(UUID_ORDER)
+                .toList();
+        for (UUID stopId : lockOrder) {
             StopView stop = lockStop(stopId);
             if (!stop.active()) throw conflict("STOP_INACTIVE", "An inactive Stop cannot be assigned.");
-            jdbc.update("INSERT INTO route_stop(route_id, stop_id, stop_order) VALUES (?, ?, ?)", id, stopId, order);
+        }
+        jdbc.update("DELETE FROM route_stop WHERE route_id = ?", id);
+        for (int order = 0; order < ids.size(); order++) {
+            jdbc.update("INSERT INTO route_stop(route_id, stop_id, stop_order) VALUES (?, ?, ?)",
+                    id, ids.get(order), order);
         }
     }
 

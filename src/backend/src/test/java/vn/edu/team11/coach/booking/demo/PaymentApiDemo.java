@@ -43,7 +43,6 @@ import vn.edu.team11.coach.booking.application.PaymentService;
 import vn.edu.team11.coach.booking.contract.BookingInputs;
 import vn.edu.team11.coach.booking.infrastructure.VnpayGateway;
 import vn.edu.team11.coach.booking.infrastructure.VnpayProperties;
-import vn.edu.team11.coach.trip.contract.TripStatus;
 
 import static org.mockito.Mockito.*;
 
@@ -100,30 +99,18 @@ public final class PaymentApiDemo {
                             r.getString("phone"), true, "PASSENGER"), account).stream().findFirst().orElse(null);
         }
 
-        @Bean @Primary BookingInputs.PaymentTrips demoPaymentTrips(JdbcTemplate jdbc) {
-            return new BookingInputs.PaymentTrips() {
-                public void lockForPayment(UUID id) { lockTrip(jdbc, id); }
-                public TripStatus paymentStatus(UUID id) {
-                    return TripStatus.valueOf(jdbc.queryForObject("select status from trip where trip_id=?", String.class, id));
-                }
-            };
-        }
-
-        @Bean @Primary BookingInputs.CancellationTrips demoCancellationTrips(JdbcTemplate jdbc) {
-            return new BookingInputs.CancellationTrips() {
-                public void lockForCancellation(UUID id) { lockTrip(jdbc,id); }
-                public TripStatus status(UUID id) { return TripStatus.valueOf(jdbc.queryForObject("select status from trip where trip_id=?",String.class,id)); }
-                public BookingInputs.CancellationFacts getCancellationFacts(UUID id,UUID stop) {
-                    Instant time=jdbc.queryForObject("select planned_departure_time from trip_stop where trip_id=? and stop_id=?",
-                            java.time.OffsetDateTime.class,id,stop).toInstant();
-                    return new BookingInputs.CancellationFacts(id,stop,time);
-                }
-            };
-        }
-
-        private static void lockTrip(JdbcTemplate jdbc, UUID id) {
-            UUID vehicle = jdbc.queryForObject("select vehicle_id from trip where trip_id=? for update", UUID.class, id);
-            jdbc.queryForObject("select vehicle_id from vehicle where vehicle_id=? for update", UUID.class, vehicle);
+        @Bean BookingInputs.HistoryTrips demoHistoryTrips(JdbcTemplate jdbc) {
+            return keys -> keys.stream().collect(java.util.stream.Collectors.toUnmodifiableMap(key -> key, key ->
+                    jdbc.queryForObject("""
+                            select r.route_name, a.stop_name as from_name, b.stop_name as to_name
+                            from trip t join route r on r.route_id=t.route_id
+                            join trip_stop x on x.trip_id=t.trip_id and x.stop_id=?
+                            join trip_stop y on y.trip_id=t.trip_id and y.stop_id=?
+                            join stop a on a.stop_id=x.stop_id join stop b on b.stop_id=y.stop_id
+                            where t.trip_id=?
+                            """, (row,n) -> new BookingInputs.Journey(key, row.getString("route_name"),
+                            row.getString("from_name"), row.getString("to_name")),
+                            key.fromStopId(), key.toStopId(), key.tripId())));
         }
 
         @Bean ApplicationRunner seedDemo(JdbcTemplate jdbc, PlatformTransactionManager transactions) {
@@ -131,17 +118,8 @@ public final class PaymentApiDemo {
                 var bound = org.springframework.jdbc.datasource.DataSourceUtils.getConnection(jdbc.getDataSource());
                 try {
                     boolean fresh = !Boolean.TRUE.equals(jdbc.queryForObject(
-                            "select to_regclass('payment_attempt') is not null", Boolean.class));
-                    if (!Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass('booking_cancellation') is not null", Boolean.class)))
-                        new ResourceDatabasePopulator(new ClassPathResource("fixtures/booking_p10_schema_proposal.sql")).populate(bound);
-                    if (fresh) new ResourceDatabasePopulator(
-                            new ClassPathResource("fixtures/booking_p09_schema_proposal.sql")).populate(bound);
-                    boolean aligned = Boolean.TRUE.equals(jdbc.queryForObject("""
-                            select exists(select 1 from information_schema.columns
-                                where table_schema=current_schema() and table_name='ticket' and column_name='booking_id')
-                            """, Boolean.class));
-                    if (!aligned) new ResourceDatabasePopulator(
-                            new ClassPathResource("fixtures/booking_p09_contract_upgrade.sql")).populate(bound);
+                            "select exists (select 1 from identity_account where email = ?)", Boolean.class,
+                            "pa4.passenger.one@example.invalid"));
                     if (fresh) new ResourceDatabasePopulator(new ClassPathResource("fixtures/identity_accounts.sql"),
                             new ClassPathResource("fixtures/pa5_trip_demo.sql")).populate(bound);
                     if (!Boolean.TRUE.equals(jdbc.queryForObject(

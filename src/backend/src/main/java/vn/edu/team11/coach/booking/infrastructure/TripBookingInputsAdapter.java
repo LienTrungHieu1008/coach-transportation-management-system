@@ -33,6 +33,24 @@ public class TripBookingInputsAdapter implements BookingInputs.Trips, BookingInp
     }
 
     @Override
+    public void lockForPayment(UUID tripId) {
+        try {
+            operations.lockTrip(tripId);
+        } catch (TripOperationsException failure) {
+            throw new BookingProblem("PAYMENT_UNAVAILABLE");
+        }
+    }
+
+    @Override
+    public TripStatus paymentStatus(UUID tripId) {
+        try {
+            return operations.readExistingBookingTripAfterLock(tripId, Instant.now()).status();
+        } catch (TripOperationsException failure) {
+            throw new BookingProblem("PAYMENT_UNAVAILABLE");
+        }
+    }
+
+    @Override
     public UUID lockForBooking(UUID tripId) {
         try {
             UUID vehicleId = operations.discoverAssignedVehicleId(tripId);
@@ -72,24 +90,6 @@ public class TripBookingInputsAdapter implements BookingInputs.Trips, BookingInp
                 case ESSENTIAL_DATA_INCOMPLETE -> new BookingProblem("ESSENTIAL_DATA_INCOMPLETE");
                 case TRIP_DATA_UNAVAILABLE -> new BookingProblem("BOOKING_UNAVAILABLE");
             };
-        }
-    }
-
-    @Override
-    public void lockForPayment(UUID tripId) {
-        try {
-            operations.lockTrip(tripId);
-        } catch (TripOperationsException failure) {
-            throw new BookingProblem("PAYMENT_UNAVAILABLE");
-        }
-    }
-
-    @Override
-    public TripStatus paymentStatus(UUID tripId) {
-        try {
-            return operations.readExistingBookingTripAfterLock(tripId, Instant.now()).status();
-        } catch (TripOperationsException failure) {
-            throw new BookingProblem("PAYMENT_UNAVAILABLE");
         }
     }
 

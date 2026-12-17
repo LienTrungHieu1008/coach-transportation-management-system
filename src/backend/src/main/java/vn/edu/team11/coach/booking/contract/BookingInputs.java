@@ -2,6 +2,7 @@ package vn.edu.team11.coach.booking.contract;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import vn.edu.team11.coach.trip.contract.TripSeatFacts;
@@ -19,12 +20,19 @@ public final class BookingInputs {
                 UUID toStopId, List<UUID> selectedSeatIds, Instant asOf);
     }
 
+    public interface HistoryTrips {
+        Map<JourneyKey, Journey> getHistoryFacts(List<JourneyKey> journeys);
+    }
+
+    public record JourneyKey(UUID tripId, UUID fromStopId, UUID toStopId) {}
+    public record Journey(JourneyKey key, String routeName, String fromStopName, String toStopName) {}
+
     public interface Passengers {
         Contact getContact(UUID accountId);
     }
 
     public interface PaymentTrips {
-        /** Locks Trip until commit; inactive Vehicle does not invalidate an existing hold. */
+        /** Locks Trip then Vehicle until commit; inactive Vehicle must not invalidate an existing hold. */
         void lockForPayment(UUID tripId);
         TripStatus paymentStatus(UUID tripId);
     }

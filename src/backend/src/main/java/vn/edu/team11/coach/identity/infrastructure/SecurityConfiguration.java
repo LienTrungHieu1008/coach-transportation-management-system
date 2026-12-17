@@ -78,6 +78,7 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register").anonymous()
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/staff/trips/{tripId}/status").hasRole("STAFF")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/ai/trip-recommendations").permitAll()
                         .requestMatchers("/api/v1/admin/bookings", "/api/v1/admin/bookings/**").hasRole("ADMINISTRATOR")
                         .anyRequest().authenticated())
                 .sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))

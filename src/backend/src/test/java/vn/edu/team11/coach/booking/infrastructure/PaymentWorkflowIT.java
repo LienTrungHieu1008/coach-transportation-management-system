@@ -415,6 +415,50 @@ class PaymentWorkflowIT {
         }
     }
 
+    @Test void existingHoldCanStartPaymentAfterSalesCutoff() {
+        var departure = jdbc.queryForObject(
+                "select planned_departure_time from trip_stop where trip_id=? and stop_id=?",
+                java.time.OffsetDateTime.class, TRIP, A).toInstant();
+        var cutoff = departure.minusSeconds(30 * 60);
+        time.set(cutoff.minusSeconds(30));
+        UUID b = booking();
+        time.set(cutoff.plusSeconds(1));
+        // Inactive vehicles block new sale, without invalidating a previously accepted hold.
+        jdbc.update("update vehicle set is_active=false where vehicle_id=(select vehicle_id from trip where trip_id=?)", TRIP);
+        assertThat(attempt(b).attemptId()).isNotNull();
+        assertThat(count("payment_attempt")).isEqualTo(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Departed", "Completed", "Cancelled"})
+    void tripNoLongerScheduledCannotStartPayment(String status) {
+        UUID bookingId = booking();
+        jdbc.update("update trip set status=? where trip_id=?", status, TRIP);
+
+        code(() -> attempt(bookingId), "BOOKING_NOT_PAYABLE");
+        assertThat(count("payment_attempt")).isZero();
+        assertThat(count("ticket")).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Departed", "Completed"})
+    void paymentReceivedAfterTripLeavesScheduledIsRecordedWithoutTickets(String status) {
+        UUID bookingId = booking();
+        var payment = attempt(bookingId);
+        jdbc.update("update trip set status=? where trip_id=?", status, TRIP);
+
+        var notification = callback(payment.reference(), "20003", "00", "00", 500000);
+        payments.ipn(notification);
+        payments.ipn(notification);
+
+        assertThat(count("payment_transaction")).isEqualTo(1);
+        assertThat(count("reconciliation_case")).isEqualTo(1);
+        assertThat(count("refund_request")).isEqualTo(1);
+        assertThat(count("ticket")).isZero();
+        assertThat(jdbc.queryForObject("select status from booking where booking_id=?", String.class, bookingId))
+                .isNotEqualTo("Confirmed");
+    }
+
     @Test void expiredCancelledReleasedAndCancelledTripNeverIssueTickets() {
         for (String scenario : List.of("expired", "cancelled", "released", "trip")) {
             seed(); UUID b = booking(); var a = attempt(b);
@@ -775,14 +819,13 @@ class PaymentWorkflowIT {
             when(p.returnUrl()).thenReturn(URI.create("https://merchant.example/return"));when(p.timeout()).thenReturn(Duration.ofSeconds(1));
             when(p.queryUrl()).thenReturn(URI.create("http://127.0.0.1:"+PROVIDER.getAddress().getPort()+"/query"));return new VnpayGateway(p);
         }
-        @Bean @Primary BookingInputs.PaymentTrips paymentTrips(JdbcTemplate jdbc) {
+        @Bean @Primary BookingInputs.PaymentTrips paymentTrips(TripBookingInputsAdapter adapter) {
             return new BookingInputs.PaymentTrips() {
                 public void lockForPayment(UUID trip) {
-                    UUID vehicle=jdbc.queryForObject("select vehicle_id from trip where trip_id=? for update",UUID.class,trip);
-                    jdbc.queryForObject("select vehicle_id from vehicle where vehicle_id=? for update",UUID.class,vehicle);
+                    adapter.lockForPayment(trip);
                     LOCK_HOOK.get().run();
                 }
-                public TripStatus paymentStatus(UUID trip) {STATUS_HOOK.get().run(); return TripStatus.valueOf(jdbc.queryForObject("select status from trip where trip_id=?",String.class,trip));}
+                public TripStatus paymentStatus(UUID trip) {STATUS_HOOK.get().run(); return adapter.paymentStatus(trip);}
             };
         }
     }

@@ -478,25 +478,25 @@ class BookingCancellationIT {
         catch(InterruptedException failure) { Thread.currentThread().interrupt();throw new IllegalStateException(failure); }
     }
     static class TestTrips implements BookingInputs.PaymentTrips,BookingInputs.CancellationTrips {
-        final JdbcTemplate jdbc;
+        final TripBookingInputsAdapter adapter;
         volatile Runnable afterLock=() -> {};
         volatile Runnable afterFacts=() -> {};
         volatile Runnable afterPaymentStatus=() -> {};
-        TestTrips(JdbcTemplate jdbc) { this.jdbc=jdbc; }
+        TestTrips(TripBookingInputsAdapter adapter) { this.adapter=adapter; }
         public void lockForPayment(UUID id) {
-            UUID vehicle=jdbc.queryForObject("select vehicle_id from trip where trip_id=? for update",UUID.class,id);
-            jdbc.queryForObject("select vehicle_id from vehicle where vehicle_id=? for update",UUID.class,vehicle);
+            adapter.lockForPayment(id);
         }
-        public void lockForCancellation(UUID id) { lockForPayment(id);afterLock.run(); }
-        public TripStatus paymentStatus(UUID id) { afterPaymentStatus.run();return status(id); }
-        public TripStatus status(UUID id) { return TripStatus.valueOf(jdbc.queryForObject("select status from trip where trip_id=?",String.class,id)); }
+        public void lockForCancellation(UUID id) { adapter.lockForCancellation(id);afterLock.run(); }
+        public TripStatus paymentStatus(UUID id) { afterPaymentStatus.run();return adapter.paymentStatus(id); }
+        public TripStatus status(UUID id) { return adapter.status(id); }
         public BookingInputs.CancellationFacts getCancellationFacts(UUID id,UUID stop) {
-            Instant boarding=jdbc.queryForObject("select planned_departure_time from trip_stop where trip_id=? and stop_id=?",OffsetDateTime.class,id,stop).toInstant();
-            afterFacts.run();return new BookingInputs.CancellationFacts(id,stop,boarding);
+            var facts = adapter.getCancellationFacts(id, stop);
+            afterFacts.run();
+            return facts;
         }
     }
     @TestConfiguration static class Inputs {
-        @Bean @Primary TestTrips cancellationTrips(JdbcTemplate jdbc) { return new TestTrips(jdbc); }
+        @Bean @Primary TestTrips cancellationTrips(TripBookingInputsAdapter adapter) { return new TestTrips(adapter); }
         @Bean @Primary VnpayGateway cancellationGateway() {
             var p=mock(VnpayProperties.class);when(p.configured()).thenReturn(true);when(p.tmnCode()).thenReturn("TESTCODE");when(p.hashSecret()).thenReturn(SECRET);
             when(p.paymentUrl()).thenReturn(URI.create("https://sandbox.vnpayment.vn/paymentv2/vpcpay.html"));
