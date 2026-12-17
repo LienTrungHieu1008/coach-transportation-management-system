@@ -285,6 +285,60 @@ class AiCustomerSupportIT {
                 .andExpect(jsonPath("$.suggestedUseCase").value("UC-P04"));
     }
 
+    @Test
+    void sharedQuotaCountsThreeP11AndTwoP12RequestsThenReturns429OnSixth() throws Exception {
+        SessionAndCsrf ownerSession = loginAs("p12.owner.a@example.invalid");
+
+        // Stub P11 (RECOMMEND_TRIP) and P12 (GENERAL_POLICY) responses so all 5 pass quota cleanly
+        String p11Json = "{\"language\":\"vi\",\"intent\":\"RECOMMEND_TRIP\",\"fromStopName\":\"Demo Stop A\",\"toStopName\":\"Demo Stop C\",\"boardingDate\":\"2026-11-20\"}";
+        when(llmGateway.generateText(anyString(), any(), any()))
+                .thenReturn(new LlmGenerationResult(p11Json, "gemini-flash-lite-latest", "STOP", 100L))
+                .thenReturn(new LlmGenerationResult(p11Json, "gemini-flash-lite-latest", "STOP", 100L))
+                .thenReturn(new LlmGenerationResult(p11Json, "gemini-flash-lite-latest", "STOP", 100L))
+                .thenReturn(new LlmGenerationResult(
+                        "{\"language\":\"vi\",\"category\":\"GENERAL_POLICY\",\"topic\":\"seat_hold\"}",
+                        "gemini-flash-lite-latest",
+                        "STOP",
+                        100L))
+                .thenReturn(new LlmGenerationResult(
+                        "{\"language\":\"vi\",\"category\":\"GENERAL_POLICY\",\"topic\":\"payment\"}",
+                        "gemini-flash-lite-latest",
+                        "STOP",
+                        100L));
+
+        // 3 requests to P11 (/api/v1/ai/trip-recommendations)
+        for (int i = 0; i < 3; i++) {
+            mvc.perform(post("/api/v1/ai/trip-recommendations")
+                            .cookie(ownerSession.cookie())
+                            .header("X-CSRF-TOKEN", ownerSession.csrfToken())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json.writeValueAsString(Map.of("message", "Gợi ý chuyến đi ngày 20/11/2026"))))
+                    .andExpect(status().isOk());
+        }
+
+        // 2 requests to P12 (/api/v1/ai/support) -> total 5 requests in 1-minute window
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(post("/api/v1/ai/support")
+                            .cookie(ownerSession.cookie())
+                            .header("X-CSRF-TOKEN", ownerSession.csrfToken())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json.writeValueAsString(Map.of("message", "Chính sách giữ ghế và thanh toán?"))))
+                    .andExpect(status().isOk());
+        }
+
+        // 6th request within the same 1-minute window -> 429 AI_LIMIT_REACHED
+        mvc.perform(post("/api/v1/ai/support")
+                        .cookie(ownerSession.cookie())
+                        .header("X-CSRF-TOKEN", ownerSession.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("message", "Hỏi thêm lượt thứ 6"))))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"))
+                .andExpect(jsonPath("$.code").value("AI_LIMIT_REACHED"))
+                .andExpect(jsonPath("$.reason").value("LIMIT_REACHED"))
+                .andExpect(jsonPath("$.retryAfterSeconds").isNumber());
+    }
+
     private BookingHoldService.Creation createRealBooking(UUID accountId, int seatCount) {
         List<UUID> seats = jdbc.queryForList(
                 "SELECT physical_seat_id FROM physical_seat WHERE physical_seat_id NOT IN (SELECT physical_seat_id FROM booking_seat) ORDER BY physical_seat_id LIMIT ?",
