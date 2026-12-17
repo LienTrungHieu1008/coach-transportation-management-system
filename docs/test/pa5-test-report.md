@@ -1,6 +1,6 @@
 # PA5 — Báo cáo kiểm thử và minh chứng (CTMS-35)
 
-**Người lập:** Đinh Đức Hiếu · **Ngày chạy/lập:** 16/12/2026 · **Phiên bản:** 0.3 (thêm lượt chạy trên `main` `02d525e`; cập nhật trạng thái merge 17/12)
+**Người lập:** Đinh Đức Hiếu · **Ngày chạy/lập:** 16/12/2026 · **Phiên bản:** 0.4 (18/12: S02/S03/C01 trên nhánh #27 tách khỏi lượt `main`; dẫn lượt 2–3 ở #61; #35, #47 đã merge)
 
 Báo cáo tổng hợp kết quả **đã thực thi thật** cho CTMS-32 (hồi quy P04/P05/P07), CTMS-33 (Katalon), các ca
 seed PA5 của CTMS-21 sau merge, và S02/S03 (CTMS-30/31). Bộ 70 ca PA5 và bảng theo dõi theo từng ca nằm ở
@@ -28,10 +28,13 @@ một lần này và được khôi phục ngay sau ca. Minh chứng từng requ
 | Hồi quy 30 ca PA4 (P04/P05/P07) | CTMS-32 | 26 Pass runtime · 3 Pass bằng test tự động (như PA4) · 1 Not Run runtime · 0 Fail |
 | 15 ca seed PA5 của PR #24, chạy lại trên `main` | CTMS-21/32 | 11 Pass · 4 không chạy lại (lý do ở mục 4) · 0 Fail |
 | Katalon P04/P07 trên `main` | CTMS-33 | 5/5 Passed (41,9 s) |
-| S02/S03/C01 | CTMS-30/31 | **Test tự động** trên integration #56: unit 474/474, IT 537/537 (`StaffCheckInPostgresIT` 7/7). **Chạy tay** Not Run: P09 (#39) đã merge 17/12; còn chờ đưa adapter vào #27 và merge #27 |
+| S02/S03/C01 — **trên nhánh PR #27** (chưa phải `main`) | CTMS-30/31 | Adapter PostgreSQL đã vào #27 ngày 17/12. QA HTTP 10 ca trên nhánh #27 (`9a67e8c`): **7 Pass, 3 Pass (một phần)**, 0 Fail. Test tự động: xem mục 6 |
+| S02/S03/C01 — **trên `main`** | CTMS-30/31 | Chưa chạy. Sẽ chạy lại 10 ca sau khi #27 merge; đến lúc đó bảng theo dõi vẫn ghi Blocked |
 | Ca TC5 của UC đã merge (P01–P03, P07-02, P08, A01, A02), chạy trên `main` `02d525e` | CTMS-34 | 22/22 Pass (chi tiết ở PR #26, `docs/test/evidence/pa5-tc5-main/`) |
 | Hồi quy + ca seed PA5 chạy lại trên `main` `02d525e` (sau khi #54 merge) | CTMS-32 | 41/41 kiểm tra Pass. Kết quả lượt này: [`evidence/pa5-tc5-main/regression-results.json`](evidence/pa5-tc5-main/regression-results.json), log [`regression-run-log.txt`](evidence/pa5-tc5-main/regression-run-log.txt) (vào `main` qua #26). Minh chứng lượt `1b72532` giữ riêng ở [`evidence/pa5-regression-main/`](evidence/pa5-regression-main/) |
-| Bảng 70 ca PA5 | CTMS-34 | 15 Pass · 17 Pass (API) · 38 Blocked (UC chưa merge, ghi rõ PR) · 0 Fail · 0 Not Run |
+| Bảng 70 ca PA5 — lượt 1, `main` `02d525e` (16/12) | CTMS-34 | 15 Pass · 17 Pass (API) · 38 Blocked (UC chưa merge, ghi rõ PR) · 0 Fail · 0 Not Run |
+| Bảng 70 ca PA5 — lượt 2, `main` `4a5a067` (17/12), PR #61 | CTMS-34 | 16 ca P06, P09, P10, P11-03, S04, A03: 11 ca đạt trong phạm vi đã chạy (6 Pass + 5 Pass (API)), 5 Pass (một phần). Sau lượt 2: 22 Blocked |
+| Bảng 70 ca PA5 — lượt 3, `main` `f2850f9` (18/12), PR #61 | CTMS-34 | 5 ca S01, P12-02, P12-04: 3 Pass, 1 Pass (API), 1 Pass (một phần). P12-01/03 vẫn Blocked (không có `GEMINI_API_KEY`). Sau lượt 3: 70 ca = 24 Pass · 23 Pass (API) · 6 Pass (một phần) · 17 Blocked · 0 Fail |
 | Lỗi mới | CTMS-34 | Không phát hiện lỗi mới; chưa mở ticket `[BUG]` |
 
 ## 3. CTMS-32 — hồi quy PA4 trên `main` `1b72532`
@@ -88,27 +91,49 @@ và ảnh Log Viewer. Lượt đầu 01/12 trên `f0252e6` cũng 5/5 (PR #28).
 
 ## 6. S02/S03/C01 (CTMS-30/31)
 
-Trạng thái merge: Trip read contract #54 vào `main` ngày 16/12; P09 #39 vào `main` ngày 17/12. Tầng đọc/ghi PostgreSQL
-của S02/S03 hiện ở integration Draft **#56** (#27 + `main`), chưa nằm trong #27.
+Trạng thái merge: Trip read contract #54 vào `main` ngày 16/12; P09 #39 vào `main` ngày 17/12. Ngày 17/12 adapter
+PostgreSQL của S02/S03 được gộp từ Draft #56 vào **PR #27**, kèm `main`. #27 **chưa merge**, nên mọi kết quả dưới đây
+là trên nhánh #27, chưa phải trên `main`.
 
-**Kết quả test tự động** (không thay cho chạy tay). `clean verify` trên #56 ngày 16/12, sau khi đồng bộ `main` có #54
-(head `b136d12`): Surefire 474/474, Failsafe 537/537. `StaffCheckInPostgresIT` 7/7 trên PostgreSQL thật:
+**Kết quả chạy trên nhánh #27** (QA HTTP, 17/12, head `9a67e8c`, stack Compose dùng một lần):
 
-- Đăng nhập Staff thật: tra cứu, kiểm tra điều kiện, check-in `200`; vé cùng Booking vẫn Valid; check-in lại 409;
-  sai điểm lên 422; phiên Staff hết hạn 401.
-- S02 sắp theo giờ vận hành hiện tại; đổi lịch chuyến làm đổi thứ tự, snapshot Booking giữ nguyên.
-- Check-in đồng thời cùng vé: 1 thành công, 1 `ALREADY_CHECKED_IN`, 1 audit.
-- Hủy vé giữ khóa Trip trước: check-in chờ rồi `TICKET_NOT_VALID`; check-in trước thì bên hủy thấy `CheckedIn`.
-- Ghi audit lỗi: rollback cả cập nhật vé. Trip Departed: Stop đầu bị chặn, Stop giữa được.
+- Vé do code P09 thật phát sau IPN ký HMAC giả lập. Staff đăng nhập thật.
+- 10 ca TC5-S02-01…04, TC5-S03-01…05, TC5-C01-01: **7 Pass, 3 Pass (một phần)**, 0 Fail.
+  - S02-02, S02-04: chưa có giao diện S02.
+  - S03-02: "Booking Pending có vé" và "Trip Cancelled còn vé Valid" không tạo được bằng luồng thật, mới có unit test.
+- Phát hiện về hợp đồng: phiên Staff hết hạn giữa lúc xem và lúc lưu thì POST đầu nhận `403 CSRF_INVALID`. `httpClient`
+  dùng chung lấy token mới rồi gửi lại, lần đó nhận `401`. Đã ghi vào hợp đồng #27 mục 3 và nêu để Trung Hiếu quyết.
+- Minh chứng trên nhánh #27: `docs/test/evidence/pa5-s02-s03-pr27/`.
 
-**Kết quả chạy tay:** TC5-S02-01…04, TC5-S03-01…05, TC5-C01-01 vẫn **Not Run**. P09 đã có trên `main`; còn chờ đưa adapter vào #27, merge #27, rồi chạy bằng vé phát thật từ P09.
+**Kết quả test tự động trên nhánh #27:**
+
+- Head `9a67e8c`: Surefire 532/532, Failsafe 625/625, `StaffCheckInPostgresIT` 7/7.
+- 18/12, theo review #27 của Phương và Trung Hiếu, thêm `StaffCheckInCancellationRaceIT` (5 ca). Vé đều phát qua P09.
+  - S03 tranh khóa với P10 và S04 thật, cả hai thứ tự:
+    - Hủy trước thì check-in bị từ chối, không thêm audit.
+    - Check-in trước thì P10 từ chối khách tự hủy.
+    - Check-in trước rồi S04 hủy chuyến: vẫn hủy theo nghiệp vụ và giữ audit check-in.
+  - S02 sau khi dời giờ Trip: sắp theo giờ mới trước giới hạn, snapshot Booking giữ giờ cũ.
+- Head `8ce3499` (thêm `main` `f2850f9`): Surefire 557/557, Failsafe 655/655, BUILD SUCCESS.
+
+**Kết quả chạy trên `main`:** chưa chạy. Sau khi #27 merge, Đức Hiếu chạy lại 10 ca trên `main` và cập nhật bảng theo
+dõi (CTMS-34). Đến lúc đó 10 ca này vẫn là Blocked trong bảng.
 
 ## 7. Rủi ro và việc còn lại
 
-1. **S02/S03 chưa có trên `main`:** #54 (16/12) và #39 (17/12) đã merge; việc còn lại là đưa adapter từ #56 vào #27,
-   review và merge #27 (Đức Hiếu; maintainer Trung Hiếu).
-2. **Ca Blocked (38) tại lượt `02d525e`:** P06 (#40), P09 (#39), P10 (#41), P11 (#45), P12 (#47), S01 (#35), S02/S03/C01
-   (#27/#56), S04 (#52), A03 (#55), A04 (Draft PR #59). Đến 17/12, #39, #40, #41, #45, #52, #55 đã merge, nên các ca P06,
-   P09, P10, P11, S04, A03 chạy được và sẽ cập nhật ở lượt tiếp theo. Còn chờ: S01 #35, P12 #47, A04 #59, S02/S03 #27.
-3. **Chưa chạy runtime:** TC-P07-09 (đo chu kỳ làm mới), P07-TC-03 PA5 (đúng mốc 22:00), biến thể xóa ghế của TC-P07-07.
-4. Bản này chưa chạy lại toàn bộ trên commit khóa bản demo (CTMS-15). Khi Trung Hiếu khóa bản, chạy lại runner và Katalon.
+1. **S02/S03 chưa có trên `main`:** adapter đã vào #27 ngày 17/12. Việc còn lại: review và merge #27 (maintainer
+   Trung Hiếu), rồi Đức Hiếu chạy lại 10 ca S02/S03/C01 trên `main` và cập nhật bảng theo dõi. Sau đó đóng Draft #56.
+2. **Ca Blocked:** lượt 1 (`02d525e`) có 38 ca Blocked, gồm P06 (#40), P09 (#39), P10 (#41), P11 (#45), P12 (#47),
+   S01 (#35), S02/S03/C01 (#27), S04 (#52), A03 (#55), A04 (Draft PR #59).
+   - #39, #40, #41, #45, #52, #55 merge ngày 17/12, nên lượt 2 (#61, `4a5a067`) chạy được P06, P09, P10, P11-03, S04, A03.
+     Còn 22 Blocked.
+   - #35 (S01) và #47 (P12) merge ngày 17/12, nên lượt 3 (#61, `f2850f9`) chạy S01-01…03, P12-02, P12-04. Còn 17 Blocked.
+   - Trạng thái từng ca lấy theo kết quả thực tế trong bảng theo dõi, không suy ra từ việc PR đã merge.
+   - 17 ca còn Blocked:
+     - S02/S03/C01 (10 ca), chờ #27 merge.
+     - A04 (3 ca), chờ #59.
+     - P11-01/02 và P12-01/03 (4 ca), cần `GEMINI_API_KEY` cho môi trường QA.
+3. **Pass (một phần):** 6 ca còn phần ghi **Chưa chạy** trong bảng theo dõi: P06-03, P10-02, P11-03, A03-02, A03-03, S01-01.
+   Chưa tính là hoàn tất.
+4. **Chưa chạy runtime:** TC-P07-09 (đo chu kỳ làm mới), P07-TC-03 PA5 (đúng mốc 22:00), biến thể xóa ghế của TC-P07-07.
+5. Bản này chưa chạy lại toàn bộ trên commit khóa bản demo (CTMS-15). Khi Trung Hiếu khóa bản, chạy lại runner và Katalon.
