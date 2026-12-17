@@ -268,7 +268,15 @@ class PostgresTripSearchRepositoryIT {
     }
 
     private void copyTrip(UUID id) {
-        jdbc.update("INSERT INTO trip SELECT ?, route_id, schedule_id, vehicle_id, departure_date, status FROM trip WHERE trip_id = ?", id, DAY);
+        UUID scheduleId = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO schedule (schedule_id, route_id, operating_days, first_stop_departure_time)
+                SELECT ?, route_id, operating_days, first_stop_departure_time
+                FROM schedule WHERE schedule_id = (SELECT schedule_id FROM trip WHERE trip_id = ?)
+                """, scheduleId, DAY);
+        jdbc.update("INSERT INTO trip (trip_id, route_id, schedule_id, vehicle_id, departure_date, status) "
+                + "SELECT ?, route_id, ?, vehicle_id, departure_date, status FROM trip WHERE trip_id = ?",
+                id, scheduleId, DAY);
         jdbc.update("INSERT INTO trip_stop SELECT ?, route_id, stop_id, planned_arrival_time, planned_departure_time FROM trip_stop WHERE trip_id = ?", id, DAY);
         jdbc.update("INSERT INTO leg_fare SELECT ?, from_stop_id, to_stop_id, fare_amount_vnd FROM leg_fare WHERE trip_id = ?", id, DAY);
     }

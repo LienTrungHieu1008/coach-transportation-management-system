@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
+import { vietnamToday } from './features/staff/upcomingDepartures/upcomingDeparturesApi'
 import { availability, details, page, response, stops, trip } from './test/journeyFixtures'
 
 const fetcher = vi.fn()
@@ -58,6 +59,333 @@ describe('public journey connected to API', () => {
     await screen.findByText('403')
     expect(fetcher.mock.calls.some(c => String(c[0]).includes('/api/v1/admin/routes'))).toBe(false)
   })
+  it('opens S01 from the Staff navigation', async () => {
+    const base = fetcher.getMockImplementation()!
+    fetcher.mockImplementation(async (input: string) => {
+      if (input.includes('/api/v1/auth/session')) {
+        return response({ accountId: 'staff', fullName: 'Test Staff', role: 'STAFF' })
+      }
+      if (input.includes('/api/v1/staff/upcoming-departures')) {
+        return response({
+          items: [],
+          filters: { fromDate: '2026-11-20', toDate: '2026-11-20', routeId: null, status: null },
+          serverTime: details.serverTime,
+        })
+      }
+      return base(input)
+    })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Chuyến sắp khởi hành' }))
+    await screen.findByRole('heading', { name: 'Chuyến sắp khởi hành' })
+    expect(window.location.hash).toBe('#staff-departures')
+    await waitFor(() => {
+      expect(fetcher.mock.calls.some(([input]) => String(input).includes('/api/v1/staff/upcoming-departures'))).toBe(true)
+    })
+  })
+
+  it('blocks a Passenger from opening S01 directly', async () => {
+    const base = fetcher.getMockImplementation()!
+    fetcher.mockImplementation(async (input: string) =>
+      input.includes('/api/v1/auth/session')
+        ? response({ accountId: 'passenger', fullName: 'Test Passenger', role: 'PASSENGER' })
+        : base(input))
+    window.history.replaceState(null, '', '/#staff-departures')
+    render(<App />)
+    await screen.findByText('403')
+    expect(screen.queryByRole('button', { name: 'Chuyến sắp khởi hành' })).toBeNull()
+    expect(fetcher.mock.calls.some(([input]) => String(input).includes('/api/v1/staff/upcoming-departures'))).toBe(false)
+  })
+
+  it('blocks an Administrator from opening S01 directly', async () => {
+    const base = fetcher.getMockImplementation()!
+    fetcher.mockImplementation(async (input: string) =>
+      input.includes('/api/v1/auth/session')
+        ? response({ accountId: 'admin', fullName: 'Administrator', role: 'ADMINISTRATOR' })
+        : base(input))
+    window.history.replaceState(null, '', '/#staff-departures')
+    render(<App />)
+    await screen.findByText('403')
+    expect(screen.queryByRole('button', { name: 'Chuyến sắp khởi hành' })).toBeNull()
+    expect(fetcher.mock.calls.some(([input]) => String(input).includes('/api/v1/staff/upcoming-departures'))).toBe(false)
+  })
+
+  it('blocks anonymous access to S01 and preserves staff-departures returnTo', async () => {
+    window.history.replaceState(null, '', '/#staff-departures')
+    render(<App />)
+    await screen.findByText('401')
+    expect(fetcher.mock.calls.some(([input]) => String(input).includes('/api/v1/staff/upcoming-departures'))).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập để tiếp tục' }))
+    expect(window.location.hash).toBe('#login')
+    expect(screen.getByText(/Sau khi đăng nhập, bạn sẽ quay lại màn hình/).textContent).toContain('Chuyến sắp khởi hành')
+  })
+
+  it('syncs shared session to login with returnTo and clears S01 data on mid-session 401', async () => {
+    const today = vietnamToday()
+    const base = fetcher.getMockImplementation()!
+    let authenticated = true
+    let departuresCall = 0
+    fetcher.mockImplementation(async (input: string) => {
+      if (input.includes('/api/v1/auth/session')) {
+        return authenticated
+          ? response({ accountId: 'staff', fullName: 'Test Staff', role: 'STAFF' })
+          : response({ code: 'UNAUTHENTICATED', message: 'Expired', fieldErrors: [] }, 401)
+      }
+      if (input.includes('/api/v1/staff/upcoming-departures')) {
+        departuresCall += 1
+        if (departuresCall === 1) {
+          return response({
+            items: [{
+              tripId: '11111111-1111-4111-8111-111111111111',
+              tripCode: null,
+              route: { routeId: '44444444-4444-4444-8444-444444444444', routeCode: 'DEMO-ABC', routeName: 'Sài Gòn – Đà Lạt' },
+              firstStopDepartureTime: '2026-11-20T02:00:00Z',
+              vehicle: { vehicleId: '66666666-6666-4666-8666-666666666666', vehicleCode: 'BUS-01', licensePlate: '47B-123.45' },
+              status: 'Scheduled',
+              confirmedIssuedTicketCount: null,
+              checkedInTicketCount: null,
+              ticketStatisticsAvailable: false,
+            }],
+            filters: { fromDate: today, toDate: today, routeId: null, status: null },
+            serverTime: details.serverTime,
+          })
+        }
+        return response({ code: 'UNAUTHENTICATED', message: 'Expired', fieldErrors: [] }, 401)
+      }
+      return base(input)
+    })
+
+    window.history.replaceState(null, '', '/#staff-departures')
+    render(<App />)
+    await screen.findByText('Sài Gòn – Đà Lạt')
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn chuyến' }))
+    expect(screen.getByText('Đã chọn Trip ID: 11111111-1111-4111-8111-111111111111')).toBeTruthy()
+
+    authenticated = false
+    fireEvent.click(screen.getByRole('button', { name: 'Làm mới' }))
+    await screen.findByText('401')
+    expect(screen.queryByText('Sài Gòn – Đà Lạt')).toBeNull()
+    expect(screen.queryByText(/Test Staff/)).toBeNull()
+    expect(screen.getByText(/Phiên đăng nhập đã hết hạn/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập để tiếp tục' }))
+    expect(window.location.hash).toBe('#login')
+    expect(screen.getByText(/Sau khi đăng nhập, bạn sẽ quay lại màn hình/).textContent).toContain('Chuyến sắp khởi hành')
+  })
+
+  it('keeps S01 on 403 without remount loop or logout when session is still STAFF', async () => {
+    const today = vietnamToday()
+    const base = fetcher.getMockImplementation()!
+    let departuresCall = 0
+    let sessionCalls = 0
+    fetcher.mockImplementation(async (input: string) => {
+      if (input.includes('/api/v1/auth/session')) {
+        sessionCalls += 1
+        return response({ accountId: 'staff', fullName: 'Test Staff', role: 'STAFF' })
+      }
+      if (input.includes('/api/v1/staff/upcoming-departures')) {
+        departuresCall += 1
+        if (departuresCall === 1) {
+          return response({
+            items: [{
+              tripId: '11111111-1111-4111-8111-111111111111',
+              tripCode: null,
+              route: { routeId: '44444444-4444-4444-8444-444444444444', routeCode: 'DEMO-ABC', routeName: 'Sài Gòn – Đà Lạt' },
+              firstStopDepartureTime: '2026-11-20T02:00:00Z',
+              vehicle: { vehicleId: '66666666-6666-4666-8666-666666666666', vehicleCode: 'BUS-01', licensePlate: '47B-123.45' },
+              status: 'Scheduled',
+              confirmedIssuedTicketCount: null,
+              checkedInTicketCount: null,
+              ticketStatisticsAvailable: false,
+            }],
+            filters: { fromDate: today, toDate: today, routeId: null, status: null },
+            serverTime: details.serverTime,
+          })
+        }
+        return response({ code: 'ACCESS_DENIED', message: 'Forbidden', fieldErrors: [] }, 403)
+      }
+      return base(input)
+    })
+
+    window.history.replaceState(null, '', '/#staff-departures')
+    render(<App />)
+    await screen.findByText('Sài Gòn – Đà Lạt')
+    const initialSessionCalls = sessionCalls
+
+    fireEvent.click(screen.getByRole('button', { name: 'Làm mới' }))
+    await screen.findByText('Tài khoản không có quyền Staff')
+    await waitFor(() => expect(sessionCalls).toBe(initialSessionCalls + 1))
+    expect(departuresCall).toBe(2)
+    expect(screen.queryByText('Sài Gòn – Đà Lạt')).toBeNull()
+    expect(screen.queryByText(/Phiên đăng nhập đã hết hạn/)).toBeNull()
+    expect(fetcher.mock.calls.some(([input]) => String(input).includes('/api/v1/auth/logout'))).toBe(false)
+  })
+
+  it('does not treat 503 during 403 session sync as session expiry or logout', async () => {
+    const today = vietnamToday()
+    const base = fetcher.getMockImplementation()!
+    let sessionBroken = false
+    let departuresCall = 0
+    fetcher.mockImplementation(async (input: string) => {
+      if (input.includes('/api/v1/auth/session')) {
+        return sessionBroken
+          ? response({ code: 'UNAVAILABLE', message: 'Session store down', fieldErrors: [] }, 503)
+          : response({ accountId: 'staff', fullName: 'Test Staff', role: 'STAFF' })
+      }
+      if (input.includes('/api/v1/staff/upcoming-departures')) {
+        departuresCall += 1
+        if (departuresCall === 1) {
+          return response({
+            items: [{
+              tripId: '11111111-1111-4111-8111-111111111111',
+              tripCode: null,
+              route: { routeId: '44444444-4444-4444-8444-444444444444', routeCode: 'DEMO-ABC', routeName: 'Sài Gòn – Đà Lạt' },
+              firstStopDepartureTime: '2026-11-20T02:00:00Z',
+              vehicle: { vehicleId: '66666666-6666-4666-8666-666666666666', vehicleCode: 'BUS-01', licensePlate: '47B-123.45' },
+              status: 'Scheduled',
+              confirmedIssuedTicketCount: null,
+              checkedInTicketCount: null,
+              ticketStatisticsAvailable: false,
+            }],
+            filters: { fromDate: today, toDate: today, routeId: null, status: null },
+            serverTime: details.serverTime,
+          })
+        }
+        return response({ code: 'ACCESS_DENIED', message: 'Forbidden', fieldErrors: [] }, 403)
+      }
+      return base(input)
+    })
+
+    window.history.replaceState(null, '', '/#staff-departures')
+    render(<App />)
+    await screen.findByText('Sài Gòn – Đà Lạt')
+
+    sessionBroken = true
+    fireEvent.click(screen.getByRole('button', { name: 'Làm mới' }))
+    await screen.findByText('Tài khoản không có quyền Staff')
+    expect(screen.queryByText(/Phiên đăng nhập đã hết hạn/)).toBeNull()
+    expect(screen.getByText(/Test Staff/)).toBeTruthy()
+    expect(fetcher.mock.calls.some(([input]) => String(input).includes('/api/v1/auth/logout'))).toBe(false)
+  })
+
+  it('does not force login when user navigates away before a pending S01 request fails', async () => {
+    const base = fetcher.getMockImplementation()!
+    let resolveDepartures: ((res: ReturnType<typeof response>) => void) | undefined
+    fetcher.mockImplementation(async (input: string) => {
+      if (input.includes('/api/v1/auth/session')) {
+        return response({ accountId: 'staff', fullName: 'Test Staff', role: 'STAFF' })
+      }
+      if (input.includes('/api/v1/staff/upcoming-departures')) {
+        return new Promise<ReturnType<typeof response>>(resolve => { resolveDepartures = resolve })
+      }
+      return base(input)
+    })
+
+    window.history.replaceState(null, '', '/#staff-departures')
+    render(<App />)
+    await waitFor(() => expect(resolveDepartures).toBeDefined())
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tìm chuyến' }))
+    expect(window.location.hash).toBe('#home')
+    resolveDepartures?.(response({ code: 'UNAUTHENTICATED', message: 'Expired', fieldErrors: [] }, 401))
+    await waitFor(() => expect(window.location.hash).toBe('#home'))
+  })
+
+  it('ignores stale 401 from a previous session after logout and new Staff login', async () => {
+    const today = vietnamToday()
+    const base = fetcher.getMockImplementation()!
+    let currentUser = { accountId: 'staff-1', fullName: 'Staff One', role: 'STAFF' }
+    let resolveStale401: ((res: ReturnType<typeof response>) => void) | undefined
+    let departuresCall = 0
+    fetcher.mockImplementation(async (input: string) => {
+      if (input.includes('/api/v1/auth/session')) {
+        return response(currentUser)
+      }
+      if (input.includes('/api/session/csrf')) {
+        return response({ headerName: 'X-CSRF-TOKEN', token: 'csrf-token' })
+      }
+      if (input.includes('/api/v1/auth/logout')) {
+        return new Response(null, { status: 204 })
+      }
+      if (input.includes('/api/v1/auth/login')) {
+        currentUser = { accountId: 'staff-2', fullName: 'Staff Two', role: 'STAFF' }
+        return response(currentUser)
+      }
+      if (input.includes('/api/v1/staff/upcoming-departures')) {
+        departuresCall += 1
+        if (departuresCall === 1) {
+          return new Promise<ReturnType<typeof response>>(resolve => { resolveStale401 = resolve })
+        }
+        return response({
+          items: [],
+          filters: { fromDate: today, toDate: today, routeId: null, status: null },
+          serverTime: details.serverTime,
+        })
+      }
+      return base(input)
+    })
+
+    window.history.replaceState(null, '', '/#staff-departures')
+    render(<App />)
+    await waitFor(() => expect(resolveStale401).toBeDefined())
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }))
+    await screen.findByText(/Bạn đã đăng xuất khỏi hệ thống/)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }))
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'staff2@example.com' } })
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'secret123' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }))
+    await screen.findByText(/Staff Two/)
+
+    resolveStale401?.(response({ code: 'UNAUTHENTICATED', message: 'Old session expired', fieldErrors: [] }, 401))
+    await waitFor(() => expect(screen.getByText(/Staff Two/)).toBeTruthy())
+    expect(screen.queryByText(/Phiên đăng nhập đã hết hạn/)).toBeNull()
+  })
+
+  it('syncs shared role on mid-session 403 without logging out or marking session expired', async () => {
+    const today = vietnamToday()
+    const base = fetcher.getMockImplementation()!
+    let role: 'STAFF' | 'PASSENGER' = 'STAFF'
+    let departuresCall = 0
+    fetcher.mockImplementation(async (input: string) => {
+      if (input.includes('/api/v1/auth/session')) {
+        return response({ accountId: 'staff', fullName: 'Test Staff', role })
+      }
+      if (input.includes('/api/v1/staff/upcoming-departures')) {
+        departuresCall += 1
+        if (departuresCall === 1) {
+          return response({
+            items: [{
+              tripId: '11111111-1111-4111-8111-111111111111',
+              tripCode: null,
+              route: { routeId: '44444444-4444-4444-8444-444444444444', routeCode: 'DEMO-ABC', routeName: 'Sài Gòn – Đà Lạt' },
+              firstStopDepartureTime: '2026-11-20T02:00:00Z',
+              vehicle: { vehicleId: '66666666-6666-4666-8666-666666666666', vehicleCode: 'BUS-01', licensePlate: '47B-123.45' },
+              status: 'Scheduled',
+              confirmedIssuedTicketCount: null,
+              checkedInTicketCount: null,
+              ticketStatisticsAvailable: false,
+            }],
+            filters: { fromDate: today, toDate: today, routeId: null, status: null },
+            serverTime: details.serverTime,
+          })
+        }
+        return response({ code: 'ACCESS_DENIED', message: 'Forbidden', fieldErrors: [] }, 403)
+      }
+      return base(input)
+    })
+
+    window.history.replaceState(null, '', '/#staff-departures')
+    render(<App />)
+    await screen.findByText('Sài Gòn – Đà Lạt')
+
+    role = 'PASSENGER'
+    fireEvent.click(screen.getByRole('button', { name: 'Làm mới' }))
+    await screen.findByText('403')
+    expect(screen.queryByText('Sài Gòn – Đà Lạt')).toBeNull()
+    expect(screen.queryByText(/Phiên đăng nhập đã hết hạn/)).toBeNull()
+    expect(fetcher.mock.calls.some(([input]) => String(input).includes('/api/v1/auth/logout'))).toBe(false)
+  })
+
   it('opens A02 from shared Administrator navigation', async () => {
     const base = fetcher.getMockImplementation()!
     fetcher.mockImplementation(async (input: string) => {
@@ -74,13 +402,15 @@ describe('public journey connected to API', () => {
   })
   it('keeps the existing Administrator dashboard entry', async () => {
     const base = fetcher.getMockImplementation()!
-    fetcher.mockImplementation(async (input: string) =>
-      input.includes('/api/v1/auth/session')
-        ? response({ accountId: 'admin', fullName: 'Administrator', role: 'ADMINISTRATOR' })
-        : base(input))
+    fetcher.mockImplementation(async (input: string) => {
+      if (input.includes('/api/v1/auth/session'))
+        return response({ accountId: 'admin', fullName: 'Administrator', role: 'ADMINISTRATOR' })
+      if (input.includes('/api/v1/admin/')) return response([])
+      return base(input)
+    })
     window.history.replaceState(null, '', '/#admin-dashboard')
     render(<App />)
-    await screen.findByText('admin-dashboard')
+    await screen.findByRole('heading', { name: 'Quản lý lịch và chuyến' })
     expect(window.location.hash).toBe('#admin-dashboard')
   })
   it.each(['login', 'register'])('keeps the %s route available anonymously', async route => {

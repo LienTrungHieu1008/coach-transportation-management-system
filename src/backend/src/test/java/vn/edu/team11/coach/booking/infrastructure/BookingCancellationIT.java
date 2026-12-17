@@ -53,6 +53,10 @@ import vn.edu.team11.coach.booking.contract.BookingQueryPort;
 import vn.edu.team11.coach.booking.domain.BookingProblem;
 import vn.edu.team11.coach.booking.domain.BookingSelection;
 import vn.edu.team11.coach.booking.domain.BookingStatus;
+import vn.edu.team11.coach.trip.application.A03Failure;
+import vn.edu.team11.coach.trip.application.A03ManagementService;
+import vn.edu.team11.coach.trip.contract.BookingTripGuardPort;
+import vn.edu.team11.coach.trip.contract.TripOperationsPort;
 import vn.edu.team11.coach.trip.contract.TripStatus;
 
 import static org.assertj.core.api.Assertions.*;
@@ -87,6 +91,9 @@ class BookingCancellationIT {
     @Autowired BookingCancellationService cancellations;
     @Autowired BookingOperationsPort operations;
     @Autowired BookingExpiryService expiry;
+    @Autowired A03ManagementService tripManagement;
+    @Autowired BookingTripGuardPort tripGuard;
+    @Autowired TripOperationsPort tripOperations;
     @Autowired BookingQueryPort counts;
     @Autowired PlatformTransactionManager transactions;
     @Autowired BookingHoldIT.Hooks hooks;
@@ -313,6 +320,33 @@ class BookingCancellationIT {
         assertThat(jdbc.queryForObject("select count(*) from seat_allocation where released_at is null",Long.class)).isZero();
         assertThat(count("refund_request")).isZero();assertThat(count("booking_cancellation")).isEqualTo(1);
     }
+    @Test void a03ReadsRealBookingProtectionAndRejectsDeletingReferencedTrip() {
+        UUID bookingId = booking();
+        var tx = new TransactionTemplate(transactions);
+        Instant expiresAt = jdbc.queryForObject(
+                "select expires_at from seat_allocation where booking_id=? limit 1",
+                OffsetDateTime.class, bookingId).toInstant();
+
+        tx.executeWithoutResult(status -> {
+            tripOperations.lockTrip(TRIP);
+            assertThat(tripGuard.getProtectedAllocations(TRIP, expiresAt.minusSeconds(1)))
+                    .isEqualTo(new BookingTripGuardPort.ProtectedAllocationFacts(true, true, 0, 1));
+            assertThat(tripGuard.getProtectedAllocations(TRIP, expiresAt))
+                    .isEqualTo(new BookingTripGuardPort.ProtectedAllocationFacts(true, false, 0, 0));
+        });
+
+        pay(bookingId);
+        tx.executeWithoutResult(status -> {
+            tripOperations.lockTrip(TRIP);
+            assertThat(tripGuard.getProtectedAllocations(TRIP, expiresAt))
+                    .isEqualTo(new BookingTripGuardPort.ProtectedAllocationFacts(true, true, 1, 0));
+        });
+        assertThatThrownBy(() -> tripManagement.deleteTrip(TRIP))
+                .isInstanceOf(A03Failure.class).extracting("code").isEqualTo("TRIP_HAS_BOOKING_HISTORY");
+        assertThat(jdbc.queryForObject("select count(*) from trip where trip_id=?", Long.class, TRIP))
+                .isEqualTo(1);
+    }
+
     @Test void confirmedCancellationRefundsFareAndRemovesTicketsFromS01Counts() {
         UUID b=booking();pay(b);
         var result=cancel(b);

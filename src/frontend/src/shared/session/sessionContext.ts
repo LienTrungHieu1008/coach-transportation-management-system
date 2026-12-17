@@ -9,6 +9,7 @@ export type SessionContextValue = {
   clearNotice: () => void
   setNotice: (notice: SessionNotice | null) => void
   refreshSession: () => Promise<SessionUser | null>
+  syncSession: () => Promise<SessionUser | null>
   login: (credentials: LoginCredentials) => Promise<SessionUser>
   logout: () => Promise<void>
   hasRole: (...roles: UserRole[]) => boolean

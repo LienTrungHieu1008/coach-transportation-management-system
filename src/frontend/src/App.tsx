@@ -1,7 +1,8 @@
 import { AdminBookingPage } from './features/admin/AdminBookingPage'
 import { useEffect, useRef, useState } from 'react'
+import { AdminScheduleTripPage } from './features/admin/AdminScheduleTripPage'
 import { AdminRouteStopPage } from './features/admin/AdminRouteStopPage'
-import { AiTripAssistantPage } from './features/ai/AiTripAssistantPage'
+import { AiAssistantHubPage } from './features/ai/AiAssistantHubPage'
 import { AuthSlotPage } from './features/auth/AuthSlotPage'
 import { RegistrationPage } from './features/auth/RegistrationPage'
 import { StaffTripStatusPage } from './features/staff/StaffTripStatusPage'
@@ -17,6 +18,7 @@ import { useBookingDraft } from './shared/booking/bookingDraftContext'
 import type { SelectedSeatDraft } from './shared/booking/bookingHandoffTypes'
 import { NavigationProvider } from './shared/navigation/NavigationProvider'
 import { useNavigation } from './shared/navigation/navigationContext'
+import { UpcomingDeparturesPage } from './features/staff/upcomingDepartures/UpcomingDeparturesPage'
 import { RouteGuard } from './shared/navigation/RouteGuard'
 import { SessionProvider } from './shared/session/SessionProvider'
 import { useSession } from './shared/session/sessionContext'
@@ -187,6 +189,15 @@ function AppShell() {
               Đặt chỗ của tôi
             </button>
           )}
+          {session.hasRole('STAFF') && (
+            <button
+              type="button"
+              className={effectiveRoute === 'staff-departures' ? 'nav-active' : undefined}
+              onClick={() => navigation.navigate('staff-departures')}
+            >
+              Chuyến sắp khởi hành
+            </button>
+          )}
           {session.hasRole('STAFF', 'ADMINISTRATOR') && (
             <button
               type="button"
@@ -340,6 +351,17 @@ function AppShell() {
             <StaffTripStatusPage />
           </RouteGuard>
         )}
+        {effectiveRoute === 'staff-departures' && (
+          <RouteGuard allowedRoles={['STAFF']} returnToRoute="staff-departures">
+            <UpcomingDeparturesPage
+              onAccessLost={status => {
+                if (status === 403) {
+                  void session.syncSession()
+                }
+              }}
+            />
+          </RouteGuard>
+        )}
         {effectiveRoute === 'staff-checkin' && (
           <RouteGuard allowedRoles={['STAFF', 'ADMINISTRATOR']} returnToRoute="staff-checkin">
             <FeatureSlotPage routeId="staff-checkin" />
@@ -347,7 +369,7 @@ function AppShell() {
         )}
         {effectiveRoute === 'admin-dashboard' && (
           <RouteGuard allowedRoles={['ADMINISTRATOR']} returnToRoute="admin-dashboard">
-            <FeatureSlotPage routeId="admin-dashboard" />
+            <AdminScheduleTripPage />
           </RouteGuard>
         )}
         {effectiveRoute === 'admin-bookings' && (
@@ -361,7 +383,7 @@ function AppShell() {
           </RouteGuard>
         )}
         {effectiveRoute === 'ai-assistant' && (
-          <AiTripAssistantPage
+          <AiAssistantHubPage
             onSelectTrip={handleSelectTrip}
             onOpenManualSearch={() => navigateJourney('home')}
           />
