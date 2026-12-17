@@ -22,6 +22,7 @@ LOCK TABLE
     ticket_check_in_audit,
     reconciliation_case,
     refund_request,
+    booking_cancellation,
     seat_allocation,
     booking_seat,
     booking,
@@ -47,6 +48,7 @@ SELECT 1 / CASE
         AND NOT EXISTS (SELECT 1 FROM ticket_check_in_audit)
         AND NOT EXISTS (SELECT 1 FROM reconciliation_case)
         AND NOT EXISTS (SELECT 1 FROM refund_request)
+        AND NOT EXISTS (SELECT 1 FROM booking_cancellation)
         AND NOT EXISTS (SELECT 1 FROM booking_seat)
         AND NOT EXISTS (SELECT 1 FROM seat_allocation)
         AND NOT EXISTS (
@@ -125,7 +127,7 @@ SELECT 1 / CASE
     ELSE 0
 END;
 
--- Include every table participating in the V3/V4/V9 foreign-key graph explicitly.
+-- Include every table participating in the V3/V4/V9/V10 foreign-key graph explicitly.
 -- No CASCADE is used, and row triggers remain enabled for normal DML.
 TRUNCATE TABLE
     payment_attempt,
@@ -135,6 +137,7 @@ TRUNCATE TABLE
     ticket_check_in_audit,
     reconciliation_case,
     refund_request,
+    booking_cancellation,
     seat_allocation,
     booking_seat,
     booking,
