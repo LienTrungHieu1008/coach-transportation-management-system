@@ -43,6 +43,14 @@ function SessionProbe() {
       >
         Do Logout
       </button>
+      <button
+        type="button"
+        onClick={() => {
+          void session.syncSession()
+        }}
+      >
+        Sync Session
+      </button>
     </div>
   )
 }
@@ -191,5 +199,67 @@ describe('SessionProvider', () => {
     expect(screen.getByTestId('status').textContent).toBe('authenticated')
     expect(screen.getByTestId('user').textContent).toBe('New User:PASSENGER')
     expect(screen.getByTestId('notice').textContent).toBe('')
+  })
+
+  it('ignores out-of-order older syncSession response when a newer syncSession already completed', async () => {
+    let resolveFirst!: (res: Response) => void
+    let resolveSecond!: (res: Response) => void
+    fetchMock
+      .mockImplementationOnce(() => new Promise<Response>(resolve => { resolveFirst = resolve }))
+      .mockImplementationOnce(() => new Promise<Response>(resolve => { resolveSecond = resolve }))
+
+    render(
+      <SessionProvider
+        skipInitialRestore
+        initialUser={{ accountId: 'acc-1', fullName: 'Staff User', role: 'STAFF' }}
+      >
+        <SessionProbe />
+      </SessionProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sync Session' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sync Session' }))
+
+    await act(async () => {
+      resolveSecond(jsonResponse({ accountId: 'acc-1', fullName: 'Staff User', role: 'PASSENGER' }))
+    })
+    await waitFor(() => expect(screen.getByTestId('user').textContent).toBe('Staff User:PASSENGER'))
+
+    await act(async () => {
+      resolveFirst(jsonResponse({ accountId: 'acc-1', fullName: 'Staff User', role: 'STAFF' }))
+    })
+    expect(screen.getByTestId('user').textContent).toBe('Staff User:PASSENGER')
+    expect(screen.getByTestId('status').textContent).toBe('authenticated')
+  })
+
+  it('does not allow a pending syncSession started before 401 expiration to restore authenticated state', async () => {
+    let resolvePendingSync!: (res: Response) => void
+    fetchMock
+      .mockImplementationOnce(() => new Promise<Response>(resolve => { resolvePendingSync = resolve }))
+      .mockResolvedValueOnce(jsonResponse({ code: 'UNAUTHENTICATED', message: 'Expired', fieldErrors: [] }, 401))
+
+    render(
+      <SessionProvider
+        skipInitialRestore
+        initialUser={{ accountId: 'acc-1', fullName: 'Staff User', role: 'STAFF' }}
+      >
+        <SessionProbe />
+      </SessionProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sync Session' }))
+
+    await act(async () => {
+      await expect(apiRequest('/bookings/mine')).rejects.toThrow()
+    })
+    await waitFor(() => expect(screen.getByTestId('status').textContent).toBe('anonymous'))
+    expect(screen.getByTestId('user').textContent).toBe('none')
+
+    await act(async () => {
+      resolvePendingSync(jsonResponse({ accountId: 'acc-1', fullName: 'Staff User', role: 'STAFF' }))
+    })
+    expect(screen.getByTestId('status').textContent).toBe('anonymous')
+    expect(screen.getByTestId('user').textContent).toBe('none')
+    expect(screen.getByTestId('notice').textContent).toContain('hết hạn')
   })
 })

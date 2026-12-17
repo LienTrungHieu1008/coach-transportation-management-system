@@ -30,6 +30,8 @@ import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 
 @Configuration
 public class SecurityConfiguration {
+    private static final String UPCOMING_DEPARTURES = "/api/v1/staff/upcoming-departures";
+
     @Bean
     HttpSessionCsrfTokenRepository csrfTokenRepository() {
         var tokens = new HttpSessionCsrfTokenRepository();
@@ -83,6 +85,9 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register").anonymous()
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/staff/trips/{tripId}/status").hasRole("STAFF")
                         .requestMatchers(HttpMethod.POST, "/api/v1/ai/trip-recommendations").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/ai/support").permitAll()
+                        .requestMatchers(HttpMethod.GET, UPCOMING_DEPARTURES).hasRole("STAFF")
+                        .requestMatchers(HttpMethod.HEAD, UPCOMING_DEPARTURES).hasRole("STAFF")
                         .anyRequest().authenticated())
                 .sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .securityContext(security -> security.securityContextRepository(contexts))
@@ -95,9 +100,16 @@ public class SecurityConfiguration {
                         .logoutSuccessHandler((request, response, authentication) ->
                                 response.setStatus(HttpServletResponse.SC_NO_CONTENT)))
                 .exceptionHandling(errors -> errors
-                        .authenticationEntryPoint((request, response, error) -> writeError(
-                                json, response, 401, "UNAUTHENTICATED", "Authentication is required."))
+                        .authenticationEntryPoint((request, response, error) -> {
+                            if (UPCOMING_DEPARTURES.equals(request.getRequestURI())) {
+                                response.setHeader("Cache-Control", "no-store");
+                            }
+                            writeError(json, response, 401, "UNAUTHENTICATED", "Authentication is required.");
+                        })
                         .accessDeniedHandler((request, response, error) -> {
+                            if (UPCOMING_DEPARTURES.equals(request.getRequestURI())) {
+                                response.setHeader("Cache-Control", "no-store");
+                            }
                             if (error instanceof CsrfException) {
                                 writeError(json, response, 403, "CSRF_INVALID", "CSRF token is missing or invalid.");
                             } else {
