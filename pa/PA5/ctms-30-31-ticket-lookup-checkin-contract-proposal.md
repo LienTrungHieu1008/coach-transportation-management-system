@@ -63,7 +63,9 @@ CREATE TABLE ticket_check_in_audit (
 
 Tất cả dưới `/api/v1/staff/**`: cần session Staff, `Cache-Control: no-store`. Thiếu/hết phiên → `401
 UNAUTHENTICATED` (security chung). Đã đăng nhập nhưng không phải Staff → `403 ACCESS_DENIED`, không
-tiết lộ bản ghi. POST cần `X-CSRF-TOKEN`; thiếu/sai → `403`. JSON lỗi dùng chung
+tiết lộ bản ghi. POST cần `X-CSRF-TOKEN`; thiếu/sai → `403 CSRF_INVALID`. Token CSRF lưu trong phiên (P02),
+nên POST gửi sau khi phiên đã hết hạn nhận `403 CSRF_INVALID` trước; `httpClient` dùng chung lấy token mới và gửi lại
+một lần, lần gửi lại nhận `401 UNAUTHENTICATED` (QA 17/12 trên PostgreSQL thật). JSON lỗi dùng chung
 `{code, message, fieldErrors}`.
 
 ### 3.1 S02 — `GET /api/v1/staff/booking-lookup`
@@ -155,8 +157,8 @@ gọi 3.2; chọn Booking không check-in cả Booking.
 | HTTP | Code | Khi nào (thứ tự kiểm tra) | Nhánh UC |
 |---|---|---|---|
 | 400 | `INVALID_REQUEST` | `tripId`/`reviewedBoardingStopId` không phải UUID, mã vé sai định dạng, body thiếu trường | — |
-| 401 | `UNAUTHENTICATED` | Thiếu/hết phiên, kể cả phiên hết hạn giữa bước xem và bước lưu | A1 |
-| 403 | `ACCESS_DENIED` | Không phải Staff hoặc CSRF sai | A1 |
+| 401 | `UNAUTHENTICATED` | Thiếu/hết phiên; với POST check-in khi phiên hết hạn giữa bước xem và bước lưu: ở lần client gửi lại sau khi lấy token CSRF mới | A1 |
+| 403 | `ACCESS_DENIED` / `CSRF_INVALID` | Không phải Staff / CSRF thiếu hoặc sai, kể cả lần POST đầu sau khi phiên hết hạn (token nằm trong phiên cũ) | A1 |
 | 404 | `TICKET_NOT_FOUND` | Không có vé/Booking với mã đó | A2 |
 | 422 | `WRONG_TRIP` | Vé thuộc Trip khác Trip đã chọn | A2 |
 | 409 | `ALREADY_CHECKED_IN` | Vé đã `CheckedIn`; body có thêm `checkedInAt` của lần check-in hiện có | A3 |
