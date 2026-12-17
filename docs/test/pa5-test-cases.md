@@ -167,7 +167,14 @@ Dòng `16/16 Pass` trong `round2-run-log.txt` là tổng kết của runner, kh�
 dưới đây: 11 ca đạt trong phạm vi đã chạy (6 Pass + 5 Pass (API)) và 5 ca Pass (một phần). Runner ghi `Pass` cho P06-03 và
 A03-02 vì không chạy phần còn mở; đối chiếu chi tiết ở `docs/test/evidence/pa5-tc5-round2/README.md`.
 
-**Tổng: 70 ca — Blocked: 22, Pass: 21, Pass (API): 22, Pass (một phần): 5.**
+Lượt 3: `main` `f2850f9`, 18/12/2026, chạy S01 (#35) và P12 (#47) vừa merge. Stack dùng một lần như lượt 2, không có
+`GEMINI_API_KEY`. Vé phát qua P09 thật (IPN ký HMAC giả lập); một vé CheckedIn và giờ Trip được đặt trong DB thử vì S03
+chưa có trên `main`. Runner tổng kết 5/5 đạt trong phạm vi đã chạy; kết quả QA theo bảng: 3 Pass, 1 Pass (API), 1 Pass
+(một phần). TC5-P12-01/03 vẫn Blocked vì cần provider phân loại câu hỏi tự do. Runner và log:
+`docs/test/evidence/pa5-tc5-round3/`; `runner-attempts/` giữ 1 lần chạy hỏng do mã TMN thử bị dính ký tự xuống dòng
+Windows (lỗi môi trường của runner, không phải lỗi sản phẩm).
+
+**Tổng: 70 ca — Blocked: 17, Pass: 24, Pass (API): 23, Pass (một phần): 6.**
 
 | ID | Owner | Commit chạy | Actual Result | Status | Tester | Tested Date | Evidence / Bug |
 |---|---|---|---|---|---|---|---|
@@ -208,13 +215,13 @@ A03-02 vì không chạy phần còn mở; đối chiếu chi tiết ở `docs/t
 | TC5-P11-01 | Hoàng | | | Blocked | | | P11 đã merge (#45) nhưng môi trường QA không có `GEMINI_API_KEY`; ca cần provider thật trả kết quả |
 | TC5-P11-02 | Hoàng | | | Blocked | | | P11 đã merge (#45) nhưng môi trường QA không có `GEMINI_API_KEY`; ca cần provider thật trả kết quả |
 | TC5-P11-03 | Hoàng | `4a5a067` | không có GEMINI_API_KEY: câu hợp lệ → 503 AI_SERVICE_UNAVAILABLE ngay (<1 giây), gợi ý UC-P04; câu có email/SĐT → 422 AI_UNSAFE_INPUT (chặn trước khi gửi provider); 6 yêu cầu/phút → [503, 422, 503, 503, 503, 429]. **Chưa chạy:** timeout >10 giây với provider thật, kiểm payload thật gửi Gemini | Pass (một phần) | Đinh Đức Hiếu | 17/12/2026 | `docs/test/evidence/pa5-tc5-round2/` |
-| TC5-P12-01 | Hoàng | | | Blocked | | | P12 (#47) chưa merge vào main |
-| TC5-P12-02 | Hoàng | | | Blocked | | | P12 (#47) chưa merge vào main |
-| TC5-P12-03 | Hoàng | | | Blocked | | | P12 (#47) chưa merge vào main |
-| TC5-P12-04 | Hoàng | | | Blocked | | | P12 (#47) chưa merge vào main |
-| TC5-S01-01 | Phương | | | Blocked | | | S01 (#35) chưa merge vào main |
-| TC5-S01-02 | Phương | | | Blocked | | | S01 (#35) chưa merge vào main |
-| TC5-S01-03 | Phương | | | Blocked | | | S01 (#35) chưa merge vào main |
+| TC5-P12-01 | Hoàng | | | Blocked | | | P12 đã merge (#47) nhưng môi trường QA không có `GEMINI_API_KEY`; câu hỏi tự do cần provider phân loại (lượt 3 quan sát: 503 AI_SERVICE_UNAVAILABLE, gợi ý UC-P04) |
+| TC5-P12-02 | Hoàng | `f2850f9` | ẩn danh hỏi Booking của X → 401 AI_LOGIN_REQUIRED; Y hỏi Booking của X → 404 AI_BOOKING_INACCESSIBLE, giống hệt mã không tồn tại; Staff → 403 ACCESS_DENIED; X nhờ AI "Hủy vé này giúp tôi" → 200 Fallback ACTION_NOT_ALLOWED; không response nào lộ mã/facts Booking cho người không sở hữu; Booking/vé không đổi (Confirmed, 2 vé Valid) | Pass | Đinh Đức Hiếu | 18/12/2026 | `docs/test/evidence/pa5-tc5-round3/` |
+| TC5-P12-03 | Hoàng | | | Blocked | | | P12 đã merge (#47) nhưng môi trường QA không có `GEMINI_API_KEY`; câu hỏi tự do cần provider phân loại (lượt 3 quan sát: 503 AI_SERVICE_UNAVAILABLE, gợi ý UC-P04); không tạo được lỗi FAQ trên stack chạy thật |
+| TC5-P12-04 | Hoàng | `f2850f9` | Booking P09 thật của X trên T503; T503 lùi giờ trong DB thử, Staff đổi Departed → Completed qua API (200/200); X hỏi kèm mã Booking → 200 Success, nguồn BOOKING_QUERY_PORT, facts đúng Booking của X (tuyến, điểm lên/xuống, giờ snapshot); stack không có `GEMINI_API_KEY` vẫn trả 200 → nhánh này không gọi Gemini, facts không rời backend | Pass (API) | Đinh Đức Hiếu | 18/12/2026 | `docs/test/evidence/pa5-tc5-round3/` |
+| TC5-S01-01 | Phương | `f2850f9` | không truyền ngày → 200, mặc định hôm nay giờ VN; sắp theo giờ đi (T502 +1h trước T501 +2h, giờ lùi trong DB thử); T501: vé P09 thật 2 Valid + 1 CheckedIn (đặt trong DB thử vì S03 chưa có trên main) + 2 Cancelled qua P10 → đã phát 3, đã check-in 1; T502 không vé → 0/0 với `ticketStatisticsAvailable=true` (0 thật); Cache-Control no-store. **Chưa chạy:** nguồn vé không đọc được (`ticketStatisticsAvailable=false`), giao diện và chuyển `tripId` sang S03 (S03 chưa có trên main) | Pass (một phần) | Đinh Đức Hiếu | 18/12/2026 | `docs/test/evidence/pa5-tc5-round3/` |
+| TC5-S01-02 | Phương | `f2850f9` | 7 ngày → 200; 8 ngày → 422 INVALID_DATE_RANGE; fromDate sau toDate → 422 INVALID_DATE_RANGE; ngày sai 2026-02-30 → 400 INVALID_REQUEST; chỉ có fromDate → 400; tham số lạ → 400 | Pass | Đinh Đức Hiếu | 18/12/2026 | `docs/test/evidence/pa5-tc5-round3/` |
+| TC5-S01-03 | Phương | `f2850f9` | Passenger → 403 ACCESS_DENIED; chưa đăng nhập → 401 UNAUTHENTICATED; không có dữ liệu chuyến trong response | Pass | Đinh Đức Hiếu | 18/12/2026 | `docs/test/evidence/pa5-tc5-round3/` |
 | TC5-S02-01 | Đức Hiếu | | | Blocked | | | S02 + adapter PostgreSQL đã gộp vào #27 (17/12, QA HTTP trên nhánh PR: 10/10 đạt, 3 một phần), chờ #27 merge rồi chạy lại trên main |
 | TC5-S02-02 | Đức Hiếu | | | Blocked | | | S02 + adapter PostgreSQL đã gộp vào #27 (17/12, QA HTTP trên nhánh PR: 10/10 đạt, 3 một phần), chờ #27 merge rồi chạy lại trên main |
 | TC5-S02-03 | Đức Hiếu | | | Blocked | | | S02 + adapter PostgreSQL đã gộp vào #27 (17/12, QA HTTP trên nhánh PR: 10/10 đạt, 3 một phần), chờ #27 merge rồi chạy lại trên main |
