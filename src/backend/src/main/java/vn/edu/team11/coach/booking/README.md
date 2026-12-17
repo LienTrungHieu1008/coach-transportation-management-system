@@ -220,6 +220,39 @@ rollback khi lỗi; không suy dữ liệu thiếu thành FREE. Kết quả back
 Contract: OpenAPI, TripQueryPort, C1, UC-P07/BR-P07-01–04; manifest tại `docs/test/p1-trip-demo-manifest.md`.
 PR #5 đã merge H1/V4/H2/H3 và tests; thay đổi này bàn giao public GET và các bước demo còn lại.
 
+## S02/S03 — tra cứu Booking và check-in (CTMS-30/31, Đức Hiếu)
+
+Contract: `pa/PA5/ctms-30-31-ticket-lookup-checkin-contract-proposal.md`. Đã chốt: 6.1 bảng vé/audit, mã, liên hệ,
+`paymentStatus` (CTMS-9, 05/12); 6.2 Trip contract (Phương, 01/12, hiện thực ở PR #54); 6.3 phiên Staff (Trung Hiếu,
+05/12); HTTP status (Trung Hiếu, 13/12); S02 dùng giờ vận hành hiện tại (phương án A, 15/12).
+
+| Method/path | UC | Ghi chú |
+|---|---|---|
+| `GET /api/v1/staff/booking-lookup?bookingReference=\|ticketCode=\|contactPhone=` | S02 | Đúng một khóa; chỉ đọc; tối đa 50 Booking, `truncated` khi nhiều hơn. |
+| `GET /api/v1/staff/trips/{tripId}/tickets/{ticketCode}/check-in-eligibility` | S03 bước 3–5, C01 lần 1 | Chỉ đọc; trả Stop lên đang lưu để Staff đối chiếu. |
+| `GET /api/v1/staff/trips/{tripId}/bookings/{bookingReference}/tickets` | S03 A7 | Liệt kê vé để Staff chọn một vé; không check-in cả Booking. |
+| `POST /api/v1/staff/trips/{tripId}/check-ins` | S03 bước 6–8, C01 lần 2 | Body `ticketCode`, `reviewedBoardingStopId`; cần CSRF; `200` khi ghi, `422` sai chuyến/điểm lên, `409` đã check-in. |
+
+Controller → `StaffLookupService` / `TicketCheckInService` → `CheckInEligibilityPolicy` (C01, domain thuần)
+→ port `StaffTicketRecords`. Quyền: route `/api/v1/staff/**` đã yêu cầu đăng nhập qua security chung;
+controller kiểm tra authority `ROLE_STAFF` và principal name là `accountId` UUID (giả định chờ P02).
+
+`PostgresStaffTicketRecords` là adapter PostgreSQL, đọc snapshot Booking V8 (`booking_reference`,
+`contact_name`, `contact_phone`) và bảng `ticket`/`ticket_check_in_audit` V9 của P09:
+
+- S02, C01 lần 1, A7: read-only `REPEATABLE_READ`. Trạng thái Trip, tên Stop, giờ hiện tại lấy qua
+  `TripQueryPort.getOperationalTrip(s)Facts`. Sắp theo giờ lên hiện tại tại Stop lên rồi mã Booking **trước**
+  khi cắt giới hạn. `paymentStatus` dùng chung `PaymentRepository.summaries` với P06/P09.
+- Ghi check-in: `READ_COMMITTED`; `TripOperationsPort.lockTrip` → `booking FOR UPDATE` → `ticket FOR UPDATE`,
+  đọc lại Trip bằng `readExistingBookingTripAfterLock`, chạy lại C01, rồi `UPDATE ticket … WHERE status = 'Valid'`
+  và `INSERT ticket_check_in_audit` trong cùng transaction. Lỗi bất kỳ → rollback, `503`.
+- Lỗi từ port Trip (`TripQueryException`, `TripOperationsException`) quy về `503`, không thành "không tìm thấy".
+
+Tests: `CheckInEligibilityPolicyTests`, `TicketCheckInServiceTests`, `StaffLookupServiceTests`,
+`StaffOperationsControllerTests` (vé fixture trong bộ nhớ, security thật) và `StaffCheckInPostgresIT`
+(PostgreSQL thật, đăng nhập Staff thật: tra cứu theo giờ vận hành sau khi đổi lịch, check-in một vé, phiên
+hết hạn `401`, check-in đồng thời, tranh chấp với hủy vé, rollback khi ghi audit lỗi, chuyến Departed).
+
 ## PA5 — CTMS-16: kiểm tra VNPay Sandbox
 
 Phạm vi hiện tại chỉ là CTMS-16, reviewer đề xuất Trung Hiếu. P08/P09/P10 và các port
