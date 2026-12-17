@@ -212,16 +212,16 @@ log: `docs/test/evidence/pa5-tc5-round2/`; `runner-attempts/` giữ 4 lần ch�
 | TC5-S01-01 | Phương | | | Blocked | | | S01 (#35) chưa merge vào main |
 | TC5-S01-02 | Phương | | | Blocked | | | S01 (#35) chưa merge vào main |
 | TC5-S01-03 | Phương | | | Blocked | | | S01 (#35) chưa merge vào main |
-| TC5-S02-01 | Đức Hiếu | | | Blocked | | | S02 nằm ở #27/#56; P09 (#39) đã merge 17/12, chờ gộp adapter vào #27 và merge |
-| TC5-S02-02 | Đức Hiếu | | | Blocked | | | S02 nằm ở #27/#56; P09 (#39) đã merge 17/12, chờ gộp adapter vào #27 và merge |
-| TC5-S02-03 | Đức Hiếu | | | Blocked | | | S02 nằm ở #27/#56; P09 (#39) đã merge 17/12, chờ gộp adapter vào #27 và merge |
-| TC5-S02-04 | Đức Hiếu | | | Blocked | | | S02 nằm ở #27/#56; P09 (#39) đã merge 17/12, chờ gộp adapter vào #27 và merge |
-| TC5-S03-01 | Đức Hiếu | | | Blocked | | | S03 nằm ở #27/#56; P09 (#39) đã merge 17/12, chờ gộp adapter vào #27 và merge |
-| TC5-S03-02 | Đức Hiếu | | | Blocked | | | S03 nằm ở #27/#56; P09 (#39) đã merge 17/12, chờ gộp adapter vào #27 và merge |
-| TC5-S03-03 | Đức Hiếu | | | Blocked | | | S03 nằm ở #27/#56; P09 (#39) đã merge 17/12, chờ gộp adapter vào #27 và merge |
-| TC5-S03-04 | Đức Hiếu | | | Blocked | | | S03 nằm ở #27/#56; P09 (#39) đã merge 17/12, chờ gộp adapter vào #27 và merge |
-| TC5-S03-05 | Đức Hiếu | | | Blocked | | | S03 nằm ở #27/#56; P09 (#39) đã merge 17/12, chờ gộp adapter vào #27 và merge |
-| TC5-C01-01 | Đức Hiếu | | | Blocked | | | C01 nằm ở #27/#56; P09 (#39) đã merge 17/12, chờ gộp adapter vào #27 và merge |
+| TC5-S02-01 | Đức Hiếu | | | Blocked | | | S02 + adapter PostgreSQL đã gộp vào #27 (17/12, QA HTTP trên nhánh PR: 10/10 đạt, 3 một phần), chờ #27 merge rồi chạy lại trên main |
+| TC5-S02-02 | Đức Hiếu | | | Blocked | | | S02 + adapter PostgreSQL đã gộp vào #27 (17/12, QA HTTP trên nhánh PR: 10/10 đạt, 3 một phần), chờ #27 merge rồi chạy lại trên main |
+| TC5-S02-03 | Đức Hiếu | | | Blocked | | | S02 + adapter PostgreSQL đã gộp vào #27 (17/12, QA HTTP trên nhánh PR: 10/10 đạt, 3 một phần), chờ #27 merge rồi chạy lại trên main |
+| TC5-S02-04 | Đức Hiếu | | | Blocked | | | S02 + adapter PostgreSQL đã gộp vào #27 (17/12, QA HTTP trên nhánh PR: 10/10 đạt, 3 một phần), chờ #27 merge rồi chạy lại trên main |
+| TC5-S03-01 | Đức Hiếu | | | Blocked | | | S03 + adapter PostgreSQL đã gộp vào #27 (17/12, QA HTTP trên nhánh PR: 10/10 đạt, 3 một phần), chờ #27 merge rồi chạy lại trên main |
+| TC5-S03-02 | Đức Hiếu | | | Blocked | | | S03 + adapter PostgreSQL đã gộp vào #27 (17/12, QA HTTP trên nhánh PR: 10/10 đạt, 3 một phần), chờ #27 merge rồi chạy lại trên main |
+| TC5-S03-03 | Đức Hiếu | | | Blocked | | | S03 + adapter PostgreSQL đã gộp vào #27 (17/12, QA HTTP trên nhánh PR: 10/10 đạt, 3 một phần), chờ #27 merge rồi chạy lại trên main |
+| TC5-S03-04 | Đức Hiếu | | | Blocked | | | S03 + adapter PostgreSQL đã gộp vào #27 (17/12, QA HTTP trên nhánh PR: 10/10 đạt, 3 một phần), chờ #27 merge rồi chạy lại trên main |
+| TC5-S03-05 | Đức Hiếu | | | Blocked | | | S03 + adapter PostgreSQL đã gộp vào #27 (17/12, QA HTTP trên nhánh PR: 10/10 đạt, 3 một phần), chờ #27 merge rồi chạy lại trên main |
+| TC5-C01-01 | Đức Hiếu | | | Blocked | | | C01 + adapter PostgreSQL đã gộp vào #27 (17/12, QA HTTP trên nhánh PR: 10/10 đạt, 3 một phần), chờ #27 merge rồi chạy lại trên main |
 | TC5-S04-01 | Trung Hiếu | `4a5a067` | Trip có Booking Pending + Confirmed (1 vé CheckedIn đặt trong DB thử), Staff hủy kèm lý do → 200; Trip Cancelled; mọi Booking và vé Cancelled; 0 allocation còn hiệu lực; 1 yêu cầu hoàn 160.000 = 100% đã trả; lịch sử trạng thái có Staff, giờ, lý do | Pass (API) | Đinh Đức Hiếu | 17/12/2026 | `docs/test/evidence/pa5-tc5-round2/` |
 | TC5-S04-02 | Trung Hiếu | `4a5a067` | hủy không lý do → 422 CANCELLATION_REASON_REQUIRED; Departed trước giờ → 422 DEPARTURE_TOO_EARLY; Completed→Scheduled → 422 INVALID_TRANSITION (Trip lùi giờ trong DB thử, đi Departed→Completed qua API); reviewedStatus cũ → 409 STATUS_CHANGED; Passenger → 403; trạng thái và lịch sử không đổi | Pass | Đinh Đức Hiếu | 17/12/2026 | `docs/test/evidence/pa5-tc5-round2/` |
 | TC5-S04-03 | Trung Hiếu | `4a5a067` | gửi lại cùng operationId → 200, vẫn 1 yêu cầu hoàn; IPN thành công đến sau khi hủy → 00: Booking Cancelled, 0 vé, đối soát UNSERVED_PAYMENT | Pass | Đinh Đức Hiếu | 17/12/2026 | `docs/test/evidence/pa5-tc5-round2/` |
