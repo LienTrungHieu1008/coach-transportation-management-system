@@ -163,6 +163,9 @@ lại trên `4a5a067`: hồi quy 41/41 Pass và 22 ca lượt 1 Pass (`regressio
 log: `docs/test/evidence/pa5-tc5-round2/`; `runner-attempts/` giữ 4 lần chạy trước khi sửa lỗi của chính runner
 (sai UUID Route, gửi lại IPN chưa đúng bản cũ, ràng buộc thời gian Hold), không phải lỗi sản phẩm.
 `Pass (một phần)` = phần đã chạy đạt Expected, phần ghi **Chưa chạy** còn mở; chưa tính là hoàn tất.
+Dòng `16/16 Pass` trong `round2-run-log.txt` là tổng kết của runner, không phải kết quả QA. Kết quả QA lượt 2 theo bảng
+dưới đây: 11 ca đạt trong phạm vi đã chạy (6 Pass + 5 Pass (API)) và 5 ca Pass (một phần). Runner ghi `Pass` cho P06-03 và
+A03-02 vì không chạy phần còn mở; đối chiếu chi tiết ở `docs/test/evidence/pa5-tc5-round2/README.md`.
 
 **Tổng: 70 ca — Blocked: 22, Pass: 21, Pass (API): 22, Pass (một phần): 5.**
 
