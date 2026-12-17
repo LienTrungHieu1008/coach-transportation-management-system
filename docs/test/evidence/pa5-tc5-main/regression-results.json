@@ -1,0 +1,207 @@
+[
+ {
+  "case": "TC-P07-01",
+  "status": "Pass",
+  "actual": "200 A→B {'A1': 'FREE', 'A2': 'UNAVAILABLE', 'B1': 'UNAVAILABLE', 'B2': 'FREE', 'C1': 'FREE', 'C2': 'FREE'} cache=no-store"
+ },
+ {
+  "case": "TC-P07-02",
+  "status": "Pass",
+  "actual": "B→C {'A1': 'FREE', 'A2': 'FREE', 'B1': 'UNAVAILABLE', 'B2': 'UNAVAILABLE', 'C1': 'FREE', 'C2': 'FREE'} B2.expiresAt=2026-12-16T15:12:37.605529Z; A→C A2=UNAVAILABLE"
+ },
+ {
+  "case": "TC-P04-01",
+  "status": "Pass",
+  "actual": "200 trips=['111', '112'] boarding=['2026-12-17 09:00', '2026-12-17 22:30'] cache=no-store"
+ },
+ {
+  "case": "TC-P04-02",
+  "status": "Pass",
+  "actual": "200 fares=[250000, 250000]"
+ },
+ {
+  "case": "TC-P04-03",
+  "status": "Pass",
+  "actual": "D+1=[('112', '2026-12-18 00:30')] D=['111']"
+ },
+ {
+  "case": "TC-P04-04",
+  "status": "Pass",
+  "actual": "422 PAST_BOARDING_DATE"
+ },
+ {
+  "case": "TC-P04-05",
+  "status": "Pass",
+  "actual": "AA=422 INVALID_SEGMENT; CA=422 INVALID_SEGMENT; unknown=422 STOP_NOT_SERVED"
+ },
+ {
+  "case": "TC-P04-06",
+  "status": "Pass",
+  "actual": "200 total=0"
+ },
+ {
+  "case": "TC-P04-09",
+  "status": "Pass",
+  "actual": "[400, 400, 400]"
+ },
+ {
+  "case": "TC-P05-01",
+  "status": "Pass",
+  "actual": "200 fare=250000 allowed={'allowed': True, 'reasons': []} stops=3"
+ },
+ {
+  "case": "TC-P05-02",
+  "status": "Pass",
+  "actual": "200 selectedSegment=None"
+ },
+ {
+  "case": "TC-P05-03",
+  "status": "Pass",
+  "actual": "400 INVALID_REQUEST"
+ },
+ {
+  "case": "TC-P05-04",
+  "status": "Pass",
+  "actual": "404 TRIP_NOT_FOUND"
+ },
+ {
+  "case": "TC-P05-08",
+  "status": "Pass",
+  "actual": "200 description=None allowed=True"
+ },
+ {
+  "case": "TC-P05-09",
+  "status": "Pass",
+  "actual": "422 INVALID_SEGMENT"
+ },
+ {
+  "case": "TC-P07-05",
+  "status": "Pass",
+  "actual": "BA=422 INVALID_SEGMENT; missing=400; unknown=404 TRIP_NOT_FOUND"
+ },
+ {
+  "case": "TC-P07-03",
+  "status": "Pass",
+  "actual": "B2 after expiry=('FREE', None) DB booking still Pending (cleanup disabled)"
+ },
+ {
+  "case": "TC-P04-08[Cancelled]",
+  "status": "Pass",
+  "actual": "200 trips=['112']"
+ },
+ {
+  "case": "TC-P05-05[Cancelled]",
+  "status": "Pass",
+  "actual": "200 eligibility={'allowed': False, 'reasons': ['TRIP_NOT_SCHEDULED']}"
+ },
+ {
+  "case": "TC-P07-06[Cancelled]",
+  "status": "Pass",
+  "actual": "409 TRIP_NOT_BOOKABLE"
+ },
+ {
+  "case": "TC-P04-08[Departed]",
+  "status": "Pass",
+  "actual": "200 trips=['112']"
+ },
+ {
+  "case": "TC-P05-05[Departed]",
+  "status": "Pass",
+  "actual": "200 eligibility={'allowed': False, 'reasons': ['TRIP_NOT_SCHEDULED']}"
+ },
+ {
+  "case": "TC-P07-06[Departed]",
+  "status": "Pass",
+  "actual": "409 TRIP_NOT_BOOKABLE"
+ },
+ {
+  "case": "TC-P04-08[Completed]",
+  "status": "Pass",
+  "actual": "200 trips=['112']"
+ },
+ {
+  "case": "TC-P05-05[Completed]",
+  "status": "Pass",
+  "actual": "200 eligibility={'allowed': False, 'reasons': ['TRIP_NOT_SCHEDULED']}"
+ },
+ {
+  "case": "TC-P07-06[Completed]",
+  "status": "Pass",
+  "actual": "409 TRIP_NOT_BOOKABLE"
+ },
+ {
+  "case": "TC-P04-10",
+  "status": "Pass",
+  "actual": "503 TRIP_DATA_UNAVAILABLE"
+ },
+ {
+  "case": "TC-P05-07",
+  "status": "Pass",
+  "actual": "200 A→B fare kept=100000 eligibility={'allowed': False, 'reasons': ['ESSENTIAL_DATA_INCOMPLETE']}"
+ },
+ {
+  "case": "TC-P07-07",
+  "status": "Pass",
+  "actual": "409 ESSENTIAL_DATA_INCOMPLETE"
+ },
+ {
+  "case": "TC-P07-10",
+  "status": "Pass",
+  "actual": "booking,booking_seat,allocation before=5,5,5 after=5,5,5"
+ },
+ {
+  "case": "PA5-P04-TC-01",
+  "status": "Pass",
+  "actual": "200 ['501', '502', '503', '504'] [225000, 210000, 325000, 265000]"
+ },
+ {
+  "case": "PA5-P04-TC-02",
+  "status": "Pass",
+  "actual": "200 ['501', '502', '503']"
+ },
+ {
+  "case": "PA5-P04-TC-03",
+  "status": "Pass",
+  "actual": "200 boarding=2026-12-18 00:30 closes=2026-12-17 22:00"
+ },
+ {
+  "case": "PA5-P04-TC-04",
+  "status": "Pass",
+  "actual": "422 INVALID_SEGMENT"
+ },
+ {
+  "case": "PA5-P05-TC-01",
+  "status": "Pass",
+  "actual": "200 stops=4 fare=225000"
+ },
+ {
+  "case": "PA5-P05-TC-02",
+  "status": "Pass",
+  "actual": "200 fare=185000 closes=2026-12-17 22:00"
+ },
+ {
+  "case": "PA5-P05-TC-03",
+  "status": "Pass",
+  "actual": "422 INVALID_SEGMENT"
+ },
+ {
+  "case": "PA5-P05-TC-04",
+  "status": "Pass",
+  "actual": "404 TRIP_NOT_FOUND"
+ },
+ {
+  "case": "PA5-P07-TC-01",
+  "status": "Pass",
+  "actual": "{'501': 29, '502': 45, '503': 16, '504': 34} ids=124"
+ },
+ {
+  "case": "PA5-P07-TC-02",
+  "status": "Pass",
+  "actual": "200/200"
+ },
+ {
+  "case": "PA5-P07-TC-04",
+  "status": "Pass",
+  "actual": "422 INVALID_SEGMENT"
+ }
+]
