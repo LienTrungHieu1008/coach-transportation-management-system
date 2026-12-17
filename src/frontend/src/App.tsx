@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { AdminScheduleTripPage } from './features/admin/AdminScheduleTripPage'
 import { AdminRouteStopPage } from './features/admin/AdminRouteStopPage'
 import { AiTripAssistantPage } from './features/ai/AiTripAssistantPage'
 import { AuthSlotPage } from './features/auth/AuthSlotPage'
@@ -342,7 +343,7 @@ function AppShell() {
         )}
         {effectiveRoute === 'admin-dashboard' && (
           <RouteGuard allowedRoles={['ADMINISTRATOR']} returnToRoute="admin-dashboard">
-            <FeatureSlotPage routeId="admin-dashboard" />
+            <AdminScheduleTripPage />
           </RouteGuard>
         )}
         {effectiveRoute === 'admin-routes' && (
