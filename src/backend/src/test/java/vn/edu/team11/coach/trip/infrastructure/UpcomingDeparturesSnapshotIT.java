@@ -1,5 +1,8 @@
 package vn.edu.team11.coach.trip.infrastructure;
 
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
@@ -68,28 +71,36 @@ class UpcomingDeparturesSnapshotIT {
         @Bean
         @Primary
         BookingQueryPort testOnlyTicketProvider(JdbcTemplate jdbc, PlatformTransactionManager transactions) {
-            return tripIds -> {
-                assertThat(TransactionSynchronizationManager.isCurrentTransactionReadOnly()).isTrue();
-                assertThat(jdbc.queryForObject("SHOW transaction_isolation", String.class)).isEqualTo("repeatable read");
-                assertThat(jdbc.queryForObject("SHOW transaction_read_only", String.class)).isEqualTo("on");
-                int readerConnection = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
-                assertThat(jdbc.queryForObject("SELECT status FROM trip WHERE trip_id = ?", String.class, DAY))
-                        .isEqualTo("Scheduled");
-                try (var executor = Executors.newSingleThreadExecutor()) {
-                    var writer = executor.submit(() -> new TransactionTemplate(transactions).execute(status -> {
-                        int writerConnection = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
-                        assertThat(jdbc.update("UPDATE trip SET status = 'Cancelled' WHERE trip_id = ?", DAY)).isEqualTo(1);
-                        return writerConnection;
-                    }));
-                    assertThat(writer.get(15, TimeUnit.SECONDS)).isNotEqualTo(readerConnection);
-                } catch (Exception exception) {
-                    throw new IllegalStateException("Test writer did not commit", exception);
+            return new BookingQueryPort() {
+                @Override
+                public OwnedBookingFacts getOwnedBookingFacts(String bookingReference, Requester requesterContext) {
+                    throw new UnsupportedOperationException("This fixture only provides ticket counts.");
                 }
-                assertThat(jdbc.queryForObject("SELECT status FROM trip WHERE trip_id = ?", String.class, DAY))
-                        .as("Ticket provider still sees the Trip repository snapshot")
-                        .isEqualTo("Scheduled");
-                return tripIds.stream().collect(Collectors.toMap(Function.identity(),
-                        ignored -> new TripTicketCounts(0, 0)));
+
+                @Override
+                public Map<UUID, TripTicketCounts> getTicketCountsByTripIds(List<UUID> tripIds) {
+                    assertThat(TransactionSynchronizationManager.isCurrentTransactionReadOnly()).isTrue();
+                    assertThat(jdbc.queryForObject("SHOW transaction_isolation", String.class)).isEqualTo("repeatable read");
+                    assertThat(jdbc.queryForObject("SHOW transaction_read_only", String.class)).isEqualTo("on");
+                    int readerConnection = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
+                    assertThat(jdbc.queryForObject("SELECT status FROM trip WHERE trip_id = ?", String.class, DAY))
+                            .isEqualTo("Scheduled");
+                    try (var executor = Executors.newSingleThreadExecutor()) {
+                        var writer = executor.submit(() -> new TransactionTemplate(transactions).execute(status -> {
+                            int writerConnection = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
+                            assertThat(jdbc.update("UPDATE trip SET status = 'Cancelled' WHERE trip_id = ?", DAY)).isEqualTo(1);
+                            return writerConnection;
+                        }));
+                        assertThat(writer.get(15, TimeUnit.SECONDS)).isNotEqualTo(readerConnection);
+                    } catch (Exception exception) {
+                        throw new IllegalStateException("Test writer did not commit", exception);
+                    }
+                    assertThat(jdbc.queryForObject("SELECT status FROM trip WHERE trip_id = ?", String.class, DAY))
+                            .as("Ticket provider still sees the Trip repository snapshot")
+                            .isEqualTo("Scheduled");
+                    return tripIds.stream().collect(Collectors.toMap(Function.identity(),
+                            ignored -> new TripTicketCounts(0, 0)));
+                }
             };
         }
     }
