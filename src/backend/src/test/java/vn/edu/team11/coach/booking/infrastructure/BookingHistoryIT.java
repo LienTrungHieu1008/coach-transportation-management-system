@@ -14,6 +14,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.edu.team11.coach.booking.application.BookingHistoryService;
@@ -48,12 +49,13 @@ class BookingHistoryIT {
     static final String PAX="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1";
     @Autowired DataSource dataSource;
     @Autowired JdbcTemplate jdbc;
+    @Autowired org.springframework.security.crypto.password.PasswordEncoder encoder;
     @Autowired MockMvc mvc;
     @Autowired BookingHistoryService history;
     @Autowired BookingQueryPort port;
     @Autowired BookingHoldService holds;
     @Autowired PlatformTransactionManager transactions;
-    @MockitoBean BookingInputs.HistoryTrips trips;
+    @MockitoSpyBean TripBookingHistoryAdapter trips;
     @MockitoBean VnpayGateway gateway;
     @MockitoBean(name="bookingClock") Clock clock;
     static final UUID STAFF=UUID.fromString("ca190000-0000-4000-8000-000000000801");
@@ -71,10 +73,6 @@ class BookingHistoryIT {
                 new ClassPathResource("fixtures/trip_demo.sql")).execute(dataSource);
         jdbc.update("insert into identity_account values (?,?,?,?,?,?,?)",STAFF,"p06.staff@example.invalid","!DISABLED_TEST","Test Staff","0000000002","STAFF","DISABLED");
         when(clock.instant()).thenReturn(NOW);
-        when(trips.getHistoryFacts(anyList())).thenAnswer(invocation -> {
-            List<BookingInputs.JourneyKey> keys=invocation.getArgument(0);
-            return keys.stream().collect(Collectors.toMap(k -> k,k -> new BookingInputs.Journey(k,"Demo Route A-B-C","Demo Stop A","Demo Stop C")));
-        });
     }
     @AfterEach void noGatewayCalls() { verifyNoInteractions(gateway); }
 
@@ -116,6 +114,71 @@ class BookingHistoryIT {
 
     @AfterAll void close() { jdbc.execute("drop schema booking_p06_test cascade"); }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"Scheduled", "Completed"})
+    void authenticatedHistoryReadsTripFactsAndPreservesBookingSnapshot(String tripStatus) throws Exception {
+        UUID id = booking(ACCOUNT, 1);
+        confirm(id);
+        var owner = login(ACCOUNT);
+        var other = login(OTHER);
+        var json = new com.fasterxml.jackson.databind.ObjectMapper();
+        String url = "/api/v1/bookings/" + id;
+        var before = json.readTree(mvc.perform(get(url).cookie(owner))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+
+        when(clock.instant()).thenReturn(Instant.parse("2026-11-20T01:45:00Z"));
+        jdbc.update("update trip set status=? where trip_id=(select trip_id from booking where booking_id=?)",
+                tripStatus, id);
+        jdbc.update("""
+                update trip_stop
+                set planned_arrival_time=planned_arrival_time + interval '5 minutes',
+                    planned_departure_time=planned_departure_time + interval '5 minutes'
+                where trip_id=(select trip_id from booking where booking_id=?)
+                """, id);
+
+        mvc.perform(get("/api/v1/bookings").cookie(owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].bookingId").value(id.toString()))
+                .andExpect(jsonPath("$.items[0].journey.routeName").value("Demo Route A-B-C"))
+                .andExpect(jsonPath("$.items[0].journey.fromStopName").value("Demo Stop A"))
+                .andExpect(jsonPath("$.items[0].journey.toStopName").value("Demo Stop C"));
+        var after = json.readTree(mvc.perform(get(url).cookie(owner))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.booking.journey.routeName").value("Demo Route A-B-C"))
+                .andExpect(jsonPath("$.booking.journey.fromStopName").value("Demo Stop A"))
+                .andExpect(jsonPath("$.booking.journey.toStopName").value("Demo Stop C"))
+                .andExpect(jsonPath("$.seats[0].ticket.status").value("Valid"))
+                .andReturn().getResponse().getContentAsString());
+        for (String path : List.of("/booking/boardingTime", "/booking/alightingTime",
+                "/seats/0/label", "/seats/0/fareAmountVnd")) {
+            assertThat(before.at(path).isMissingNode()).isFalse();
+            assertThat(after.at(path)).isEqualTo(before.at(path));
+        }
+
+        var foreign = mvc.perform(get(url).cookie(other)).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("BOOKING_INACCESSIBLE"))
+                .andReturn().getResponse().getContentAsString();
+        var missing = mvc.perform(get("/api/v1/bookings/" + UUID.randomUUID()).cookie(other))
+                .andExpect(status().isNotFound()).andReturn().getResponse().getContentAsString();
+        assertThat(foreign).isEqualTo(missing);
+    }
+
+    jakarta.servlet.http.Cookie login(UUID account) throws Exception {
+        jdbc.update("update identity_account set status='ACTIVE', password_hash=? where account_id=?", encoder.encode("test-password"), account);
+        String email = jdbc.queryForObject("select email from identity_account where account_id=?", String.class, account);
+        var csrf = mvc.perform(get("/api/session/csrf")).andReturn().getResponse();
+        var json = new com.fasterxml.jackson.databind.ObjectMapper();
+        var token = json.readTree(csrf.getContentAsString());
+        var response = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/auth/login")
+                .cookie(csrf.getCookie("SESSION"))
+                .header(token.get("headerName").asText(), token.get("token").asText())
+                .contentType("application/json")
+                .content(json.writeValueAsString(Map.of("email", email, "password", "test-password"))))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(response.getCookie("SESSION")).isNotNull();
+        return response.getCookie("SESSION");
+    }
+
     @Test void emptyHistoryIsVerifiedAndNotCached() throws Exception {
         mvc.perform(get("/api/v1/bookings").with(user(PAX).roles("PASSENGER")))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
@@ -147,6 +210,8 @@ class BookingHistoryIT {
         assertThat(after.seats()).hasSize(2).extracting(s -> s.ticket().ticketCode()).doesNotHaveDuplicates();
         mvc.perform(get("/api/v1/bookings/"+id).with(user(PAX).roles("PASSENGER")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.seats.length()").value(2))
+                .andExpect(jsonPath("$.booking.journey.fromStopName").value("Demo Stop A"))
+                .andExpect(jsonPath("$.booking.journey.toStopName").value("Demo Stop C"))
                 .andExpect(jsonPath("$.booking.seatCount").value(2))
                 .andExpect(jsonPath("$.booking.paymentStatus").value("Succeeded"))
                 .andExpect(jsonPath("$.seats[0].ticket.status").value("Valid"));
@@ -235,7 +300,7 @@ class BookingHistoryIT {
 
     @Test void missingHistoricalSnapshotsOrTripFactsAreUnavailable() throws Exception {
         UUID id=booking(ACCOUNT,1);
-        when(trips.getHistoryFacts(anyList())).thenReturn(Map.of());
+        doReturn(java.util.Map.of()).when(trips).getHistoryFacts(anyList());
         mvc.perform(get("/api/v1/bookings/"+id).with(user(PAX).roles("PASSENGER")))
                 .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("BOOKING_HISTORY_UNAVAILABLE"));
         jdbc.update("update booking set creation_request_key=null,creation_payload_hash=null,boarding_time=null where booking_id=?",id);
