@@ -1,3 +1,4 @@
+import { AdminBookingPage } from './features/admin/AdminBookingPage'
 import { useEffect, useRef, useState } from 'react'
 import { AdminScheduleTripPage } from './features/admin/AdminScheduleTripPage'
 import { AdminRouteStopPage } from './features/admin/AdminRouteStopPage'
@@ -225,6 +226,10 @@ function AppShell() {
             </button>
           )}
           {session.hasRole('ADMINISTRATOR') && (
+            <button type="button" className={effectiveRoute === 'admin-bookings' ? 'nav-active' : undefined}
+              onClick={() => navigation.navigate('admin-bookings')}>Đặt chỗ</button>
+          )}
+          {session.hasRole('ADMINISTRATOR') && (
             <button type="button" className={effectiveRoute === 'admin-routes' ? 'nav-active' : undefined}
               onClick={() => navigation.navigate('admin-routes')}>Tuyến và trạm</button>
           )}
@@ -365,6 +370,11 @@ function AppShell() {
         {effectiveRoute === 'admin-dashboard' && (
           <RouteGuard allowedRoles={['ADMINISTRATOR']} returnToRoute="admin-dashboard">
             <AdminScheduleTripPage />
+          </RouteGuard>
+        )}
+        {effectiveRoute === 'admin-bookings' && (
+          <RouteGuard allowedRoles={['ADMINISTRATOR']} returnToRoute="admin-bookings">
+            <AdminBookingPage />
           </RouteGuard>
         )}
         {effectiveRoute === 'admin-routes' && (
