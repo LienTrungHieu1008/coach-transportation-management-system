@@ -8,9 +8,9 @@ const dateTime = new Intl.DateTimeFormat('vi-VN', {
   dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh',
 })
 const bookingStatuses = ['Pending', 'Confirmed', 'Expired', 'Cancelled']
-const paymentStatuses = ['Pending', 'Succeeded', 'Failed', 'Cancelled']
+const paymentStatuses = ['Pending', 'Unknown', 'Succeeded', 'Failed', 'Cancelled']
 const labels: Record<string, string> = {
-  Pending: 'Đang chờ', Confirmed: 'Đã xác nhận', Expired: 'Hết hạn', Cancelled: 'Đã hủy',
+  Unknown: 'Chưa xác định', Pending: 'Đang chờ', Confirmed: 'Đã xác nhận', Expired: 'Hết hạn', Cancelled: 'Đã hủy',
   Succeeded: 'Thành công', Failed: 'Thất bại', Valid: 'Hợp lệ', CheckedIn: 'Đã check-in',
   ReviewRequired: 'Cần đối soát', Resolved: 'Đã xử lý', Completed: 'Đã hoàn',
 }

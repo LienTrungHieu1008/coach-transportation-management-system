@@ -1,11 +1,15 @@
 package vn.edu.team11.coach.booking.infrastructure;
 
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -27,14 +31,21 @@ public class BookingReviewQuery {
                    b.hold_created_at AS "createdAt", b.expires_at AS "expiresAt"
             FROM booking b
             """;
+    private static final String PAYMENT_STATUS = """
+            CASE WHEN a.status = 'Pending' AND (a.result_unknown OR a.expires_at <= :asOf)
+                 THEN 'Unknown' ELSE a.status END
+            """;
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate named;
     private final BookingReviewTrips trips;
+    private final Clock clock;
 
-    public BookingReviewQuery(JdbcTemplate jdbc, BookingReviewTrips trips) {
+    public BookingReviewQuery(JdbcTemplate jdbc, BookingReviewTrips trips,
+                              @Qualifier("bookingClock") Clock clock) {
         this.jdbc = jdbc;
         this.named = new NamedParameterJdbcTemplate(jdbc);
         this.trips = trips;
+        this.clock = clock;
     }
 
     public Page list(Filter filter) {
@@ -74,10 +85,10 @@ public class BookingReviewQuery {
         }
         if (filter.paymentStatus() != null) {
             conditions.add("""
-                    EXISTS (SELECT 1 FROM payment_attempt p WHERE p.booking_id = b.booking_id
-                        AND p.status = :paymentStatus)
-                    """);
-            args.addValue("paymentStatus", filter.paymentStatus());
+                    EXISTS (SELECT 1 FROM payment_attempt a WHERE a.booking_id = b.booking_id
+                        AND (%s) = :paymentStatus)
+                    """.formatted(PAYMENT_STATUS));
+            args.addValue("paymentStatus", filter.paymentStatus()).addValue("asOf", asOf());
         }
         String where = conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions);
         var rows = named.queryForList(BOOKINGS + where + " ORDER BY b.hold_created_at DESC, b.booking_id LIMIT :limit OFFSET :offset", args);
@@ -98,13 +109,13 @@ public class BookingReviewQuery {
                 FROM booking_seat s LEFT JOIN ticket t USING (booking_seat_id)
                 WHERE s.booking_id = ? ORDER BY s.booking_seat_id
                 """, id);
-        var payments = jdbc.queryForList("""
-                SELECT a.reference, a.status, a.amount_vnd AS "attemptAmountVnd", a.ordinal,
+        var payments = named.queryForList("""
+                SELECT a.reference, %s AS status, a.amount_vnd AS "attemptAmountVnd", a.ordinal,
                        t.transaction_id AS "transactionId", t.amount_vnd AS "verifiedAmountVnd",
                        t.verified_at AS "verifiedAt"
                 FROM payment_attempt a LEFT JOIN payment_transaction t USING (attempt_id)
-                WHERE a.booking_id = ? ORDER BY a.ordinal, t.verified_at, t.transaction_id
-                """, id);
+                WHERE a.booking_id = :bookingId ORDER BY a.ordinal, t.verified_at, t.transaction_id
+                """.formatted(PAYMENT_STATUS), Map.of("bookingId", id, "asOf", asOf()));
         var reconciliation = jdbc.queryForList("""
                 SELECT a.reference, c.reason, c.status, c.affected_amount_vnd AS "affectedAmountVnd",
                        c.source_transaction_id AS "transactionId"
@@ -117,6 +128,10 @@ public class BookingReviewQuery {
                 FROM refund_request WHERE booking_id = ? ORDER BY created_at, refund_id
                 """, id);
         return Optional.of(new Detail(rows.getFirst(), seats, payments, reconciliation, refunds));
+    }
+
+    private OffsetDateTime asOf() {
+        return clock.instant().atOffset(ZoneOffset.UTC);
     }
 
     private void addJourney(List<Map<String, Object>> rows) {

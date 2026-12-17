@@ -23,7 +23,7 @@ import vn.edu.team11.coach.booking.infrastructure.BookingOverviewQuery.Overview;
 @RestController
 class BookingOverviewController {
     private static final Set<String> BOOKING_STATUSES = Set.of("Pending", "Confirmed", "Expired", "Cancelled");
-    private static final Set<String> PAYMENT_STATUSES = Set.of("Pending", "Succeeded", "Failed", "Cancelled");
+    private static final Set<String> PAYMENT_STATUSES = Set.of("Pending", "Unknown", "Succeeded", "Failed", "Cancelled");
     private final BookingOverviewQuery overview;
     private final BookingReviewQuery bookings;
 

@@ -224,6 +224,36 @@ class BookingCancellationIT {
                 .andExpect(jsonPath("$.refunds[0].requestedAmountVnd").value(300000));
     }
 
+    @Test void adminUsesTheSamePendingAndUnknownRulesInFiltersAndDetails() throws Exception {
+        time.set(NOW.minusSeconds(60));
+        UUID expired = booking(1, 100000, A);
+        attempt(expired);
+        time.set(NOW);
+        UUID pending = booking(1, 100000, A);
+        UUID unknown = booking(1, 100000, A);
+        attempt(pending);
+        attempt(unknown);
+        jdbc.update("update payment_attempt set result_unknown=true where booking_id=?", unknown);
+        time.set(jdbc.queryForObject("select expires_at from payment_attempt where booking_id=?",
+                OffsetDateTime.class, expired).toInstant());
+
+        String path = "/api/v1/admin/bookings";
+        var admin = org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
+                .user(STAFF.toString()).roles("ADMINISTRATOR");
+        mvc.perform(get(path).param("paymentStatus", "Pending").with(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].bookingId", org.hamcrest.Matchers.contains(pending.toString())));
+        mvc.perform(get(path).param("paymentStatus", "Unknown").with(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].bookingId",
+                        org.hamcrest.Matchers.containsInAnyOrder(expired.toString(), unknown.toString())));
+        for (UUID id : List.of(pending, expired, unknown)) {
+            mvc.perform(get(path + "/" + id).with(admin))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.payments[0].status").value(id.equals(pending) ? "Pending" : "Unknown"));
+        }
+    }
+
     @Test void previewDoesNotWriteAndPendingCancellationIsWholeBookingAndIdempotent() {
         UUID b=booking();
         var q=cancellations.preview(PAX,b);
