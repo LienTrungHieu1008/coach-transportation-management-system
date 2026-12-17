@@ -304,10 +304,16 @@ class AdminVehicleControllerIT {
     }
 
     private void assignLikeDemo(UUID trip, UUID vehicle) {
+        UUID scheduleId = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO schedule (schedule_id, route_id, operating_days, first_stop_departure_time)
+                SELECT ?, route_id, operating_days, first_stop_departure_time
+                FROM schedule WHERE schedule_id = (SELECT schedule_id FROM trip WHERE trip_id = ?::uuid)
+                """, scheduleId, TRIP);
         jdbc.update("""
                 INSERT INTO trip (trip_id, route_id, schedule_id, vehicle_id, departure_date, status)
-                SELECT ?, route_id, schedule_id, ?, departure_date, status FROM trip WHERE trip_id = ?::uuid
-                """, trip, vehicle, TRIP);
+                SELECT ?, route_id, ?, ?, departure_date, status FROM trip WHERE trip_id = ?::uuid
+                """, trip, scheduleId, vehicle, TRIP);
     }
 
     private JsonNode create(String code, String plate, String template) throws Exception {

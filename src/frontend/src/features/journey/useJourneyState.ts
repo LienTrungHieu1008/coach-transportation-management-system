@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react'
 import { isAbort, journeyApi } from '../../shared/api/journey'
-import type { SearchCriteria, StopOption, TripDetails, TripSearchItem, TripSearchPage } from '../../shared/api/journeyTypes'
+import type { SearchCriteria, StopOption, TripDetails, TripSearchPage } from '../../shared/api/journeyTypes'
 
 export type JourneyPage = 'home' | 'results' | 'details' | 'seats'
+export type SelectedTripSummary = {
+  tripId: string
+  route: { id?: string; name: string }
+  fromStop: { id: string; name: string }
+  toStop: { id: string; name: string }
+}
 export type LoadState<T> = { data: T | null; loading: boolean; error: Error | null }
 const initial = <T,>(): LoadState<T> => ({ data: null, loading: false, error: null })
 const waiting = <T,>(): LoadState<T> => ({ data: null, loading: true, error: null })
@@ -18,7 +24,7 @@ export function useJourneyState() {
   const [catalogue, setCatalogue] = useState<LoadState<StopOption[]>>(waiting)
   const [search, setSearch] = useState<LoadState<TripSearchPage>>(initial)
   const [detail, setDetail] = useState<LoadState<TripDetails>>(initial)
-  const [selectedTrip, setSelectedTrip] = useState<TripSearchItem | null>(null)
+  const [selectedTrip, setSelectedTrip] = useState<SelectedTripSummary | null>(null)
   const [searchIndex, setSearchIndex] = useState(0)
   const [retries, setRetries] = useState({ catalogue: 0, search: 0, detail: 0 })
   useEffect(() => {
@@ -51,7 +57,7 @@ export function useJourneyState() {
     setSubmittedCriteria({ ...draftCriteria }); setSearchIndex(0); setSelectedTrip(null)
     setSearch(waiting()); setDetail(initial()); setPage('results')
   }
-  function selectTrip(trip: TripSearchItem) { setSelectedTrip(trip); setDetail(waiting()); setPage('details') }
+  function selectTrip(trip: SelectedTripSummary) { setSelectedTrip(trip); setDetail(waiting()); setPage('details') }
   function retry(target: keyof typeof retries) {
     if (target === 'catalogue') setCatalogue(waiting())
     if (target === 'search') setSearch(waiting())

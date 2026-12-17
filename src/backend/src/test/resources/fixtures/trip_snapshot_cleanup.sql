@@ -1,4 +1,4 @@
--- Only for the disposable PostgreSQL integration-test database.
+-- Only for dedicated A02 PostgreSQL integration-test schemas.
 -- These tests commit trip_demo.sql so concurrent connections can observe it.
 -- V6 deliberately makes historically assigned Vehicle/PhysicalSeat rows immutable,
 -- so row-level DELETE is not a valid cleanup mechanism anymore.
@@ -7,7 +7,7 @@
 SELECT 1 / CASE
     WHEN current_database() = 'team11_test'
         AND current_user = 'team11_test'
-        AND current_schema() = 'public'
+        AND left(current_schema(), 4) = 'a02_'
     THEN 1
     ELSE 0
 END;
@@ -15,6 +15,15 @@ END;
 -- Keep writers out between ownership verification and TRUNCATE. The isolated
 -- @Sql execution commits these locks and cleanup together.
 LOCK TABLE
+    trip_status_history,
+    booking_cancellation,
+    refund_request,
+    reconciliation_case,
+    ticket_check_in_audit,
+    ticket,
+    payment_inbox,
+    payment_transaction,
+    payment_attempt,
     seat_allocation,
     booking_seat,
     booking,
@@ -33,6 +42,15 @@ IN ACCESS EXCLUSIVE MODE;
 -- unrelated fixture or data left by another test.
 SELECT 1 / CASE
     WHEN NOT EXISTS (SELECT 1 FROM booking)
+        AND NOT EXISTS (SELECT 1 FROM trip_status_history)
+        AND NOT EXISTS (SELECT 1 FROM booking_cancellation)
+        AND NOT EXISTS (SELECT 1 FROM refund_request)
+        AND NOT EXISTS (SELECT 1 FROM reconciliation_case)
+        AND NOT EXISTS (SELECT 1 FROM ticket_check_in_audit)
+        AND NOT EXISTS (SELECT 1 FROM ticket)
+        AND NOT EXISTS (SELECT 1 FROM payment_inbox)
+        AND NOT EXISTS (SELECT 1 FROM payment_transaction)
+        AND NOT EXISTS (SELECT 1 FROM payment_attempt)
         AND NOT EXISTS (SELECT 1 FROM booking_seat)
         AND NOT EXISTS (SELECT 1 FROM seat_allocation)
         AND NOT EXISTS (
@@ -111,9 +129,18 @@ SELECT 1 / CASE
     ELSE 0
 END;
 
--- Include every table participating in the V3/V4 foreign-key graph explicitly.
+-- Include every table participating in the Flyway foreign-key graph explicitly.
 -- No CASCADE is used, and row triggers remain enabled for normal DML.
 TRUNCATE TABLE
+    trip_status_history,
+    booking_cancellation,
+    refund_request,
+    reconciliation_case,
+    ticket_check_in_audit,
+    ticket,
+    payment_inbox,
+    payment_transaction,
+    payment_attempt,
     seat_allocation,
     booking_seat,
     booking,
