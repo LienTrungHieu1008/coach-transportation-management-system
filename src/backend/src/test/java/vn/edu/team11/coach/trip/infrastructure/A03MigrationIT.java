@@ -46,6 +46,7 @@ class A03MigrationIT {
                     INSERT INTO %s.trip(trip_id, route_id, schedule_id, vehicle_id, departure_date, status)
                     VALUES (?, ?, ?, ?, DATE '2026-12-22', 'Scheduled')
                     """.formatted(schema), otherTrip, route, schedule, vehicle);
+            Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).target("8").load().migrate();
             Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).load().migrate();
             assertThat(jdbc.queryForObject("SELECT trip_code FROM " + schema + ".trip WHERE trip_id = ?",
                     String.class, trip)).isEqualTo("TRP-000001");
