@@ -33,7 +33,7 @@ class StaticApprovedFaqRepositoryTest {
         assertThat(repo.findApproved(SupportTopic.CANCELLATION_REFUND).orElseThrow().content())
                 .contains("90%")
                 .contains("không phát sinh hoàn thêm 10%")
-                .contains("NotRequired");
+                .contains("trạng thái yêu cầu hoàn tiền và đối soát");
     }
 
     @Test
