@@ -7,6 +7,7 @@ SELECT 1 / CASE
 END;
 
 -- Tests own every row in these schemas; include the entire FK graph without CASCADE.
-TRUNCATE TABLE seat_allocation, booking_seat, booking,
+TRUNCATE TABLE payment_attempt, payment_transaction, payment_inbox, ticket, ticket_check_in_audit, reconciliation_case, refund_request,
+    seat_allocation, booking_seat, booking,
     leg_fare, trip_stop, trip, schedule, physical_seat, vehicle,
     route_stop, stop, route;

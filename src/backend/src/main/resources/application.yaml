@@ -43,6 +43,15 @@ booking:
     return-url: ${VNPAY_RETURN_URL:}
     timeout: ${VNPAY_TIMEOUT:PT10S}
 
+  payment:
+    recovery:
+      enabled: ${PAYMENT_RECOVERY_ENABLED:false}
+      interval: ${PAYMENT_RECOVERY_INTERVAL:PT30S}
+      batch: ${PAYMENT_RECOVERY_BATCH:20}
+      max-backoff: ${PAYMENT_RECOVERY_MAX_BACKOFF:PT5M}
+      review-after: ${PAYMENT_REVIEW_AFTER:PT24H}
+      review-interval: ${PAYMENT_REVIEW_INTERVAL:PT1H}
+
 management:
   endpoints:
     web:
