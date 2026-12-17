@@ -1,0 +1,25 @@
+== TC5 run 2026-12-17T10:31:41.394599+00:00 base=http://127.0.0.1:8090 run=a1490a
+TC5-P01-01: PASS | register 201; DB ['PASSENGER', 'ACTIVE', '$2a$']; no session created (GET session 401)
+TC5-P01-02: PASS | 409 EMAIL_ALREADY_REGISTERED; original account unchanged
+TC5-P01-03: PASS | invalid inputs [(400, 'INVALID_REGISTRATION_INPUT', ['fullName']), (400, 'INVALID_REGISTRATION_INPUT', ['confirmPassword']), (400, 'INVALID_REGISTRATION_INPUT', ['email'])]; accounts created by invalid inputs=0; body with role=ADMINISTRATOR → 201, role stored=PASSENGER
+TC5-P02-01: PASS | session restore [(200, 'PASSENGER'), (200, 'STAFF'), (200, 'ADMINISTRATOR')]
+TC5-P02-02: PASS | wrong pw / unknown email / DISABLED → [(401, 'LOGIN_FAILED'), (401, 'LOGIN_FAILED'), (401, 'LOGIN_FAILED')] (same code, no disclosure)
+TC5-P02-04: PASS | Passenger idle 29:55 → 200, 30:01 → 401; Staff idle 14:55 → 200, 15:01 → 401 (one session per boundary)
+TC5-P03-01: PASS | logout 204; replay old cookie GET session 401
+TC5-P03-03: PASS | POST with old cookie+CSRF → 403 CSRF_INVALID
+TC5-P08-01: PASS | preview 200 total=140000 DB unchanged=True; confirm 201 Pending BK-E0CCB2A56E94432D979BFEE284B3B77D expiresAt-serverTime=10m:True; P07 seats 1,2 UNAVAILABLE
+TC5-P07-02: PASS | hold Stop0→1 on seat S01: Stop0→1 UNAVAILABLE, Stop1→2 FREE
+TC5-P08-04: PASS | resend same key/body → 201 same bookingId=True same expiresAt=True; DB bookings=1; same key other body → 409 IDEMPOTENCY_CONFLICT
+TC5-P08-02: PASS | {'0 ghế': (422, 'INVALID_SELECTION'), '7 ghế': (422, 'INVALID_SELECTION'), 'trùng ghế': (422, 'INVALID_SELECTION'), 'thiếu tên': (422, 'INVALID_SELECTION'), 'ghế xe khác (502)': (422, 'SEAT_NOT_IN_LAYOUT')}; anonymous 401; Staff 403; no Booking/hold written
+TC5-P08-03: PASS | concurrent same seat Stop0→2: [(201, 'created'), (409, 'SEAT_CONFLICT')]; stale expectedTotal → 409 PRICE_CHANGED
+TC5-P03-02: PASS | before logout Pending|2026-12-17 10:41:51.513293+00; after re-login Pending|2026-12-17 10:41:51.513293+00; no new hold
+TC5-A01-01: PASS | catalog {'SEATED_29': 29, 'SEATED_45': 45, 'LIMO_16': 16, 'SLEEPER_34': 34}; created {tpl: (status, seats, plate)} = {'LIMO_16': (201, 16, '99Q-494.00'), 'SEATED_29': (201, 29, '99Q-494.11'), 'SEATED_45': (201, 45, '99Q-494.22'), 'SLEEPER_34': (201, 34, '99Q-494.33')}; anonymous 401; Passenger 403
+TC5-A01-02: PASS | duplicate plate (other case/space) → 409 VEHICLE_LICENSE_PLATE_CONFLICT; server-owned capacity → 400 INVALID_REQUEST; unknown template → 422 INVALID_VEHICLE_TEMPLATE
+TC5-A01-03: PASS | assigned vehicle: structural PATCH 409 VEHICLE_LAYOUT_IMMUTABLE, DELETE 409 VEHICLE_REFERENCED; deactivate 200, layout/seat IDs stable=True; new hold on its Trip → 409 TRIP_NOT_BOOKABLE; existing Booking still Pending; delete never-used vehicle → 204
+TC5-A02-01: PASS | stops [201, 201]; route 201 orders [0, 1]
+TC5-A02-02: PASS | 1 stop 422 INVALID_STOPIDS; repeated stop 422 INVALID_STOPIDS; duplicate code 409 ROUTE_CODE_CONFLICT
+TC5-A02-03: PASS | PA5 route used by Trips: reorder 409 ROUTE_ALREADY_ASSIGNED; delete 409 ROUTE_ALREADY_ASSIGNED
+TC5-A02-04: PASS | everUsed=True; rename 409 STOP_ALREADY_USED; delete 409 STOP_ALREADY_USED; set inactive 200
+P02-03 waiting 302s for restriction to end
+TC5-P02-03: PASS | 5 wrong → [401, 401, 401, 401, 429]; correct password during restriction → 429 Retry-After=300; after restriction → 200; next wrong after success → 401 (counter reset, not locked)
+== summary: 22/22 Pass

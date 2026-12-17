@@ -1,0 +1,82 @@
+[
+ {
+  "case": "TC5-P09-01",
+  "status": "Pass",
+  "actual": "attempt 201 checkout https://sandbox.vnpayment.vn/paymentv2/vpcpay.html; IPN (giả lập, ký secret thử) → 00; Booking Confirmed, payment Succeeded, vé ['TK-5665B7BB8FF34E209F8B26A796416A83', 'TK-DDEC2022E87940EC89B2C68882338585'] đều Valid; return URL → CHECK_PAYMENT_STATUS, không phát thêm vé"
+ },
+ {
+  "case": "TC5-P09-02",
+  "status": "Pass",
+  "actual": "gửi lại đúng IPN cũ → 02; IPN thành công thứ hai (mã giao dịch khác) cùng lượt → 00; vẫn đúng 2 vé cũ; sai chữ ký → 97; sai số tiền → 04; redirect giả chữ ký → HTTP 400; Booking khác vẫn Pending, 0 vé"
+ },
+ {
+  "case": "TC5-P09-03",
+  "status": "Pass",
+  "actual": "hủy Booking Pending 200, IPN thành công đến sau → 00: Booking Cancelled, payment Succeeded, 0 vé, đối soát ['UNSERVED_PAYMENT']; lượt song song → 409 (cùng attempt=False); 3 lượt thất bại rồi lượt 4 → 409 PAYMENT_ATTEMPTS_EXHAUSTED"
+ },
+ {
+  "case": "TC5-P06-01",
+  "status": "Pass",
+  "actual": "list 200 (2 Booking); detail 200: 2 ghế ['S02', 'S01'], vé ['TK-5665B7BB8FF34E209F8B26A796416A83', 'TK-DDEC2022E87940EC89B2C68882338585'], trạng thái Booking/Payment/Ticket tách riêng (Confirmed/Succeeded/['Valid', 'Valid']), không có dữ liệu VNPay"
+ },
+ {
+  "case": "TC5-P06-02",
+  "status": "Pass",
+  "actual": "Y đọc Booking của X → 404 BOOKING_INACCESSIBLE; Booking không tồn tại → 404 BOOKING_INACCESSIBLE (giống nhau)"
+ },
+ {
+  "case": "TC5-P06-03",
+  "status": "Pass",
+  "actual": "lịch sử rỗng → 200 items=[]; Booking bị hủy có thanh toán thành công đến muộn: payment Succeeded, Booking Cancelled, vé dùng được = 0. Trạng thái lỗi đọc dữ liệu chưa thử"
+ },
+ {
+  "case": "TC5-P10-01",
+  "status": "Pass",
+  "actual": "đã trả 70.000, còn ~19 giờ: preview hoàn 63000, phí 7000; hủy 200 → Cancelled, refund Pending; ghế FREE; vé ['Cancelled']"
+ },
+ {
+  "case": "TC5-P10-02",
+  "status": "Pass (một phần)",
+  "actual": "còn 12:02 → eligible True; còn 11:58 → eligible False ['CANCELLATION_CUTOFF_PASSED'], hủy → 409 CANCELLATION_NOT_ALLOWED; Booking có vé CheckedIn → eligible False ['TICKET_ALREADY_CHECKED_IN']; hủy một ghế → 400. Mốc đúng 12:00:00 chưa thử (cần đồng hồ điều khiển); giờ chuyến và vé CheckedIn đặt trực tiếp trong DB thử"
+ },
+ {
+  "case": "TC5-P10-03",
+  "status": "Pass",
+  "actual": "tổng đã trả 100.005 (leg fare đặt trong DB thử): hoàn 90005, phí 10000; hủy 200, hủy lặp 200 Cancelled; refund_request (số dòng|tổng) = 1|90005"
+ },
+ {
+  "case": "TC5-S04-02",
+  "status": "Pass",
+  "actual": "hủy không lý do → 422 CANCELLATION_REASON_REQUIRED; Departed trước giờ → 422 DEPARTURE_TOO_EARLY; reviewedStatus cũ → 409 STATUS_CHANGED; Cancelled→Scheduled → 422 INVALID_TRANSITION; Passenger → 403"
+ },
+ {
+  "case": "TC5-S04-01",
+  "status": "Pass",
+  "actual": "hủy chuyến có Booking Pending + Confirmed (1 vé đã CheckedIn, đặt trong DB thử) → 200; Trip Cancelled; Booking Cancelled,Cancelled; vé Cancelled,Cancelled; allocation còn hiệu lực 0; yêu cầu hoàn 100% = 160000"
+ },
+ {
+  "case": "TC5-S04-03",
+  "status": "Pass",
+  "actual": "gửi lại cùng operationId → 200, refund_request vẫn 1; IPN thành công đến sau khi hủy → 00: Booking Cancelled, 0 vé, đối soát ['UNSERVED_PAYMENT']"
+ },
+ {
+  "case": "TC5-A03-01",
+  "status": "Pass",
+  "actual": "Schedule 201; preview 30 ngày → 200 (30 ngày), không ghi Trip (6→6); xác nhận → 201, 30 Trip; giá Stop0→3 của Trip sinh ra = 150000 (60.000 + 0 + 90.000, giá 0 hợp lệ)"
+ },
+ {
+  "case": "TC5-A03-02",
+  "status": "Pass",
+  "actual": "{'31 ngày': (422, 'INVALID_A03_INPUT'), 'giá âm': (422, 'INVALID_A03_INPUT'), 'thiếu giá': (422, 'INVALID_A03_INPUT'), 'giờ không tăng': (422, 'INVALID_A03_INPUT'), 'xe trùng khung giờ / tạo lặp': (409, 'DUPLICATE_GENERATION')}; số Trip 36→36, không tạo một phần"
+ },
+ {
+  "case": "TC5-A03-03",
+  "status": "Pass (một phần)",
+  "actual": "Trip có Hold còn hiệu lực: đổi giờ → 409 TRIP_PROTECTED (giờ vẫn 2026-12-22T00:15:00Z); Trip không có Hold: đổi giờ → 200; Trip chỉ có Hold đã hết hạn (expires_at lùi trong DB thử, job dọn tắt) → 200; sửa Schedule → 200, số Trip đã sinh vẫn 30. Chưa thử đổi xe/Route/giá riêng và kiểm tra dưới khóa song song"
+ },
+ {
+  "case": "TC5-P11-03",
+  "status": "Pass (một phần)",
+  "actual": "không có GEMINI_API_KEY: câu hợp lệ → 503 AI_SERVICE_UNAVAILABLE sau 0.0s, gợi ý UC-P04; câu có email/SĐT → 422 AI_UNSAFE_INPUT (bị chặn trước khi gửi provider); 6 yêu cầu/phút → [503, 422, 503, 503, 503, 429]. Chưa ép timeout >10 giây với provider thật"
+ }
+]
