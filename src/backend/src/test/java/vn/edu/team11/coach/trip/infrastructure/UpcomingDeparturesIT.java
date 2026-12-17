@@ -52,9 +52,9 @@ class UpcomingDeparturesIT {
         assertThat(result.items()).extracting(item -> item.tripId()).containsExactly(DAY, NIGHT);
         assertThat(result.items().getFirst().firstStopDepartureTime()).isEqualTo(Instant.parse("2026-11-20T02:00:00Z"));
         assertThat(result.items().getFirst().tripCode()).isNull();
-        assertThat(result.items().getFirst().ticketStatisticsAvailable()).isFalse();
-        assertThat(result.items().getFirst().confirmedIssuedTicketCount()).isNull();
-        assertThat(result.items().getFirst().checkedInTicketCount()).isNull();
+        assertThat(result.items().getFirst().ticketStatisticsAvailable()).isTrue();
+        assertThat(result.items().getFirst().confirmedIssuedTicketCount()).isZero();
+        assertThat(result.items().getFirst().checkedInTicketCount()).isZero();
         assertThat(service.list(filter(DATE.plusDays(1), DATE.plusDays(1), null, null)).items()).isEmpty();
     }
 
@@ -118,8 +118,8 @@ class UpcomingDeparturesIT {
         mvc.perform(get("/api/v1/staff/upcoming-departures?fromDate=2026-11-20&toDate=2026-11-20")
                         .with(user("s").roles("STAFF")))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
-                .andExpect(jsonPath("$.items[0].ticketStatisticsAvailable").value(false))
-                .andExpect(jsonPath("$.items[0].confirmedIssuedTicketCount").value(org.hamcrest.Matchers.nullValue()));
+                .andExpect(jsonPath("$.items[0].ticketStatisticsAvailable").value(true))
+                .andExpect(jsonPath("$.items[0].confirmedIssuedTicketCount").value(0));
     }
 
     @Test void headHasTheSameStaffBoundaryAsGet() throws Exception {

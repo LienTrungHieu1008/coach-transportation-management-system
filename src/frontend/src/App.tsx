@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
+import { AdminScheduleTripPage } from './features/admin/AdminScheduleTripPage'
 import { AdminRouteStopPage } from './features/admin/AdminRouteStopPage'
+import { AiTripAssistantPage } from './features/ai/AiTripAssistantPage'
 import { AuthSlotPage } from './features/auth/AuthSlotPage'
 import { RegistrationPage } from './features/auth/RegistrationPage'
+import { StaffTripStatusPage } from './features/staff/StaffTripStatusPage'
 import { BookingHoldHandoffPage } from './features/booking/BookingHoldHandoffPage'
 import { JourneyIcon } from './features/journey/JourneyIcon'
 import { DetailsPage, HomePage, ResultsPage, SeatsPage } from './features/journey/JourneyPages'
-import { useJourneyState, type JourneyPage } from './features/journey/useJourneyState'
+import { useJourneyState, type JourneyPage, type SelectedTripSummary } from './features/journey/useJourneyState'
 import './features/journey/journey.css'
 import { FeatureSlotPage } from './features/slots/FeatureSlotPage'
-import type { SeatAvailability, TripSearchItem } from './shared/api/journeyTypes'
+import type { SeatAvailability } from './shared/api/journeyTypes'
 import { BookingDraftProvider } from './shared/booking/BookingDraftProvider'
 import { useBookingDraft } from './shared/booking/bookingDraftContext'
 import type { SelectedSeatDraft } from './shared/booking/bookingHandoffTypes'
@@ -63,7 +66,7 @@ function AppShell() {
     navigation.navigate('results')
   }
 
-  function handleSelectTrip(trip: TripSearchItem) {
+  function handleSelectTrip(trip: SelectedTripSummary) {
     journey.selectTrip(trip)
     navigation.navigate('details')
   }
@@ -169,6 +172,13 @@ function AppShell() {
           >
             Tìm chuyến
           </button>
+          <button
+            type="button"
+            className={effectiveRoute === 'ai-assistant' ? 'nav-active' : undefined}
+            onClick={() => navigation.navigate('ai-assistant')}
+          >
+            Trợ lý AI
+          </button>
           {session.hasRole('PASSENGER') && (
             <button
               type="button"
@@ -194,6 +204,15 @@ function AppShell() {
               onClick={() => navigation.navigate('staff-checkin')}
             >
               Soát vé
+            </button>
+          )}
+          {session.hasRole('STAFF') && (
+            <button
+              type="button"
+              className={effectiveRoute === 'staff-trip-status' ? 'nav-active' : undefined}
+              onClick={() => navigation.navigate('staff-trip-status')}
+            >
+              Trạng thái chuyến
             </button>
           )}
           {session.hasRole('ADMINISTRATOR') && (
@@ -322,6 +341,11 @@ function AppShell() {
             <FeatureSlotPage routeId="payment" />
           </RouteGuard>
         )}
+        {effectiveRoute === 'staff-trip-status' && (
+          <RouteGuard allowedRoles={['STAFF']} returnToRoute="staff-trip-status">
+            <StaffTripStatusPage />
+          </RouteGuard>
+        )}
         {effectiveRoute === 'staff-departures' && (
           <RouteGuard allowedRoles={['STAFF']} returnToRoute="staff-departures">
             <UpcomingDeparturesPage
@@ -340,7 +364,7 @@ function AppShell() {
         )}
         {effectiveRoute === 'admin-dashboard' && (
           <RouteGuard allowedRoles={['ADMINISTRATOR']} returnToRoute="admin-dashboard">
-            <FeatureSlotPage routeId="admin-dashboard" />
+            <AdminScheduleTripPage />
           </RouteGuard>
         )}
         {effectiveRoute === 'admin-routes' && (
@@ -348,7 +372,12 @@ function AppShell() {
             <AdminRouteStopPage />
           </RouteGuard>
         )}
-        {effectiveRoute === 'ai-assistant' && <FeatureSlotPage routeId="ai-assistant" />}
+        {effectiveRoute === 'ai-assistant' && (
+          <AiTripAssistantPage
+            onSelectTrip={handleSelectTrip}
+            onOpenManualSearch={() => navigateJourney('home')}
+          />
+        )}
       </main>
 
       <footer className="footer">

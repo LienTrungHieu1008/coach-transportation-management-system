@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
@@ -64,7 +65,9 @@ class UpcomingDeparturesSnapshotIT {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class ProviderConfiguration {
-        @Bean BookingQueryPort testOnlyTicketProvider(JdbcTemplate jdbc, PlatformTransactionManager transactions) {
+        @Bean
+        @Primary
+        BookingQueryPort testOnlyTicketProvider(JdbcTemplate jdbc, PlatformTransactionManager transactions) {
             return tripIds -> {
                 assertThat(TransactionSynchronizationManager.isCurrentTransactionReadOnly()).isTrue();
                 assertThat(jdbc.queryForObject("SHOW transaction_isolation", String.class)).isEqualTo("repeatable read");
