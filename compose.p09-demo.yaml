@@ -1,0 +1,49 @@
+name: team11-huy-p09-demo
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: p09_demo
+      POSTGRES_USER: p09_demo
+      POSTGRES_PASSWORD: ${P09_DEMO_DB_PASSWORD:-demo_only_password}
+      TZ: UTC
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -U, p09_demo, -d, p09_demo]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+  api:
+    image: maven:3.9-eclipse-temurin-21
+    working_dir: /workspace
+    volumes:
+      - ./src/backend:/workspace
+      - maven-demo-cache:/root/.m2
+    ports:
+      - "127.0.0.1:${P09_DEMO_API_PORT:-18089}:18089"
+      - "127.0.0.1:${P09_DEMO_PROVIDER_PORT:-18090}:18090"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/p09_demo
+      SPRING_DATASOURCE_USERNAME: p09_demo
+      SPRING_DATASOURCE_PASSWORD: ${P09_DEMO_DB_PASSWORD:-demo_only_password}
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 1
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 4
+      SERVER_PORT: 18089
+      DEMO_KEY: ${P09_DEMO_KEY:?Set P09_DEMO_KEY to a random value with at least 16 characters}
+      DEMO_PROVIDER_PORT: 18090
+      DEMO_PROVIDER_PUBLIC_URL: http://127.0.0.1:${P09_DEMO_PROVIDER_PORT:-18090}
+      BOOKING_EXPIRY_CLEANUP_ENABLED: "false"
+      PAYMENT_RECOVERY_ENABLED: "false"
+      TZ: UTC
+    depends_on:
+      db:
+        condition: service_healthy
+    command:
+      - sh
+      - -ec
+      - |
+        sh ./mvnw -B -ntp test-compile dependency:build-classpath -Dmdep.outputFile=target/p09-demo-classpath
+        exec java -cp "target/classes:target/test-classes:$$(cat target/p09-demo-classpath)" vn.edu.team11.coach.booking.demo.PaymentApiDemo
+volumes:
+  maven-demo-cache:

@@ -4,10 +4,13 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -21,7 +24,12 @@ import vn.edu.team11.coach.ai.application.LlmGateway;
 import vn.edu.team11.coach.ai.application.OwnedBookingFactsReader;
 import vn.edu.team11.coach.ai.application.SupportContactConfig;
 import vn.edu.team11.coach.ai.application.SupportIntentParser;
+import vn.edu.team11.coach.ai.application.TripCriteriaDraftParser;
+import vn.edu.team11.coach.ai.application.TripRecommendationPromptBuilder;
+import vn.edu.team11.coach.ai.application.TripRecommendationService;
 import vn.edu.team11.coach.ai.domain.InputSanitizer;
+import vn.edu.team11.coach.ai.domain.TripCriteriaValidator;
+import vn.edu.team11.coach.booking.contract.BookingQueryPort;
 import vn.edu.team11.coach.trip.contract.TripQueryPort;
 
 @Configuration(proxyBeanMethods = false)
@@ -84,6 +92,51 @@ public class AiConfiguration {
     }
 
     @Bean
+    TripRecommendationPromptBuilder tripRecommendationPromptBuilder() {
+        return new TripRecommendationPromptBuilder();
+    }
+
+    @Bean
+    TripCriteriaDraftParser tripCriteriaDraftParser(ObjectMapper objectMapper) {
+        return new TripCriteriaDraftParser(objectMapper);
+    }
+
+    @Bean
+    TripCriteriaValidator tripCriteriaValidator() {
+        return new TripCriteriaValidator();
+    }
+
+    @Bean(name = "aiTripQueryExecutor", destroyMethod = "shutdownNow")
+    ExecutorService aiTripQueryExecutor() {
+        return Executors.newVirtualThreadPerTaskExecutor();
+    }
+
+    @Bean
+    TripRecommendationService tripRecommendationService(
+            AiRequestLimiter requestLimiter,
+            InputSanitizer inputSanitizer,
+            LlmGateway llmGateway,
+            TripRecommendationPromptBuilder promptBuilder,
+            TripCriteriaDraftParser draftParser,
+            TripCriteriaValidator criteriaValidator,
+            TripQueryPort tripQueryPort,
+            AiProperties properties,
+            @Qualifier("aiClock") Clock clock,
+            @Qualifier("aiTripQueryExecutor") ExecutorService tripQueryExecutor) {
+        return new TripRecommendationService(
+                requestLimiter,
+                inputSanitizer,
+                llmGateway,
+                promptBuilder,
+                draftParser,
+                criteriaValidator,
+                tripQueryPort,
+                properties.timeout(),
+                clock,
+                tripQueryExecutor);
+    }
+
+    @Bean
     FaqRepository faqRepository() {
         return new StaticApprovedFaqRepository();
     }
@@ -94,8 +147,14 @@ public class AiConfiguration {
     }
 
     @Bean
+    @ConditionalOnBean(BookingQueryPort.class)
+    OwnedBookingFactsReader bookingQueryPortAdapter(BookingQueryPort bookingQueryPort) {
+        return new BookingQueryPortAdapter(bookingQueryPort);
+    }
+
+    @Bean
     @ConditionalOnMissingBean(OwnedBookingFactsReader.class)
-    OwnedBookingFactsReader ownedBookingFactsReader() {
+    OwnedBookingFactsReader unavailableOwnedBookingFactsReader() {
         return new UnavailableOwnedBookingFactsReader();
     }
 

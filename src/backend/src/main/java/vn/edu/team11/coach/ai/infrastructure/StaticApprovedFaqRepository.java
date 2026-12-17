@@ -25,7 +25,7 @@ public final class StaticApprovedFaqRepository implements FaqRepository {
     private final Map<SupportTopic, FaqEntry> entries;
 
     public StaticApprovedFaqRepository() {
-        this(DEFAULT_BUNDLE_VERSION, defaultCandidateEntries(DEFAULT_BUNDLE_VERSION));
+        this(DEFAULT_BUNDLE_VERSION, defaultApprovedEntries(DEFAULT_BUNDLE_VERSION));
     }
 
     public StaticApprovedFaqRepository(String bundleVersion, List<FaqEntry> entries) {
@@ -109,7 +109,7 @@ public final class StaticApprovedFaqRepository implements FaqRepository {
                         """
                         - Thanh toán trực tuyến sử dụng cổng VNPay Sandbox và kết quả thanh toán do máy chủ xác minh trực tiếp; trang chuyển hướng trình duyệt chỉ hiển thị trạng thái, không phải bằng chứng thanh toán.
                         - Mỗi đặt chỗ được tối đa 3 lần thử thanh toán, tại mỗi thời điểm chỉ có tối đa 1 giao dịch đang chờ xử lý (Pending).
-                        - Chỉ lần thanh toán hợp lệ đầu tiên trong lúc đặt chỗ còn Pending và giữ ghế còn hiệu lực mới xác nhận đặt chỗ (Confirmed) và phát hành đúng 1 vé cho mỗi ghế; thông báo lặp không phát thêm vé.
+                        - Chỉ lần thanh toán hợp lệ đầu tiên trong lúc đặt chỗ còn Pending, giữ ghế còn hiệu lực và chuyến xe còn ở trạng thái Scheduled mới xác nhận đặt chỗ (Confirmed) và phát hành đúng 1 vé cho mỗi ghế; thông báo lặp không phát thêm vé.
                         - Các khoản thanh toán thành công nhưng đến muộn, đến sau khi hủy/hết hạn hoặc khoản trả dư sẽ được đưa vào đối soát và ghi nhận hoàn tiền theo quy định; hệ thống không khôi phục giữ ghế đã mất hay phát vé cho khoản này.
                         """,
                         version,
@@ -123,7 +123,7 @@ public final class StaticApprovedFaqRepository implements FaqRepository {
                         - Đặt chỗ ở trạng thái Pending có thể hủy trước khi xác nhận và không phát sinh hoàn tiền do chưa thanh toán.
                         - Đặt chỗ đã xác nhận (Confirmed) chỉ được phép hủy khi còn ít nhất 12 giờ trước giờ lên xe dự kiến tại điểm đón đã chọn và chưa có vé nào đã check-in. Mức hoàn tiền là 90% tổng giá vé đã thanh toán, làm tròn half-up một lần đến đơn vị VND.
                         - Nếu nhà xe hủy chuyến (UC-S04), toàn bộ đặt chỗ bị ảnh hưởng sẽ bị hủy và ghi nhận yêu cầu hoàn 100% cho các đặt chỗ đã thanh toán (có đối soát để không hoàn trùng). Nếu hành khách đã tự hủy đặt chỗ trước đó theo mức hoàn 90%, việc nhà xe hủy chuyến sau đó không phát sinh hoàn thêm 10%.
-                        - Việc chi trả tiền hoàn thực hiện ngoài ứng dụng theo quy trình của nhà xe; hành khách theo dõi trạng thái hoàn tiền và đối soát trong mục Đặt chỗ của tôi (UC-P06).
+                        - Việc chi trả tiền hoàn thực hiện ngoài ứng dụng theo quy trình của nhà xe; hành khách theo dõi trạng thái yêu cầu hoàn tiền (ví dụ NotRequired khi chưa phát sinh, hoặc trạng thái yêu cầu hoàn tiền tương ứng) và trạng thái đối soát hiển thị tách biệt trong mục Đặt chỗ của tôi (UC-P06).
                         """,
                         version,
                         "UC-P10, UC-S04, BR-P10-01..04, C1-PA5",

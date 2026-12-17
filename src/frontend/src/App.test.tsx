@@ -74,13 +74,15 @@ describe('public journey connected to API', () => {
   })
   it('keeps the existing Administrator dashboard entry', async () => {
     const base = fetcher.getMockImplementation()!
-    fetcher.mockImplementation(async (input: string) =>
-      input.includes('/api/v1/auth/session')
-        ? response({ accountId: 'admin', fullName: 'Administrator', role: 'ADMINISTRATOR' })
-        : base(input))
+    fetcher.mockImplementation(async (input: string) => {
+      if (input.includes('/api/v1/auth/session'))
+        return response({ accountId: 'admin', fullName: 'Administrator', role: 'ADMINISTRATOR' })
+      if (input.includes('/api/v1/admin/')) return response([])
+      return base(input)
+    })
     window.history.replaceState(null, '', '/#admin-dashboard')
     render(<App />)
-    await screen.findByText('admin-dashboard')
+    await screen.findByRole('heading', { name: 'Quản lý lịch và chuyến' })
     expect(window.location.hash).toBe('#admin-dashboard')
   })
   it.each(['login', 'register'])('keeps the %s route available anonymously', async route => {
