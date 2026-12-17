@@ -16,10 +16,18 @@ it('filters bookings, opens the selected detail and returns to the filtered list
     })
     if (path.includes('/routes')) return Response.json([])
     if (path.endsWith('/booking-1')) return Response.json({
-      booking, seats: [], reconciliation: [], refunds: [],
+      booking, seats: [], reconciliation: [],
+      refunds: [
+        { status: 'Pending', reason: 'A', requestedAmountVnd: 200000, completedAmountVnd: 0, transactionId: 'tx-1' },
+        { status: 'Completed', reason: 'B', requestedAmountVnd: 100000, completedAmountVnd: 100000, transactionId: 'tx-2' },
+      ],
       payments: [{
         reference: 'PAY-ONE', status: 'Unknown', attemptAmountVnd: 200000,
-        transactionId: null, verifiedAmountVnd: null, verifiedAt: null,
+        transactionId: null, verifiedAmountVnd: null, paidAt: null, verifiedAt: null,
+      }, {
+        reference: 'PAY-TWO', status: 'Succeeded', attemptAmountVnd: 200000,
+        transactionId: 'tx-1', verifiedAmountVnd: 200000,
+        paidAt: '2026-12-17T18:30:00Z', verifiedAt: '2026-12-17T18:35:00Z',
       }],
     })
     return Response.json({ items: [booking], hasNext: false })
@@ -32,7 +40,18 @@ it('filters bookings, opens the selected detail and returns to the filtered list
   fireEvent.click(screen.getByRole('button', { name: 'Tìm đặt chỗ' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Xem BK-ONE' }))
   expect(await screen.findByText(/contact@example.test/)).toBeTruthy()
+  expect(screen.getByText('Giao dịch đã xác minh cần đối soát')).toBeTruthy()
   expect(screen.getByText(/PAY-ONE · Chưa xác định/)).toBeTruthy()
+  expect(screen.getByText('Thời điểm thanh toán: Chưa có dữ liệu')).toBeTruthy()
+  expect(screen.getByText('Thời điểm hệ thống xác minh: Chưa có dữ liệu')).toBeTruthy()
+  expect(screen.getByText(/^Thời điểm thanh toán:.*01:30.*18\/12\/(?:20)?26/)).toBeTruthy()
+  expect(screen.getByText(/^Thời điểm hệ thống xác minh:.*01:35.*18\/12\/(?:20)?26/)).toBeTruthy()
+  expect(screen.getByText(/^Số tiền yêu cầu hoàn: 200\.000/)).toBeTruthy()
+  expect(screen.getByText(/^Số tiền đã hoàn: 0/)).toBeTruthy()
+  expect(screen.getByText(/^Số tiền đã hoàn: 100\.000/)).toBeTruthy()
+  expect(screen.getByText('Trạng thái: Đã hoàn')).toBeTruthy()
+  expect(screen.getByText('Mã giao dịch gốc: tx-1')).toBeTruthy()
+  expect(screen.getByText('Mã giao dịch gốc: tx-2')).toBeTruthy()
   expect(fetcher.mock.calls.some(([path]) =>
     path.includes('reference=BK-ONE') && path.includes('paymentStatus=Unknown') && path.includes('page=0'))).toBe(true)
   expect(fetcher.mock.calls.some(([path]) => path.endsWith('/booking-1'))).toBe(true)

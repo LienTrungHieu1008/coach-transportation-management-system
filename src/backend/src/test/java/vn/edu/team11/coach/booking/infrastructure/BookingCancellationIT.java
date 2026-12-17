@@ -146,7 +146,8 @@ class BookingCancellationIT {
                 .andExpect(jsonPath("$.bookingCount").value(0))
                 .andExpect(jsonPath("$.verifiedPaymentAmountVnd").value(0));
 
-        pay(booking());
+        UUID paid = booking();
+        pay(paid);
         for (String reason : List.of("TEST_REVIEW_ONE", "TEST_REVIEW_TWO")) {
             jdbc.update("""
                     insert into reconciliation_case(reconciliation_id, attempt_id, source_transaction_id,
@@ -155,13 +156,29 @@ class BookingCancellationIT {
                     from payment_transaction
                     """, UUID.randomUUID(), reason);
         }
+        UUID unverified = booking(1, 100000, A);
+        attempt(unverified);
+        jdbc.update("""
+                insert into reconciliation_case(reconciliation_id, attempt_id, reason, status, created_at)
+                select ?, attempt_id, 'TEST_NO_TRANSACTION', 'ReviewRequired', created_at
+                from payment_attempt where booking_id = ?
+                """, UUID.randomUUID(), unverified);
         mvc.perform(get(path).with(admin)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.bookingCount").value(1))
+                .andExpect(jsonPath("$.bookingCount").value(2))
                 .andExpect(jsonPath("$.ticketCounts.valid").value(2))
                 .andExpect(jsonPath("$.ticketCounts.checkedIn").value(0))
                 .andExpect(jsonPath("$.ticketCounts.cancelled").value(0))
                 .andExpect(jsonPath("$.verifiedPaymentAmountVnd").value(300000))
                 .andExpect(jsonPath("$.transactionsRequiringReconciliation").value(1));
+
+        mvc.perform(get("/api/v1/admin/bookings/" + paid).with(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reconciliation.length()").value(2));
+        mvc.perform(get("/api/v1/admin/bookings/" + unverified).with(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reconciliation.length()").value(1))
+                .andExpect(jsonPath("$.reconciliation[0].reason").value("TEST_NO_TRANSACTION"))
+                .andExpect(jsonPath("$.reconciliation[0].transactionId").value(org.hamcrest.Matchers.nullValue()));
     }
 
     @Test void adminCanFilterBookingsAndReadTheirLifecycleDetails() throws Exception {
@@ -251,6 +268,37 @@ class BookingCancellationIT {
             mvc.perform(get(path + "/" + id).with(admin))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.payments[0].status").value(id.equals(pending) ? "Pending" : "Unknown"));
+        }
+    }
+
+    @Test void adminReadsPaymentTimestampsAndActualRefundAmounts() throws Exception {
+        UUID id = booking();
+        var pending = attempt(id);
+        String path = "/api/v1/admin/bookings/" + id;
+        var admin = org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
+                .user(STAFF.toString()).roles("ADMINISTRATOR");
+        mvc.perform(get(path).with(admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.payments[0].paidAt").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.payments[0].verifiedAt").value(org.hamcrest.Matchers.nullValue()));
+
+        Instant verified = NOW.plusSeconds(60);
+        time.set(verified);
+        notify(pending, "10001");
+        var payment = json.readTree(mvc.perform(get(path).with(admin)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()).path("payments").get(0);
+        assertThat(Instant.parse(payment.path("paidAt").asText())).isEqualTo(NOW);
+        assertThat(Instant.parse(payment.path("verifiedAt").asText())).isEqualTo(verified);
+
+        cancelTrip("Staff stopped service", UUID.randomUUID()).andExpect(status().isOk());
+        String transaction = payment.path("transactionId").asText();
+        for (String refundStatus : List.of("Pending", "Completed", "Failed")) {
+            jdbc.update("update refund_request set status=? where booking_id=?", refundStatus, id);
+            mvc.perform(get(path).with(admin)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.refunds[0].status").value(refundStatus))
+                    .andExpect(jsonPath("$.refunds[0].transactionId").value(transaction))
+                    .andExpect(jsonPath("$.refunds[0].requestedAmountVnd").value(300000))
+                    .andExpect(jsonPath("$.refunds[0].completedAmountVnd")
+                            .value(refundStatus.equals("Completed") ? 300000 : 0));
         }
     }
 

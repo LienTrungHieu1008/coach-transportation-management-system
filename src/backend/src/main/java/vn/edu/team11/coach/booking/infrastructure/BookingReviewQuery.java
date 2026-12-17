@@ -112,7 +112,7 @@ public class BookingReviewQuery {
         var payments = named.queryForList("""
                 SELECT a.reference, %s AS status, a.amount_vnd AS "attemptAmountVnd", a.ordinal,
                        t.transaction_id AS "transactionId", t.amount_vnd AS "verifiedAmountVnd",
-                       t.verified_at AS "verifiedAt"
+                       t.paid_at AS "paidAt", t.verified_at AS "verifiedAt"
                 FROM payment_attempt a LEFT JOIN payment_transaction t USING (attempt_id)
                 WHERE a.booking_id = :bookingId ORDER BY a.ordinal, t.verified_at, t.transaction_id
                 """.formatted(PAYMENT_STATUS), Map.of("bookingId", id, "asOf", asOf()));
@@ -124,6 +124,7 @@ public class BookingReviewQuery {
                 """, id);
         var refunds = jdbc.queryForList("""
                 SELECT reason, status, requested_amount_vnd AS "requestedAmountVnd",
+                       CASE WHEN status = 'Completed' THEN requested_amount_vnd ELSE 0 END AS "completedAmountVnd",
                        source_transaction_id AS "transactionId"
                 FROM refund_request WHERE booking_id = ? ORDER BY created_at, refund_id
                 """, id);

@@ -30,10 +30,10 @@ type Detail = {
   seats: { physicalSeatId: string; seatLabel: string | null; travellerName: string; fareAmountVnd: number
     ticketCode: string | null; ticketStatus: string | null }[]
   payments: { reference: string; status: string; attemptAmountVnd: number; transactionId: string | null
-    verifiedAmountVnd: number | null; verifiedAt: string | null }[]
+    verifiedAmountVnd: number | null; paidAt: string | null; verifiedAt: string | null }[]
   reconciliation: { reference: string; status: string; reason: string; transactionId: string | null
     affectedAmountVnd: number | null }[]
-  refunds: { status: string; reason: string; requestedAmountVnd: number; transactionId: string }[]
+  refunds: { status: string; reason: string; requestedAmountVnd: number; completedAmountVnd: number; transactionId: string }[]
 }
 
 function message(error: unknown) {
@@ -111,7 +111,7 @@ export function AdminBookingPage() {
           <div><dt>Vé đã check-in</dt><dd>{overview.ticketCounts.checkedIn}</dd></div>
           <div><dt>Vé đã hủy</dt><dd>{overview.ticketCounts.cancelled}</dd></div>
           <div><dt>Tiền thanh toán đã xác minh</dt><dd>{money.format(overview.verifiedPaymentAmountVnd)}</dd></div>
-          <div><dt>Giao dịch cần đối soát</dt><dd>{overview.transactionsRequiringReconciliation}</dd></div>
+          <div><dt>Giao dịch đã xác minh cần đối soát</dt><dd>{overview.transactionsRequiringReconciliation}</dd></div>
         </dl>}
       </div>
       <div className="panel handoff-card">
@@ -188,7 +188,8 @@ function BookingDetail({ detail }: { detail: Detail }) {
     {payments.length ? <ul>{payments.map(payment => <li key={payment.transactionId ?? payment.reference}>
       {payment.reference} · {labels[payment.status] ?? payment.status} · Yêu cầu {money.format(payment.attemptAmountVnd)}
       {payment.verifiedAmountVnd !== null && ' · Đã xác minh ' + money.format(payment.verifiedAmountVnd)}
-      {payment.verifiedAt && ' · ' + dateTime.format(new Date(payment.verifiedAt))}
+      <div>Thời điểm thanh toán: {payment.paidAt ? dateTime.format(new Date(payment.paidAt)) : 'Chưa có dữ liệu'}</div>
+      <div>Thời điểm hệ thống xác minh: {payment.verifiedAt ? dateTime.format(new Date(payment.verifiedAt)) : 'Chưa có dữ liệu'}</div>
     </li>)}</ul> : <p>Chưa có lần thanh toán.</p>}
     <h3>Đối soát</h3>
     {reconciliation.length ? <ul>{reconciliation.map(item => <li key={[item.reference, item.transactionId, item.reason].join(':')}>
@@ -197,7 +198,11 @@ function BookingDetail({ detail }: { detail: Detail }) {
     </li>)}</ul> : <p>Không có hồ sơ đối soát.</p>}
     <h3>Hoàn tiền</h3>
     {refunds.length ? <ul>{refunds.map((refund, index) => <li key={refund.transactionId + ':' + index}>
-      {labels[refund.status] ?? refund.status} · {money.format(refund.requestedAmountVnd)} · {refund.reason}
+      <div>Số tiền yêu cầu hoàn: {money.format(refund.requestedAmountVnd)}</div>
+      <div>Số tiền đã hoàn: {money.format(refund.completedAmountVnd)}</div>
+      <div>Trạng thái: {labels[refund.status] ?? refund.status}</div>
+      <div>Mã giao dịch gốc: {refund.transactionId}</div>
+      <div>{refund.reason}</div>
     </li>)}</ul> : <p>Không có yêu cầu hoàn tiền.</p>}
   </section>
 }
