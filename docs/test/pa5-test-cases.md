@@ -1,6 +1,6 @@
 # PA5 — Bộ ca kiểm thử và theo dõi lỗi (CTMS-34)
 
-**Người soạn/theo dõi:** Đinh Đức Hiếu · **Ngày:** 01/12/2026, cập nhật 16/12/2026 · **Phiên bản:** 0.2 (sửa theo review PR #26 của Trung Hiếu 06/12 và Phương 12/12)
+**Người soạn/theo dõi:** Đinh Đức Hiếu · **Ngày:** 01/12/2026, cập nhật 17/12/2026 · **Phiên bản:** 0.3 (0.2 sửa theo review PR #26; 0.3 chạy các UC merge ngày 16–17/12)
 
 Phạm vi: 20 UC mục tiêu PA5 (P01–P12, S01–S04, A01–A04) và C01 trong S03, theo `pa/PA5/C1_DECISIONS.md`.
 Nguồn Expected: UC 1.8 (BR và thiết kế nghiệm thu TC-01…TC-53), C1 PA5. Đây là **ca thiết kế, chưa chạy**;
@@ -150,12 +150,31 @@ Các ca sau cần PostgreSQL IT thật, không thay cho ca chạy tay ở trên.
 ## 4. Bảng theo dõi kết quả
 
 Mỗi ca một dòng. `Pass (API)` = chạy qua API thật trên bản tích hợp, phần giao diện ghi trong Expected chưa kiểm tay.
-`Blocked` = UC chưa có trên `main`, ghi rõ phụ thuộc. Lượt chạy: `main` `02d525e`, 16/12/2026, stack Compose dùng một lần,
+`Blocked` = UC chưa có trên `main` hoặc môi trường QA thiếu điều kiện bắt buộc, ghi rõ phụ thuộc. Lượt 1: `main` `02d525e`, 16/12/2026, stack Compose dùng một lần,
 fixture PA4 + Booking + PA5; tài khoản tạo qua API đăng ký P01, role Staff/Administrator gán trực tiếp trong DB thử vì
 sản phẩm không có màn hình cấp role. Runner và log: `docs/test/evidence/pa5-tc5-main/`. Tổng hợp ở
 `docs/test/pa5-test-report.md` (CTMS-35, PR #57). Lỗi mới: chưa có.
 
-**Tổng: 70 ca — Blocked: 38, Pass: 15, Pass (API): 17.**
+Lượt 2: `main` `4a5a067`, 17/12/2026, chạy các UC vừa merge (P06 #40, P09 #39, P10 #41, P11 #45, S04 #52, A03 #55).
+Stack dùng một lần bật `VNPAY_ENABLED=true` với mã TMN và secret **chỉ dùng cho QA**; IPN/return được giả lập bằng
+chữ ký HMAC như `PaymentWorkflowIT`, không đi qua merchant VNPay Sandbox thật. Một số tiền điều kiện (giờ chuyến gần mốc
+12 giờ, vé CheckedIn, giá 100.005, Hold đã hết hạn) đặt trực tiếp trong DB thử và đã ghi ở Actual. Trước lượt 2 đã chạy
+lại trên `4a5a067`: hồi quy 41/41 Pass và 22 ca lượt 1 Pass (`regression-run-log.txt`, `cases-run-log.txt`). Runner và
+log: `docs/test/evidence/pa5-tc5-round2/`; `runner-attempts/` giữ 4 lần chạy trước khi sửa lỗi của chính runner
+(sai UUID Route, gửi lại IPN chưa đúng bản cũ, ràng buộc thời gian Hold), không phải lỗi sản phẩm.
+`Pass (một phần)` = phần đã chạy đạt Expected, phần ghi **Chưa chạy** còn mở; chưa tính là hoàn tất.
+Dòng `16/16 Pass` trong `round2-run-log.txt` là tổng kết của runner, không phải kết quả QA. Kết quả QA lượt 2 theo bảng
+dưới đây: 11 ca đạt trong phạm vi đã chạy (6 Pass + 5 Pass (API)) và 5 ca Pass (một phần). Runner ghi `Pass` cho P06-03 và
+A03-02 vì không chạy phần còn mở; đối chiếu chi tiết ở `docs/test/evidence/pa5-tc5-round2/README.md`.
+
+Lượt 3: `main` `f2850f9`, 18/12/2026, chạy S01 (#35) và P12 (#47) vừa merge. Stack dùng một lần như lượt 2, không có
+`GEMINI_API_KEY`. Vé phát qua P09 thật (IPN ký HMAC giả lập); một vé CheckedIn và giờ Trip được đặt trong DB thử vì S03
+chưa có trên `main`. Runner tổng kết 5/5 đạt trong phạm vi đã chạy; kết quả QA theo bảng: 3 Pass, 1 Pass (API), 1 Pass
+(một phần). TC5-P12-01/03 vẫn Blocked vì cần provider phân loại câu hỏi tự do. Runner và log:
+`docs/test/evidence/pa5-tc5-round3/`; `runner-attempts/` giữ 1 lần chạy hỏng do mã TMN thử bị dính ký tự xuống dòng
+Windows (lỗi môi trường của runner, không phải lỗi sản phẩm).
+
+**Tổng: 70 ca — Blocked: 17, Pass: 24, Pass (API): 23, Pass (một phần): 6.**
 
 | ID | Owner | Commit chạy | Actual Result | Status | Tester | Tested Date | Evidence / Bug |
 |---|---|---|---|---|---|---|---|
@@ -180,42 +199,42 @@ sản phẩm không có màn hình cấp role. Runner và log: `docs/test/eviden
 | TC5-P07-01 | Huy | `02d525e` | Sức chứa 29/45/16/34, 124 ID ghế khác nhau; giao diện 2 tầng giường chưa kiểm | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) và `pa5-tc5-main/regression-*` |
 | TC5-P07-02 | Huy | `02d525e` | hold Stop0→1 on seat S01: Stop0→1 UNAVAILABLE, Stop1→2 FREE | Pass | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
 | TC5-P07-03 | Huy | `02d525e` | Fixture PA4: hold B2 UNAVAILABLE có `expiresAt` trước hạn, FREE sau hạn (cleanup tắt). Chu kỳ refresh UI chưa đo | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-regression-main/` (PR #57) và `pa5-tc5-main/regression-*` |
-| TC5-P06-01 | Huy | | | Blocked | | | P06 (#40) chưa merge vào main |
-| TC5-P06-02 | Huy | | | Blocked | | | P06 (#40) chưa merge vào main |
-| TC5-P06-03 | Huy | | | Blocked | | | P06 (#40) chưa merge vào main |
+| TC5-P06-01 | Huy | `4a5a067` | list 200; detail 200: 2 ghế S01/S02, 2 mã vé khác nhau, tên hành khách, giá 70.000/ghế; Booking/Payment/Ticket = Confirmed/Succeeded/Valid tách riêng; không có dữ liệu VNPay trong response | Pass (API) | Đinh Đức Hiếu | 17/12/2026 | `docs/test/evidence/pa5-tc5-round2/` |
+| TC5-P06-02 | Huy | `4a5a067` | Y đọc Booking của X → 404 BOOKING_INACCESSIBLE; Booking không tồn tại → 404 BOOKING_INACCESSIBLE (giống hệt, không lộ mã Booking) | Pass | Đinh Đức Hiếu | 17/12/2026 | `docs/test/evidence/pa5-tc5-round2/` |
+| TC5-P06-03 | Huy | `4a5a067` | lịch sử rỗng → 200 items=[]; Booking đã hủy có Payment Succeeded đến muộn: 0 vé dùng được. **Chưa chạy:** trạng thái lỗi đọc dữ liệu và phần giao diện | Pass (một phần) | Đinh Đức Hiếu | 17/12/2026 | `docs/test/evidence/pa5-tc5-round2/` |
 | TC5-P08-01 | Huy | `02d525e` | preview 200 total=140000 DB unchanged=True; confirm 201 Pending BK-1232A5502ACB4631B0DE3C0C7A7272CE expiresAt-serverTime=10m:True; P07 seats 1,2 UNAVAILABLE | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
 | TC5-P08-02 | Huy | `02d525e` | {'0 ghế': (422, 'INVALID_SELECTION'), '7 ghế': (422, 'INVALID_SELECTION'), 'trùng ghế': (422, 'INVALID_SELECTION'), 'thiếu tên': (422, 'INVALID_SELECTION'), 'ghế xe khác (502)': (422, 'SEAT_NOT_IN_LAYOUT')}; anonymous 401; Staff 403; no Booking/hold written | Pass | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
 | TC5-P08-03 | Huy | `02d525e` | concurrent same seat Stop0→2: [(201, 'created'), (409, 'SEAT_CONFLICT')]; stale expectedTotal → 409 PRICE_CHANGED | Pass | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
 | TC5-P08-04 | Huy | `02d525e` | resend same key/body → 201 same bookingId=True same expiresAt=True; DB bookings=1; same key other body → 409 IDEMPOTENCY_CONFLICT | Pass | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
-| TC5-P09-01 | Huy | | | Blocked | | | P09 (#39) chưa merge vào main |
-| TC5-P09-02 | Huy | | | Blocked | | | P09 (#39) chưa merge vào main |
-| TC5-P09-03 | Huy | | | Blocked | | | P09 (#39) chưa merge vào main |
-| TC5-P10-01 | Huy | | | Blocked | | | P10 (#41) chưa merge vào main |
-| TC5-P10-02 | Huy | | | Blocked | | | P10 (#41) chưa merge vào main |
-| TC5-P10-03 | Huy | | | Blocked | | | P10 (#41) chưa merge vào main |
-| TC5-P11-01 | Hoàng | | | Blocked | | | P11 (#45, Draft) chưa merge vào main |
-| TC5-P11-02 | Hoàng | | | Blocked | | | P11 (#45, Draft) chưa merge vào main |
-| TC5-P11-03 | Hoàng | | | Blocked | | | P11 (#45, Draft) chưa merge vào main |
-| TC5-P12-01 | Hoàng | | | Blocked | | | P12 (#47) chưa merge vào main |
-| TC5-P12-02 | Hoàng | | | Blocked | | | P12 (#47) chưa merge vào main |
-| TC5-P12-03 | Hoàng | | | Blocked | | | P12 (#47) chưa merge vào main |
-| TC5-P12-04 | Hoàng | | | Blocked | | | P12 (#47) chưa merge vào main |
-| TC5-S01-01 | Phương | | | Blocked | | | S01 (#35) chưa merge vào main |
-| TC5-S01-02 | Phương | | | Blocked | | | S01 (#35) chưa merge vào main |
-| TC5-S01-03 | Phương | | | Blocked | | | S01 (#35) chưa merge vào main |
-| TC5-S02-01 | Đức Hiếu | | | Blocked | | | S02 nằm ở #27/#56, chờ P09 (#39) merge |
-| TC5-S02-02 | Đức Hiếu | | | Blocked | | | S02 nằm ở #27/#56, chờ P09 (#39) merge |
-| TC5-S02-03 | Đức Hiếu | | | Blocked | | | S02 nằm ở #27/#56, chờ P09 (#39) merge |
-| TC5-S02-04 | Đức Hiếu | | | Blocked | | | S02 nằm ở #27/#56, chờ P09 (#39) merge |
-| TC5-S03-01 | Đức Hiếu | | | Blocked | | | S03 nằm ở #27/#56, chờ P09 (#39) merge |
-| TC5-S03-02 | Đức Hiếu | | | Blocked | | | S03 nằm ở #27/#56, chờ P09 (#39) merge |
-| TC5-S03-03 | Đức Hiếu | | | Blocked | | | S03 nằm ở #27/#56, chờ P09 (#39) merge |
-| TC5-S03-04 | Đức Hiếu | | | Blocked | | | S03 nằm ở #27/#56, chờ P09 (#39) merge |
-| TC5-S03-05 | Đức Hiếu | | | Blocked | | | S03 nằm ở #27/#56, chờ P09 (#39) merge |
-| TC5-C01-01 | Đức Hiếu | | | Blocked | | | C01 nằm ở #27/#56, chờ P09 (#39) merge |
-| TC5-S04-01 | Trung Hiếu | | | Blocked | | | S04 (#49/#52, Draft) chưa merge vào main |
-| TC5-S04-02 | Trung Hiếu | | | Blocked | | | S04 (#49/#52, Draft) chưa merge vào main |
-| TC5-S04-03 | Trung Hiếu | | | Blocked | | | S04 (#49/#52, Draft) chưa merge vào main |
+| TC5-P09-01 | Huy | `4a5a067` | attempt 201, checkout về host Sandbox; IPN thành công **giả lập** (ký HMAC bằng secret thử của stack QA, không qua merchant Sandbox thật) → 00; Booking Confirmed, Payment Succeeded, đúng 2 vé Valid; return URL chỉ trả CHECK_PAYMENT_STATUS, không phát thêm vé | Pass (API) | Đinh Đức Hiếu | 17/12/2026 | `docs/test/evidence/pa5-tc5-round2/` |
+| TC5-P09-02 | Huy | `4a5a067` | gửi lại đúng IPN cũ → 02; IPN thành công khác mã giao dịch cùng lượt → 00 nhưng vẫn đúng 2 vé cũ; sai chữ ký → 97; sai số tiền → 04; return URL giả chữ ký → 400; Booking khác vẫn Pending, 0 vé | Pass | Đinh Đức Hiếu | 17/12/2026 | `docs/test/evidence/pa5-tc5-round2/` |
+| TC5-P09-03 | Huy | `4a5a067` | Booking Pending bị hủy rồi IPN thành công đến muộn → 00: Booking Cancelled, 0 vé, đối soát UNSERVED_PAYMENT; tạo lượt song song → 409 (chỉ 1 Pending); 3 lượt thất bại rồi lượt 4 → 409 PAYMENT_ATTEMPTS_EXHAUSTED | Pass | Đinh Đức Hiếu | 17/12/2026 | `docs/test/evidence/pa5-tc5-round2/` |
+| TC5-P10-01 | Huy | `4a5a067` | Booking đã trả 70.000 (seed PA5, không phải 300.000), còn ~19 giờ: preview hoàn 63.000, phí 7.000 (cùng tỉ lệ 90/10); hủy 200 → Cancelled, Refund Pending; ghế FREE; vé Cancelled | Pass (API) | Đinh Đức Hiếu | 17/12/2026 | `docs/test/evidence/pa5-tc5-round2/` |
+| TC5-P10-02 | Huy | `4a5a067` | giờ chuyến lùi trong DB thử: còn 12:02 → eligible; còn 11:58 → không eligible CANCELLATION_CUTOFF_PASSED, hủy → 409 CANCELLATION_NOT_ALLOWED; Booking có vé CheckedIn (đặt trong DB thử) → TICKET_ALREADY_CHECKED_IN. **Chưa chạy:** đúng mốc 12:00:00/11:59:59 (cần đồng hồ điều khiển được) | Pass (một phần) | Đinh Đức Hiếu | 17/12/2026 | `docs/test/evidence/pa5-tc5-round2/` |
+| TC5-P10-03 | Huy | `4a5a067` | leg fare 100.005 đặt trong DB thử: preview hoàn 90.005, phí 10.000; hủy 200, hủy lặp 200 Cancelled; refund_request = 1 dòng, 90.005 | Pass | Đinh Đức Hiếu | 17/12/2026 | `docs/test/evidence/pa5-tc5-round2/` |
+| TC5-P11-01 | Hoàng | | | Blocked | | | P11 đã merge (#45) nhưng môi trường QA không có `GEMINI_API_KEY`; ca cần provider thật trả kết quả |
+| TC5-P11-02 | Hoàng | | | Blocked | | | P11 đã merge (#45) nhưng môi trường QA không có `GEMINI_API_KEY`; ca cần provider thật trả kết quả |
+| TC5-P11-03 | Hoàng | `4a5a067` | không có GEMINI_API_KEY: câu hợp lệ → 503 AI_SERVICE_UNAVAILABLE ngay (<1 giây), gợi ý UC-P04; câu có email/SĐT → 422 AI_UNSAFE_INPUT (chặn trước khi gửi provider); 6 yêu cầu/phút → [503, 422, 503, 503, 503, 429]. **Chưa chạy:** timeout >10 giây với provider thật, kiểm payload thật gửi Gemini | Pass (một phần) | Đinh Đức Hiếu | 17/12/2026 | `docs/test/evidence/pa5-tc5-round2/` |
+| TC5-P12-01 | Hoàng | | | Blocked | | | P12 đã merge (#47) nhưng môi trường QA không có `GEMINI_API_KEY`; câu hỏi tự do cần provider phân loại (lượt 3 quan sát: 503 AI_SERVICE_UNAVAILABLE, gợi ý UC-P04) |
+| TC5-P12-02 | Hoàng | `f2850f9` | ẩn danh hỏi Booking của X → 401 AI_LOGIN_REQUIRED; Y hỏi Booking của X → 404 AI_BOOKING_INACCESSIBLE, giống hệt mã không tồn tại; Staff → 403 ACCESS_DENIED; X nhờ AI "Hủy vé này giúp tôi" → 200 Fallback ACTION_NOT_ALLOWED; không response nào lộ mã/facts Booking cho người không sở hữu; Booking/vé không đổi (Confirmed, 2 vé Valid) | Pass | Đinh Đức Hiếu | 18/12/2026 | `docs/test/evidence/pa5-tc5-round3/` |
+| TC5-P12-03 | Hoàng | | | Blocked | | | P12 đã merge (#47) nhưng môi trường QA không có `GEMINI_API_KEY`; câu hỏi tự do cần provider phân loại (lượt 3 quan sát: 503 AI_SERVICE_UNAVAILABLE, gợi ý UC-P04); không tạo được lỗi FAQ trên stack chạy thật |
+| TC5-P12-04 | Hoàng | `f2850f9` | Booking P09 thật của X trên T503; T503 lùi giờ trong DB thử, Staff đổi Departed → Completed qua API (200/200); X hỏi kèm mã Booking → 200 Success, nguồn BOOKING_QUERY_PORT, facts đúng Booking của X (tuyến, điểm lên/xuống, giờ snapshot); stack không có `GEMINI_API_KEY` vẫn trả 200 → nhánh này không gọi Gemini, facts không rời backend | Pass (API) | Đinh Đức Hiếu | 18/12/2026 | `docs/test/evidence/pa5-tc5-round3/` |
+| TC5-S01-01 | Phương | `f2850f9` | không truyền ngày → 200, mặc định hôm nay giờ VN; sắp theo giờ đi (T502 +1h trước T501 +2h, giờ lùi trong DB thử); T501: vé P09 thật 2 Valid + 1 CheckedIn (đặt trong DB thử vì S03 chưa có trên main) + 2 Cancelled qua P10 → đã phát 3, đã check-in 1; T502 không vé → 0/0 với `ticketStatisticsAvailable=true` (0 thật); Cache-Control no-store. **Chưa chạy:** nguồn vé không đọc được (`ticketStatisticsAvailable=false`), giao diện và chuyển `tripId` sang S03 (S03 chưa có trên main) | Pass (một phần) | Đinh Đức Hiếu | 18/12/2026 | `docs/test/evidence/pa5-tc5-round3/` |
+| TC5-S01-02 | Phương | `f2850f9` | 7 ngày → 200; 8 ngày → 422 INVALID_DATE_RANGE; fromDate sau toDate → 422 INVALID_DATE_RANGE; ngày sai 2026-02-30 → 400 INVALID_REQUEST; chỉ có fromDate → 400; tham số lạ → 400 | Pass | Đinh Đức Hiếu | 18/12/2026 | `docs/test/evidence/pa5-tc5-round3/` |
+| TC5-S01-03 | Phương | `f2850f9` | Passenger → 403 ACCESS_DENIED; chưa đăng nhập → 401 UNAUTHENTICATED; không có dữ liệu chuyến trong response | Pass | Đinh Đức Hiếu | 18/12/2026 | `docs/test/evidence/pa5-tc5-round3/` |
+| TC5-S02-01 | Đức Hiếu | | | Blocked | | | S02 + adapter PostgreSQL đã gộp vào #27 (17/12, QA HTTP trên nhánh PR: 10/10 đạt, 3 một phần), chờ #27 merge rồi chạy lại trên main |
+| TC5-S02-02 | Đức Hiếu | | | Blocked | | | S02 + adapter PostgreSQL đã gộp vào #27 (17/12, QA HTTP trên nhánh PR: 10/10 đạt, 3 một phần), chờ #27 merge rồi chạy lại trên main |
+| TC5-S02-03 | Đức Hiếu | | | Blocked | | | S02 + adapter PostgreSQL đã gộp vào #27 (17/12, QA HTTP trên nhánh PR: 10/10 đạt, 3 một phần), chờ #27 merge rồi chạy lại trên main |
+| TC5-S02-04 | Đức Hiếu | | | Blocked | | | S02 + adapter PostgreSQL đã gộp vào #27 (17/12, QA HTTP trên nhánh PR: 10/10 đạt, 3 một phần), chờ #27 merge rồi chạy lại trên main |
+| TC5-S03-01 | Đức Hiếu | | | Blocked | | | S03 + adapter PostgreSQL đã gộp vào #27 (17/12, QA HTTP trên nhánh PR: 10/10 đạt, 3 một phần), chờ #27 merge rồi chạy lại trên main |
+| TC5-S03-02 | Đức Hiếu | | | Blocked | | | S03 + adapter PostgreSQL đã gộp vào #27 (17/12, QA HTTP trên nhánh PR: 10/10 đạt, 3 một phần), chờ #27 merge rồi chạy lại trên main |
+| TC5-S03-03 | Đức Hiếu | | | Blocked | | | S03 + adapter PostgreSQL đã gộp vào #27 (17/12, QA HTTP trên nhánh PR: 10/10 đạt, 3 một phần), chờ #27 merge rồi chạy lại trên main |
+| TC5-S03-04 | Đức Hiếu | | | Blocked | | | S03 + adapter PostgreSQL đã gộp vào #27 (17/12, QA HTTP trên nhánh PR: 10/10 đạt, 3 một phần), chờ #27 merge rồi chạy lại trên main |
+| TC5-S03-05 | Đức Hiếu | | | Blocked | | | S03 + adapter PostgreSQL đã gộp vào #27 (17/12, QA HTTP trên nhánh PR: 10/10 đạt, 3 một phần), chờ #27 merge rồi chạy lại trên main |
+| TC5-C01-01 | Đức Hiếu | | | Blocked | | | C01 + adapter PostgreSQL đã gộp vào #27 (17/12, QA HTTP trên nhánh PR: 10/10 đạt, 3 một phần), chờ #27 merge rồi chạy lại trên main |
+| TC5-S04-01 | Trung Hiếu | `4a5a067` | Trip có Booking Pending + Confirmed (1 vé CheckedIn đặt trong DB thử), Staff hủy kèm lý do → 200; Trip Cancelled; mọi Booking và vé Cancelled; 0 allocation còn hiệu lực; 1 yêu cầu hoàn 160.000 = 100% đã trả; lịch sử trạng thái có Staff, giờ, lý do | Pass (API) | Đinh Đức Hiếu | 17/12/2026 | `docs/test/evidence/pa5-tc5-round2/` |
+| TC5-S04-02 | Trung Hiếu | `4a5a067` | hủy không lý do → 422 CANCELLATION_REASON_REQUIRED; Departed trước giờ → 422 DEPARTURE_TOO_EARLY; Completed→Scheduled → 422 INVALID_TRANSITION (Trip lùi giờ trong DB thử, đi Departed→Completed qua API); reviewedStatus cũ → 409 STATUS_CHANGED; Passenger → 403; trạng thái và lịch sử không đổi | Pass | Đinh Đức Hiếu | 17/12/2026 | `docs/test/evidence/pa5-tc5-round2/` |
+| TC5-S04-03 | Trung Hiếu | `4a5a067` | gửi lại cùng operationId → 200, vẫn 1 yêu cầu hoàn; IPN thành công đến sau khi hủy → 00: Booking Cancelled, 0 vé, đối soát UNSERVED_PAYMENT | Pass | Đinh Đức Hiếu | 17/12/2026 | `docs/test/evidence/pa5-tc5-round2/` |
 | TC5-A01-01 | Phương | `02d525e` | catalog {'SEATED_29': 29, 'SEATED_45': 45, 'LIMO_16': 16, 'SLEEPER_34': 34}; created {tpl: (status, seats, plate)} = {'LIMO_16': (201, 16, '99Q-795.00'), 'SEATED_29': (201, 29, '99Q-795.11'), 'SEATED_45': (201, 45, '99Q-795.22'), 'SLEEPER_34': (201, 34, '99Q-795.33')}; anonymous 401; Passenger 403 | Pass (API) | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
 | TC5-A01-02 | Phương | `02d525e` | duplicate plate (other case/space) → 409 VEHICLE_LICENSE_PLATE_CONFLICT; server-owned capacity → 400 INVALID_REQUEST; unknown template → 422 INVALID_VEHICLE_TEMPLATE | Pass | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
 | TC5-A01-03 | Phương | `02d525e` | assigned vehicle: structural PATCH 409 VEHICLE_LAYOUT_IMMUTABLE, DELETE 409 VEHICLE_REFERENCED; deactivate 200, layout/seat IDs stable=True; new hold on its Trip → 409 TRIP_NOT_BOOKABLE; existing Booking still Pending; delete never-used vehicle → 204 | Pass | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
@@ -223,9 +242,9 @@ sản phẩm không có màn hình cấp role. Runner và log: `docs/test/eviden
 | TC5-A02-02 | Phương | `02d525e` | 1 stop 422 INVALID_STOPIDS; repeated stop 422 INVALID_STOPIDS; duplicate code 409 ROUTE_CODE_CONFLICT | Pass | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
 | TC5-A02-03 | Phương | `02d525e` | PA5 route used by Trips: reorder 409 ROUTE_ALREADY_ASSIGNED; delete 409 ROUTE_ALREADY_ASSIGNED | Pass | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
 | TC5-A02-04 | Phương | `02d525e` | everUsed=True; rename 409 STOP_ALREADY_USED; delete 409 STOP_ALREADY_USED; set inactive 200 | Pass | Đinh Đức Hiếu | 16/12/2026 | `docs/test/evidence/pa5-tc5-main/` |
-| TC5-A03-01 | Phương | | | Blocked | | | A03 (#55) chưa merge vào main |
-| TC5-A03-02 | Phương | | | Blocked | | | A03 (#55) chưa merge vào main |
-| TC5-A03-03 | Phương | | | Blocked | | | A03 (#55) chưa merge vào main |
-| TC5-A04-01 | Trung Hiếu | | | Blocked | | | A04 (CTMS-14) chưa có PR |
-| TC5-A04-02 | Trung Hiếu | | | Blocked | | | A04 (CTMS-14) chưa có PR |
-| TC5-A04-03 | Trung Hiếu | | | Blocked | | | A04 (CTMS-14) chưa có PR |
+| TC5-A03-01 | Phương | `4a5a067` | Schedule 201; preview 30 ngày → 200, 30 ngày, không ghi Trip; xác nhận → 201, 30 Trip; giá Stop 0→3 = 150.000 = 60.000 + 0 + 90.000 (giá 0 hợp lệ) | Pass (API) | Đinh Đức Hiếu | 17/12/2026 | `docs/test/evidence/pa5-tc5-round2/` |
+| TC5-A03-02 | Phương | `4a5a067` | 31 ngày, giá âm, thiếu giá, giờ Stop không tăng → 422 INVALID_A03_INPUT; tạo lặp → 409 DUPLICATE_GENERATION; số Trip không đổi. **Chưa chạy:** xe trùng khung giờ với Schedule khác | Pass (một phần) | Đinh Đức Hiếu | 17/12/2026 | `docs/test/evidence/pa5-tc5-round2/` |
+| TC5-A03-03 | Phương | `4a5a067` | Trip có Hold còn hiệu lực: đổi giờ → 409 TRIP_PROTECTED, giờ giữ nguyên; Trip không Hold → 200; Trip chỉ có Hold đã hết hạn (lùi giờ trong DB thử) → 200; sửa Schedule → 200, 30 Trip đã sinh giữ nguyên. **Chưa chạy:** đổi xe/Route/giá riêng, Booking Confirmed, khóa song song | Pass (một phần) | Đinh Đức Hiếu | 17/12/2026 | `docs/test/evidence/pa5-tc5-round2/` |
+| TC5-A04-01 | Trung Hiếu | | | Blocked | | | A04 (PR #59) chưa merge vào main |
+| TC5-A04-02 | Trung Hiếu | | | Blocked | | | A04 (PR #59) chưa merge vào main |
+| TC5-A04-03 | Trung Hiếu | | | Blocked | | | A04 (PR #59) chưa merge vào main |

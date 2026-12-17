@@ -1,0 +1,27 @@
+[
+  {
+    "case": "TC5-S01-01",
+    "status": "Fail",
+    "actual": "runner error: AssertionError: ('attempt', 503, {'code': 'PAYMENT_UNAVAILABLE', 'fieldErrors': [], 'message': 'Không thể hoàn tất yêu cầu thanh toán.'})"
+  },
+  {
+    "case": "TC5-S01-02",
+    "status": "Pass",
+    "actual": "7 ngày (2026-12-18..2026-12-24) → 200, 6 chuyến; 8 ngày → 422 INVALID_DATE_RANGE; fromDate sau toDate → 422 INVALID_DATE_RANGE; ngày sai 2026-02-30 → 400 INVALID_REQUEST; chỉ có fromDate → 400 INVALID_REQUEST; tham số lạ → 400 INVALID_REQUEST"
+  },
+  {
+    "case": "TC5-S01-03",
+    "status": "Pass",
+    "actual": "Passenger → 403 ACCESS_DENIED; chưa đăng nhập → 401 UNAUTHENTICATED; không có items trong response = True"
+  },
+  {
+    "case": "TC5-P12-02",
+    "status": "Fail",
+    "actual": "runner error: KeyError: 'x_booking'"
+  },
+  {
+    "case": "TC5-P12-04",
+    "status": "Fail",
+    "actual": "runner error: AssertionError: ('attempt', 503, {'code': 'PAYMENT_UNAVAILABLE', 'fieldErrors': [], 'message': 'Không thể hoàn tất yêu cầu thanh toán.'})"
+  }
+]

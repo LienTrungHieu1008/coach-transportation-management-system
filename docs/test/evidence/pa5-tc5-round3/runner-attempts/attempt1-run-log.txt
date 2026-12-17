@@ -1,0 +1,8 @@
+== s01/p12 run 2026-12-17T17:30:09.443005+00:00 base=http://127.0.0.1:8091 run=8bfd01
+TC5-S01-01: FAIL | runner error: AssertionError: ('attempt', 503, {'code': 'PAYMENT_UNAVAILABLE', 'fieldErrors': [], 'message': 'Không thể hoàn tất yêu cầu thanh toán.'})
+TC5-S01-02: PASS | 7 ngày (2026-12-18..2026-12-24) → 200, 6 chuyến; 8 ngày → 422 INVALID_DATE_RANGE; fromDate sau toDate → 422 INVALID_DATE_RANGE; ngày sai 2026-02-30 → 400 INVALID_REQUEST; chỉ có fromDate → 400 INVALID_REQUEST; tham số lạ → 400 INVALID_REQUEST
+TC5-S01-03: PASS | Passenger → 403 ACCESS_DENIED; chưa đăng nhập → 401 UNAUTHENTICATED; không có items trong response = True
+TC5-P12-02: FAIL | runner error: KeyError: 'x_booking'
+TC5-P12-04: FAIL | runner error: AssertionError: ('attempt', 503, {'code': 'PAYMENT_UNAVAILABLE', 'fieldErrors': [], 'message': 'Không thể hoàn tất yêu cầu thanh toán.'})
+TC5-P12-01/03 (quan sát, không tính kết quả): câu tự do không kèm mã → 503 AI_SERVICE_UNAVAILABLE reason=SERVICE_UNAVAILABLE suggestedUseCase=UC-P04; message: Trợ lý AI tạm thời không khả dụng. Vui lòng thử lại sau hoặc sử dụng chức năng tra cứu chuẩn.
+== summary: 2/5 đạt Expected trong phạm vi đã chạy; Fail = 3
