@@ -5,11 +5,17 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DataRetrievalFailureException;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -58,8 +64,20 @@ public class PaymentRepository {
     }
 
     public String summary(UUID booking, Instant asOf) {
-        return jdbc.queryForObject("""
-                select exists (select 1 from payment_transaction t join payment_attempt a using (attempt_id)
+        var values = summaries(List.of(booking), asOf);
+        if (!values.containsKey(booking)) throw new DataRetrievalFailureException("Booking unavailable");
+        return values.get(booking);
+    }
+
+    public Map<UUID, String> summaries(List<UUID> bookings, Instant asOf) {
+        var values = new LinkedHashMap<UUID, String>();
+        if (bookings.isEmpty()) return values;
+        var args = new ArrayList<Object>();
+        args.add(ts(asOf));
+        args.addAll(bookings);
+        String placeholders = String.join(",", Collections.nCopies(bookings.size(), "?"));
+        jdbc.query("""
+                select b.booking_id, exists (select 1 from payment_transaction t join payment_attempt a using (attempt_id)
                         where a.booking_id=b.booking_id) as paid,
                     exists (select 1 from payment_attempt a where a.booking_id=b.booking_id
                         and a.status='Pending' and (a.result_unknown or a.expires_at<=?)) as unknown,
@@ -67,15 +85,43 @@ public class PaymentRepository {
                         and a.status='Pending') as pending,
                     (select a.status from payment_attempt a where a.booking_id=b.booking_id
                         order by a.ordinal desc limit 1) as last_status
-                from booking b where b.booking_id=?
-                """, (r,n) -> {
-            if (r.getBoolean("paid")) return "Succeeded";
-            if (r.getBoolean("unknown")) return "Unknown";
-            if (r.getBoolean("pending")) return "Pending";
-            String status=r.getString("last_status");
-            if ("Succeeded".equals(status)) throw new DataIntegrityViolationException("Missing verified payment");
-            return status;
-        }, ts(asOf), booking);
+                from booking b where b.booking_id in (%s)
+                """.formatted(placeholders), (RowCallbackHandler) r -> {
+            String status = r.getBoolean("paid") ? "Succeeded" : r.getBoolean("unknown") ? "Unknown"
+                    : r.getBoolean("pending") ? "Pending" : r.getString("last_status");
+            if ("Succeeded".equals(status) && !r.getBoolean("paid"))
+                throw new DataIntegrityViolationException("Missing verified payment");
+            values.put(r.getObject("booking_id", UUID.class), status);
+        }, args.toArray());
+        return Collections.unmodifiableMap(values);
+    }
+
+    public Map<UUID, List<Refund>> historyRefunds(List<UUID> bookings) {
+        var values = new LinkedHashMap<UUID, List<Refund>>();
+        bookings.forEach(id -> values.put(id, new ArrayList<>()));
+        if (bookings.isEmpty()) return values;
+        String placeholders = String.join(",", Collections.nCopies(bookings.size(), "?"));
+        jdbc.query("select * from refund_request where booking_id in (" + placeholders + ") order by created_at, refund_id",
+                (RowCallbackHandler) r -> values.get(r.getObject("booking_id", UUID.class)).add(
+                    new Refund(r.getObject("refund_id", UUID.class), r.getLong("requested_amount_vnd"), r.getString("status"))),
+                bookings.toArray());
+        values.replaceAll((id, rows) -> List.copyOf(rows));
+        return Collections.unmodifiableMap(values);
+    }
+
+    public Map<UUID, List<Review>> historyReviews(List<UUID> bookings) {
+        var values = new LinkedHashMap<UUID, List<Review>>();
+        bookings.forEach(id -> values.put(id, new ArrayList<>()));
+        if (bookings.isEmpty()) return values;
+        String placeholders = String.join(",", Collections.nCopies(bookings.size(), "?"));
+        jdbc.query("""
+                select a.booking_id, c.* from reconciliation_case c join payment_attempt a using (attempt_id)
+                where a.booking_id in (%s) order by c.created_at, c.reconciliation_id
+                """.formatted(placeholders), (RowCallbackHandler) r ->
+                values.get(r.getObject("booking_id", UUID.class)).add(new Review(r.getString("reason"),
+                        r.getString("status"), r.getObject("affected_amount_vnd", Long.class))), bookings.toArray());
+        values.replaceAll((id, rows) -> List.copyOf(rows));
+        return Collections.unmodifiableMap(values);
     }
 
     public boolean insert(Attempt a) {

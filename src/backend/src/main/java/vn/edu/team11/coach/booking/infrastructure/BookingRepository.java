@@ -27,6 +27,57 @@ public class BookingRepository {
         this.jdbc = jdbc;
     }
 
+    public record HistoryBooking(UUID id, UUID tripId, UUID fromStopId, UUID toStopId, String reference,
+            String status, long amount, Instant createdAt, Instant expiresAt, Instant boardingTime, Instant alightingTime) {}
+    public record HistorySeat(UUID bookingId, UUID seatId, String label, String travellerName, long fareAmountVnd,
+            String ticketCode, String ticketStatus, Instant issuedAt, Instant checkedInAt) {}
+
+    public long historyCount(UUID passenger) {
+        return jdbc.queryForObject("select count(*) from booking where passenger_account_id=?", Long.class, passenger);
+    }
+
+    public List<HistoryBooking> history(UUID passenger, int page, int size) {
+        return jdbc.query("""
+                select * from booking where passenger_account_id=?
+                order by hold_created_at desc, booking_id desc limit ? offset ?
+                """, (r,n) -> historyRow(r), passenger, size, (long) page * size);
+    }
+
+    public HistoryBooking owned(UUID passenger, UUID id) {
+        return jdbc.query("select * from booking where passenger_account_id=? and booking_id=?",
+                (r,n) -> historyRow(r), passenger, id).stream().findFirst().orElse(null);
+    }
+
+    public HistoryBooking owned(UUID passenger, String reference) {
+        return jdbc.query("select * from booking where passenger_account_id=? and upper(booking_reference)=upper(?)",
+                (r,n) -> historyRow(r), passenger, reference).stream().findFirst().orElse(null);
+    }
+
+    public List<HistorySeat> historySeats(List<UUID> ids) {
+        if (ids.isEmpty()) return List.of();
+        String placeholders = String.join(",", java.util.Collections.nCopies(ids.size(), "?"));
+        return jdbc.query("""
+                select s.*, t.ticket_code, t.status as ticket_status, t.issued_at, t.checked_in_at
+                from booking_seat s left join ticket t on t.booking_seat_id=s.booking_seat_id
+                where s.booking_id in (%s) order by s.booking_id, s.booking_seat_id
+                """.formatted(placeholders), (r,n) -> new HistorySeat(r.getObject("booking_id", UUID.class),
+                r.getObject("physical_seat_id", UUID.class), r.getString("seat_label"), r.getString("traveller_name"),
+                r.getLong("fare_amount_vnd"), r.getString("ticket_code"), r.getString("ticket_status"),
+                historyTime(r, "issued_at"), historyTime(r, "checked_in_at")), ids.toArray());
+    }
+
+    private static HistoryBooking historyRow(java.sql.ResultSet r) throws java.sql.SQLException {
+        return new HistoryBooking(r.getObject("booking_id", UUID.class), r.getObject("trip_id", UUID.class),
+                r.getObject("from_stop_id", UUID.class), r.getObject("to_stop_id", UUID.class), r.getString("booking_reference"),
+                r.getString("status"), r.getLong("total_amount_vnd"), historyTime(r, "hold_created_at"),
+                historyTime(r, "expires_at"), historyTime(r, "boarding_time"), historyTime(r, "alighting_time"));
+    }
+
+    private static Instant historyTime(java.sql.ResultSet r, String column) throws java.sql.SQLException {
+        OffsetDateTime value = r.getObject(column, OffsetDateTime.class);
+        return value == null ? null : value.toInstant();
+    }
+
     public StoredCreation findCreation(UUID passengerId, UUID key) {
         return jdbc.query("""
                 select booking_id, booking_reference, status, total_amount_vnd, expires_at, creation_payload_hash

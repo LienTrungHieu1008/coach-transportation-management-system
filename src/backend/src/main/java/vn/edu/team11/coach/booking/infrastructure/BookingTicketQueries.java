@@ -11,6 +11,8 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Isolation;
+import vn.edu.team11.coach.booking.application.BookingHistoryService;
 import org.springframework.transaction.annotation.Transactional;
 
 import vn.edu.team11.coach.booking.contract.BookingQueryPort;
@@ -21,7 +23,18 @@ import vn.edu.team11.coach.booking.contract.TripTicketCounts;
 public class BookingTicketQueries implements BookingQueryPort {
     private final JdbcTemplate jdbc;
 
-    public BookingTicketQueries(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final BookingHistoryService history;
+
+    public BookingTicketQueries(JdbcTemplate jdbc, BookingHistoryService history) {
+        this.jdbc = jdbc;
+        this.history = history;
+    }
+
+    @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public OwnedBookingFacts getOwnedBookingFacts(String reference, Requester requester) {
+        return history.facts(reference, requester);
+    }
 
     @Override
     @Transactional(readOnly = true, propagation = Propagation.MANDATORY)
