@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GlobalVariableEntities>
+   <description>Local Compose stack started with WEB_PORT=8089 and the PA4 runtime fixtures (see README.md).</description>
+   <name>default</name>
+   <tag></tag>
+   <defaultProfile>true</defaultProfile>
+   <GlobalVariableEntity>
+      <description>Web origin served by Nginx (React + /api proxy)</description>
+      <initValue>'http://127.0.0.1:8089'</initValue>
+      <name>baseUrl</name>
+   </GlobalVariableEntity>
+   <GlobalVariableEntity>
+      <description>Boarding date D (yyyy-MM-dd) of trip_demo_runtime.sql. Empty = tomorrow in Asia/Ho_Chi_Minh, valid only on the day the fixture was seeded.</description>
+      <initValue>''</initValue>
+      <name>boardingDate</name>
+   </GlobalVariableEntity>
+</GlobalVariableEntities>

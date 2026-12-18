@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react'
-import type { SearchCriteria, StopOption, TripDetails, TripSearchItem, TripSearchPage } from '../../shared/api/journeyTypes'
+import { useCallback, useState, type FormEvent } from 'react'
+import type { SearchCriteria, SeatAvailability, StopOption, TripDetails, TripSearchItem, TripSearchPage } from '../../shared/api/journeyTypes'
+import { MAX_BOOKING_SEATS, type SelectedSeatDraft } from '../../shared/booking/bookingHandoffTypes'
 import { JourneyIcon } from './JourneyIcon'
 import { describeError } from './journeyErrors'
 import { useSeatAvailability, type SeatSelection } from './useSeatAvailability'
@@ -17,7 +18,7 @@ const reasonLabels: Record<string, string> = {
 
 type Navigation = { onNavigate: (page: JourneyPage) => void }
 
-/* Skilens Signature Viewfinder Section Label (TL & BR L-brackets) */
+/* Skilens Signature Viewfinder Section Label (TL & BR L-Brackets) */
 function ViewfinderTitle({ label, variant = 'dark' }: { label: string; variant?: 'dark' | 'light' }) {
   return (
     <span className={`sk-viewfinder-title sk-viewfinder-${variant}`}>
@@ -92,7 +93,7 @@ const servicePackages = [
     points: [
       'Phân tách rõ từng tầng, vị trí đầu xe và cuối xe',
       'Trạng thái còn trống, không khả dụng và chưa xác minh dễ đọc',
-      'Chế độ chỉ xem công khai, không giữ chỗ hay đặt vé',
+      'Xem sơ đồ ghế chưa tạo giữ chỗ; ghế chỉ được giữ khi xác nhận bước giữ ghế',
     ],
   },
 ]
@@ -139,7 +140,7 @@ const faqItems = [
   },
   {
     question: 'Xem tình trạng ghế có tự động giữ chỗ hay tạo đặt vé không?',
-    answer: 'Không. Chế độ tra cứu công khai hiện tại chỉ phục vụ xem lịch chạy, chi tiết điểm dừng và tình trạng ghế theo thời gian thực, không tạo đặt vé hay giữ chỗ.',
+    answer: 'Không. Xem sơ đồ ghế chưa tạo giữ chỗ hay đặt vé. Ghế chỉ được giữ sau khi bạn chọn ghế, đăng nhập tài khoản hành khách và xác nhận ở bước giữ ghế.',
   },
   {
     question: 'Vì sao sơ đồ ghế đôi khi hiển thị trạng thái "Chưa xác minh"?',
@@ -423,7 +424,7 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
             {!catalogue.loading && catalogue.data?.length === 0 && <p className="hero-status" role="status">Chưa có điểm phục vụ.</p>}
           </div>
 
-          {/* Skilens Signature 2-Column Hero Row (Uppercase H1 + Action on Left, Framed Preview Card on Right) */}
+          {/* Skilens Signature 2-Column Hero Row */}
           <div className="sk-hero-row">
             <div className="sk-hero-title-col">
               <h1>
@@ -448,7 +449,6 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
               </div>
             </div>
 
-            {/* Skilens Video Play Framed Preview Card (4px white border, rounded 16px) */}
             <button
               type="button"
               className="sk-video-preview"
@@ -473,7 +473,7 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
         </div>
       </section>
 
-      {/* 2. SKILENS ABOUT SECTION (#eef2f4 bg, Viewfinder title, Editorial Statement + Dual Staggered Photos) */}
+      {/* 2. SKILENS ABOUT SECTION */}
       <section id="about" className="sk-about">
         <div className="wrap sk-about-container">
           <div className="sk-about-header">
@@ -531,7 +531,7 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
         </div>
       </section>
 
-      {/* 3. SKILENS WORK / FEATURED ROUTES & STOPS SHOWCASE (#101828 Dark Slate + Viewfinder Brackets & Crosshairs) */}
+      {/* 3. SKILENS WORK / FEATURED ROUTES SHOWCASE */}
       <section id="work" className="sk-work">
         <div className="wrap sk-work-container">
           <div className="sk-work-header">
@@ -542,7 +542,6 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
             </p>
           </div>
 
-          {/* Live Stops Directory from Backend API */}
           {stops.length > 0 && (
             <div className="sk-stops-strip" aria-label="Danh mục điểm phục vụ hiện hành">
               <span className="sk-stops-strip-label tabular-value">
@@ -566,7 +565,6 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
             </div>
           )}
 
-          {/* Skilens 5-Card Viewfinder Showcase Grid (Featured 01 - 05) */}
           <div className="sk-work-grid">
             {featuredRoutes.map((item, idx) => {
               const linkedStop = stops[idx]
@@ -599,7 +597,7 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
         </div>
       </section>
 
-      {/* 4. SKILENS SERVICES SECTION (#eef2f4 bg, 3 Visual Package Cards) */}
+      {/* 4. SKILENS SERVICES SECTION */}
       <section id="services" className="sk-services">
         <div className="wrap">
           <div className="sk-section-top">
@@ -633,7 +631,7 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
         </div>
       </section>
 
-      {/* 5. SKILENS TESTIMONIALS SECTION (#eef2f4 bg, Photo-Backed Cards with Frosted White Quote Boxes) */}
+      {/* 5. SKILENS TESTIMONIALS SECTION */}
       <section id="testimonial" className="sk-testimonials">
         <div className="wrap">
           <div className="sk-section-top">
@@ -658,7 +656,7 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
         </div>
       </section>
 
-      {/* 6. SKILENS CTA SECTION (Full-bleed Sunset Highway Photo Card + Light Action Pill) */}
+      {/* 6. SKILENS CTA SECTION */}
       <section className="sk-cta">
         <div className="wrap">
           <div className="sk-cta-card">
@@ -683,7 +681,7 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
         </div>
       </section>
 
-      {/* 7. SKILENS FAQ ACCORDION SECTION (#eef2f4 bg, Crisp White 8px Cards + Steel Rotating Plus Icon) */}
+      {/* 7. SKILENS FAQ ACCORDION SECTION */}
       <section id="faq" className="sk-faq">
         <div className="wrap sk-faq-container">
           <div className="sk-faq-left">
@@ -978,7 +976,7 @@ export function DetailsPage({ state, onNavigate, onRetry, onOpenSeats }: Navigat
                   <JourneyIcon name="arrowUpRight" className="btn-arrow-diag" />
                 </span>
               </button>
-              <small className="fare-footnote">Xem ghế không giữ chỗ.</small>
+              <small className="fare-footnote">Xem sơ đồ ghế chưa tạo giữ chỗ.</small>
             </aside>
           </div>
         </>
@@ -987,8 +985,32 @@ export function DetailsPage({ state, onNavigate, onRetry, onOpenSeats }: Navigat
   )
 }
 
-export function SeatsPage({ selection, onNavigate }: Navigation & { selection: SeatSelection }) {
-  const state = useSeatAvailability(selection)
+export function SeatsPage({
+  selection,
+  onNavigate,
+  onContinueToHold,
+}: Navigation & {
+  selection: SeatSelection
+  onContinueToHold?: (seats: SelectedSeatDraft[], availability: SeatAvailability) => void
+}) {
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [droppedNotice, setDroppedNotice] = useState<string | null>(null)
+  const [limitNotice, setLimitNotice] = useState<string | null>(null)
+
+  const handleFreshAvailability = useCallback((fresh: SeatAvailability) => {
+    const freeIds = new Set(
+      fresh.seats.filter(s => s.status === 'FREE').map(s => s.physicalSeatId),
+    )
+    setSelectedIds(current => {
+      const next = current.filter(id => freeIds.has(id))
+      if (next.length < current.length) {
+        setDroppedNotice('Một số ghế bạn chọn không còn trống và đã được bỏ chọn.')
+      }
+      return next.length === current.length ? current : next
+    })
+  }, [])
+
+  const state = useSeatAvailability(selection, { onFreshData: handleFreshAvailability })
   const data = state.data
   const statuses = new Map(data?.seats.map(s => [s.physicalSeatId, s]))
   const decks = [...new Set(data?.layout.seats.map(s => s.deck) ?? [])].sort((a, b) => a - b)
@@ -997,6 +1019,38 @@ export function SeatsPage({ selection, onNavigate }: Navigation & { selection: S
   const blocked = state.error !== null && describeError(state.error).action !== 'retry'
   const soldOut = !!data && !state.stale && !state.error && data.seats.length > 0 && data.seats.every(s => s.status === 'UNAVAILABLE')
   const freeCount = data ? data.seats.filter(s => s.status === 'FREE').length : 0
+
+  function toggleSeat(physicalSeatId: string) {
+    setLimitNotice(null)
+    setDroppedNotice(null)
+    setSelectedIds(current => {
+      if (current.includes(physicalSeatId)) {
+        return current.filter(id => id !== physicalSeatId)
+      }
+      if (current.length >= MAX_BOOKING_SEATS) {
+        setLimitNotice(`Mỗi lần giữ ghế chỉ chọn tối đa ${MAX_BOOKING_SEATS} ghế.`)
+        return current
+      }
+      return [...current, physicalSeatId]
+    })
+  }
+
+  function handleContinue() {
+    if (!onContinueToHold || !data || state.stale || state.loading || selectedIds.length === 0) return
+    const layoutMap = new Map(data.layout.seats.map(s => [s.physicalSeatId, s]))
+    const picked: SelectedSeatDraft[] = selectedIds
+      .map(id => layoutMap.get(id))
+      .filter((seat): seat is NonNullable<typeof seat> => Boolean(seat))
+      .map(seat => ({
+        physicalSeatId: seat.physicalSeatId,
+        label: seat.label,
+        deck: seat.deck,
+        travellerName: '',
+      }))
+    if (picked.length > 0) {
+      onContinueToHold(picked, data)
+    }
+  }
 
   return (
     <section className="page-section wrap page-enter">
@@ -1008,7 +1062,9 @@ export function SeatsPage({ selection, onNavigate }: Navigation & { selection: S
 
       <div className="detail-heading">
         <div>
-          <p className="section-kicker">CHỈ XEM · KHÔNG GIỮ CHỖ</p>
+          <p className="section-kicker">
+            {onContinueToHold ? 'XEM GHẾ · CHỌN ĐỂ GIỮ CHỖ' : 'XEM SƠ ĐỒ GHẾ · CHƯA TẠO GIỮ CHỖ'}
+          </p>
           <h1>Tình trạng ghế theo chặng</h1>
           <p className="page-subtitle">Trạng thái được xác minh lại định kỳ và khi hết hạn giữ chỗ.</p>
         </div>
@@ -1029,6 +1085,13 @@ export function SeatsPage({ selection, onNavigate }: Navigation & { selection: S
           <span>Đang xác minh lại. Không có ghế nào được xem là trống từ dữ liệu cũ.</span>
         </p>
       )}
+      {droppedNotice && (
+        <p className="state-message" role="status">
+          <JourneyIcon name="info" />
+          <span>{droppedNotice}</span>
+        </p>
+      )}
+      {limitNotice && <p className="form-notice" role="alert">{limitNotice}</p>}
       {soldOut && (
         <div className="empty-state sold-out-state" role="status">
           <span className="state-icon" aria-hidden="true"><JourneyIcon name="seat" /></span>
@@ -1071,6 +1134,7 @@ export function SeatsPage({ selection, onNavigate }: Navigation & { selection: S
                         const status = state.stale ? 'UNKNOWN' : statuses.get(seat.physicalSeatId)?.status ?? 'UNKNOWN'
                         const label = status === 'FREE' ? 'Còn trống' : status === 'UNAVAILABLE' ? 'Không khả dụng' : 'Chưa xác minh'
                         const expiry = !state.stale ? statuses.get(seat.physicalSeatId)?.expiresAt : null
+                        const isSelected = selectedIds.includes(seat.physicalSeatId)
                         return (
                           <div
                             className="seat-cell"
@@ -1080,12 +1144,22 @@ export function SeatsPage({ selection, onNavigate }: Navigation & { selection: S
                             <div
                               role="img"
                               aria-label={`Ghế ${seat.label}: ${label}`}
-                              className={`seat seat-${status.toLowerCase()}`}
+                              className={`seat seat-${status.toLowerCase()}${isSelected ? ' seat-selected' : ''}`}
                             >
                               <JourneyIcon name="seat" />
                               <b>{seat.label}</b>
                               <small>{label}</small>
                             </div>
+                            {onContinueToHold && status === 'FREE' && (
+                              <button
+                                type="button"
+                                className={isSelected ? 'seat-pick-btn seat-pick-active' : 'seat-pick-btn'}
+                                aria-pressed={isSelected}
+                                onClick={() => toggleSeat(seat.physicalSeatId)}
+                              >
+                                {isSelected ? `Đã chọn ${seat.label}` : `Chọn ghế ${seat.label}`}
+                              </button>
+                            )}
                             {expiry && <small className="seat-expiry tabular-value">Giữ đến {fullTime(expiry)}</small>}
                           </div>
                         )
@@ -1120,8 +1194,26 @@ export function SeatsPage({ selection, onNavigate }: Navigation & { selection: S
               <span>Đóng bán</span>
               <b className="tabular-value">{fullTime(data.bookingClosesAt)}</b>
             </div>
+            {onContinueToHold && (
+              <div className="seat-handoff-box">
+                <p className="seat-picked-count tabular-value">
+                  <b>Đã chọn: {selectedIds.length}/{MAX_BOOKING_SEATS} ghế</b>
+                </p>
+                <button
+                  type="button"
+                  className="sk-action sk-action-dark full-button"
+                  disabled={selectedIds.length === 0 || state.stale || state.loading}
+                  onClick={handleContinue}
+                >
+                  <span>Tiếp tục giữ ghế</span>
+                  <span className="sk-action-icon" aria-hidden="true">
+                    <JourneyIcon name="arrowUpRight" className="btn-arrow-diag" />
+                  </span>
+                </button>
+              </div>
+            )}
             <p className="read-only-note">
-              Xem ghế không tạo Booking hoặc giữ chỗ. Ghế có thể thay đổi ở lần kiểm tra tiếp theo.
+              Xem sơ đồ ghế chưa tạo Booking hoặc giữ chỗ. Ghế chỉ được giữ sau khi bạn xác nhận ở bước P08.
             </p>
           </aside>
         </div>

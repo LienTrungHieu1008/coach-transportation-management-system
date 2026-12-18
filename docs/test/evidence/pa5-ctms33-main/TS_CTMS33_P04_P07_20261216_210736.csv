@@ -1,0 +1,22 @@
+Suite/Test/Step Name,Browser,Description,Tag,Start time,End time,Duration,Status
+TS_CTMS33_P04_P07,Chrome 159.0.8154.59,CTMS-33: UC-P04 and UC-P07 WebUI scenarios on the PA4 A/B/C runtime fixture.,,16-12-2026 21:07:43,16-12-2026 21:08:25,41.896s,PASSED
+,,,,,,,
+Test Cases/P04/KAT-P04-01,Chrome 159.0.8154.59,UC-P04 normal: search Demo Stop A to C on D lists the day and overnight Trips at 250.000d (PA4 TC-P04-02).,CTMS-33,16-12-2026 21:07:43,16-12-2026 21:07:54,10.241s,PASSED
+try,Chrome 159.0.8154.59,,,16-12-2026 21:07:44,16-12-2026 21:07:53,9.803s,PASSED
+Finally,Chrome 159.0.8154.59,,,16-12-2026 21:07:53,16-12-2026 21:07:54,0.245s,PASSED
+,,,,,,,
+Test Cases/P04/KAT-P04-02,Chrome 159.0.8154.59,UC-P04 negative: same boarding and alighting Stop is rejected on the form; no result page.,CTMS-33,16-12-2026 21:07:54,16-12-2026 21:08:00,6.246s,PASSED
+try,Chrome 159.0.8154.59,,,16-12-2026 21:07:54,16-12-2026 21:08:00,5.932s,PASSED
+Finally,Chrome 159.0.8154.59,,,16-12-2026 21:08:00,16-12-2026 21:08:00,0.229s,PASSED
+,,,,,,,
+Test Cases/P04/KAT-P04-03,Chrome 159.0.8154.59,UC-P04 negative: reversed Segment C to A shows INVALID_SEGMENT error (PA4 TC-P04-05).,CTMS-33,16-12-2026 21:08:00,16-12-2026 21:08:06,6.172s,PASSED
+try,Chrome 159.0.8154.59,,,16-12-2026 21:08:00,16-12-2026 21:08:06,5.865s,PASSED
+Finally,Chrome 159.0.8154.59,,,16-12-2026 21:08:06,16-12-2026 21:08:06,0.223s,PASSED
+,,,,,,,
+Test Cases/P07/KAT-P07-01,Chrome 159.0.8154.59,"UC-P07 normal: day Trip A to B seat map shows A1, B2, C1, C2 free and A2, B1 unavailable (PA4 TC-P07-01).",CTMS-33,16-12-2026 21:08:06,16-12-2026 21:08:16,9.633s,PASSED
+try,Chrome 159.0.8154.59,,,16-12-2026 21:08:06,16-12-2026 21:08:16,9.319s,PASSED
+Finally,Chrome 159.0.8154.59,,,16-12-2026 21:08:16,16-12-2026 21:08:16,0.226s,PASSED
+,,,,,,,
+Test Cases/P07/KAT-P07-02,Chrome 159.0.8154.59,"UC-P07 boundary: day Trip B to C reuses A2 held only on A to B, while B1 confirmed A to C stays unavailable (PA4 TC-P07-02).",CTMS-33,16-12-2026 21:08:16,16-12-2026 21:08:25,8.934s,PASSED
+try,Chrome 159.0.8154.59,,,16-12-2026 21:08:16,16-12-2026 21:08:24,8.640s,PASSED
+Finally,Chrome 159.0.8154.59,,,16-12-2026 21:08:24,16-12-2026 21:08:25,0.226s,PASSED

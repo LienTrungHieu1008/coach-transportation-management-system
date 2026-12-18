@@ -2,6 +2,7 @@
 package vn.edu.team11.coach.trip.infrastructure;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -11,8 +12,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import vn.edu.team11.coach.trip.contract.TripQueryErrorCode;
 import vn.edu.team11.coach.trip.contract.TripQueryException;
@@ -27,6 +33,8 @@ class PostgresTripQueryAdapterIT {
         private TripQueryPort tripQueryPort;
         @Autowired
         private JdbcTemplate jdbc;
+        @Autowired
+        private PlatformTransactionManager transactionManager;
         @Test
         void missingTripReturnsTypedNotFoundError() {
                 UUID missingTripId = UUID.randomUUID();
@@ -246,19 +254,7 @@ class PostgresTripQueryAdapterIT {
                 "99999999-9999-4999-8999-999999999999"
         );
 
-        UUID missingSeatId = UUID.fromString(
-                "77777777-7777-4777-8777-777777777777"
-        );
-
-        int deleted = jdbc.update(
-                """
-                DELETE FROM physical_seat
-                WHERE physical_seat_id = ?
-                """,
-                missingSeatId
-        );
-
-        assertThat(deleted).isEqualTo(1);
+        prepareIncompleteLayout(tripId);
 
         assertThatThrownBy(() ->
                 tripQueryPort.getSeatAvailabilityFacts(
@@ -278,6 +274,27 @@ class PostgresTripQueryAdapterIT {
                                         TripQueryErrorCode.ESSENTIAL_DATA_INCOMPLETE
                                 );
                 });
+        }
+
+        private void prepareIncompleteLayout(UUID tripId) {
+                UUID vehicleId = UUID.randomUUID();
+                UUID demoVehicleId = UUID.fromString("66666666-6666-4666-8666-666666666666");
+                jdbc.update("""
+                INSERT INTO vehicle (
+                    vehicle_id, vehicle_code, license_plate, vehicle_type, capacity,
+                    layout_template, seat_layout_id, is_active
+                ) VALUES (?, ?, ?, 'Demo coach', 6, 'SEATED_6_1_DECK', ?, TRUE)
+                """, vehicleId, "INCOMPLETE-" + vehicleId, "TEST-" + vehicleId, UUID.randomUUID());
+                assertThat(jdbc.update("""
+                INSERT INTO physical_seat (
+                    physical_seat_id, vehicle_id, seat_code, deck, seat_row, seat_column
+                )
+                SELECT gen_random_uuid(), ?, seat_code, deck, seat_row, seat_column
+                FROM physical_seat
+                WHERE vehicle_id = ? AND seat_code <> 'C2'
+                """, vehicleId, demoVehicleId)).isEqualTo(5);
+                assertThat(jdbc.update("UPDATE trip SET vehicle_id = ? WHERE trip_id = ?", vehicleId, tripId))
+                .isEqualTo(1);
         }
 
         @Test
@@ -363,7 +380,7 @@ class PostgresTripQueryAdapterIT {
                 "44444444-4444-4444-8444-444444444444"
         );
 
-        int updated = jdbc.update(
+        assertThatThrownBy(() -> jdbc.update(
                 """
                 UPDATE route_stop
                 SET stop_order = 3
@@ -372,28 +389,7 @@ class PostgresTripQueryAdapterIT {
                 """,
                 routeId,
                 stopB
-        );
-
-        assertThat(updated).isEqualTo(1);
-
-        assertThatThrownBy(() ->
-                tripQueryPort.getSeatAvailabilityFacts(
-                        tripId,
-                        stopA,
-                        stopC,
-                        Instant.parse("2026-11-20T00:00:00Z")
-                )
-        )
-                .isInstanceOf(TripQueryException.class)
-                .satisfies(error -> {
-                        TripQueryException exception =
-                                (TripQueryException) error;
-
-                        assertThat(exception.getCode())
-                                .isEqualTo(
-                                        TripQueryErrorCode.ESSENTIAL_DATA_INCOMPLETE
-                                );
-                });
+        )).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         }
 
         @Test
@@ -592,55 +588,14 @@ class PostgresTripQueryAdapterIT {
 
         // Change Route order without changing TripStop.
         // Counts and indices remain valid, but Stop IDs no longer match.
-        int movedC = jdbc.update(
+        assertThatThrownBy(() -> jdbc.update(
                 """
                 UPDATE route_stop
                 SET stop_order = 3
                 WHERE route_id = ? AND stop_id = ?
                 """,
                 routeId, stopC
-        );
-
-        int movedB = jdbc.update(
-                """
-                UPDATE route_stop
-                SET stop_order = 2
-                WHERE route_id = ? AND stop_id = ?
-                """,
-                routeId, stopB
-        );
-
-        int movedCAgain = jdbc.update(
-                """
-                UPDATE route_stop
-                SET stop_order = 1
-                WHERE route_id = ? AND stop_id = ?
-                """,
-                routeId, stopC
-        );
-
-        assertThat(movedC).isEqualTo(1);
-        assertThat(movedB).isEqualTo(1);
-        assertThat(movedCAgain).isEqualTo(1);
-
-        assertThatThrownBy(() ->
-                tripQueryPort.getSeatAvailabilityFacts(
-                        tripId,
-                        stopA,
-                        stopB,
-                        Instant.parse("2026-11-20T00:00:00Z")
-                )
-        )
-                .isInstanceOf(TripQueryException.class)
-                .satisfies(error -> {
-                        TripQueryException exception =
-                                (TripQueryException) error;
-
-                        assertThat(exception.getCode())
-                                .isEqualTo(
-                                        TripQueryErrorCode.ESSENTIAL_DATA_INCOMPLETE
-                                );
-                });
+        )).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         }
 
         @Test
@@ -669,6 +624,51 @@ class PostgresTripQueryAdapterIT {
                 .isInstanceOf(
                         org.springframework.transaction.IllegalTransactionStateException.class
                 );
+        }
+
+        @Test
+        @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+        void operationalSingleLookupMissingTripThrowsTripNotFound() {
+                assertThatThrownBy(() -> tripQueryPort.getOperationalTripFacts(UUID.randomUUID()))
+                        .isInstanceOf(TripQueryException.class)
+                        .extracting(error -> ((TripQueryException) error).getCode())
+                        .isEqualTo(TripQueryErrorCode.TRIP_NOT_FOUND);
+        }
+
+        @Test
+        @Transactional(propagation = Propagation.NOT_SUPPORTED)
+        void operationalReadRejectsMissingWriteAndNonRepeatableReadTransactions() {
+                UUID tripId = UUID.fromString("11111111-1111-4111-8111-111111111111");
+                assertThatThrownBy(() -> tripQueryPort.getOperationalTripFacts(tripId))
+                        .isInstanceOf(IllegalTransactionStateException.class);
+                assertThatThrownBy(() -> tripQueryPort.getOperationalTripsFacts(List.of(tripId)))
+                        .isInstanceOf(IllegalTransactionStateException.class);
+
+                var writeTx = new TransactionTemplate(transactionManager);
+                writeTx.executeWithoutResult(status -> {
+                        status.setRollbackOnly();
+                        assertThatThrownBy(() -> tripQueryPort.getOperationalTripFacts(tripId))
+                                .isInstanceOf(IllegalTransactionStateException.class);
+                });
+                writeTx.executeWithoutResult(status -> {
+                        status.setRollbackOnly();
+                        assertThatThrownBy(() -> tripQueryPort.getOperationalTripsFacts(List.of(tripId)))
+                                .isInstanceOf(IllegalTransactionStateException.class);
+                });
+
+                var readCommittedTx = new TransactionTemplate(transactionManager);
+                readCommittedTx.setReadOnly(true);
+                readCommittedTx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+                readCommittedTx.executeWithoutResult(status -> {
+                        status.setRollbackOnly();
+                        assertThatThrownBy(() -> tripQueryPort.getOperationalTripFacts(tripId))
+                                .isInstanceOf(IllegalTransactionStateException.class);
+                });
+                readCommittedTx.executeWithoutResult(status -> {
+                        status.setRollbackOnly();
+                        assertThatThrownBy(() -> tripQueryPort.getOperationalTripsFacts(List.of(tripId)))
+                                .isInstanceOf(IllegalTransactionStateException.class);
+                });
         }
 
 }

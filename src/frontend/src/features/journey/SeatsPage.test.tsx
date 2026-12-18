@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { journeyApi, JourneyApiError } from '../../shared/api/journey'
 import type { SeatAvailability } from '../../shared/api/journeyTypes'
@@ -61,5 +61,65 @@ describe('B02: seat page after a non-retryable rejection', () => {
     render(<SeatsPage selection={selection} onNavigate={() => {}} />); await flush()
     expect(screen.getByRole('alert')).toBeTruthy()
     expect(screen.queryByText(/Đang xác minh lại/)).toBeNull()
+  })
+
+  it('permanently removes a selected seat when refresh marks it UNAVAILABLE even if it becomes FREE later', async () => {
+    const a1Taken: SeatAvailability = {
+      ...open,
+      serverTime: '2026-11-20T02:00:15Z',
+      seats: open.seats.map(s =>
+        s.physicalSeatId === open.layout.seats[0].physicalSeatId
+          ? { ...s, status: 'UNAVAILABLE' as const }
+          : s,
+      ),
+    }
+    const a1FreeAgain: SeatAvailability = {
+      ...open,
+      serverTime: '2026-11-20T02:00:30Z',
+    }
+    vi.spyOn(journeyApi, 'getSeatAvailability')
+      .mockResolvedValueOnce({ ...open, serverTime: '2026-11-20T02:00:00Z' })
+      .mockResolvedValueOnce(a1Taken)
+      .mockResolvedValueOnce(a1FreeAgain)
+
+    render(<SeatsPage selection={selection} onNavigate={() => {}} onContinueToHold={() => {}} />)
+    await flush()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn ghế A1' }))
+    expect(screen.getByRole('button', { name: 'Đã chọn A1' }).getAttribute('aria-pressed')).toBe('true')
+
+    // Poll 2: A1 becomes UNAVAILABLE -> permanently dropped from selectedIds.
+    await act(async () => vi.advanceTimersByTime(15000)); await flush()
+    expect(screen.getByText(/Một số ghế bạn chọn không còn trống/)).toBeTruthy()
+
+    // Poll 3: A1 becomes FREE again -> must NOT resurrect as selected.
+    await act(async () => vi.advanceTimersByTime(15000)); await flush()
+    const pickA1 = screen.getByRole('button', { name: 'Chọn ghế A1' })
+    expect(pickA1.getAttribute('aria-pressed')).toBe('false')
+    expect(screen.getByText('Đã chọn: 0/6 ghế')).toBeTruthy()
+  })
+
+  it('blocks Tiếp tục giữ ghế while seat data is refreshing or stale', async () => {
+    let resolveRefresh: ((value: SeatAvailability) => void) | undefined
+    vi.spyOn(journeyApi, 'getSeatAvailability')
+      .mockResolvedValueOnce({ ...open, serverTime: '2026-11-20T02:00:00Z' })
+      .mockImplementationOnce(() => new Promise<SeatAvailability>(r => { resolveRefresh = r }))
+
+    render(<SeatsPage selection={selection} onNavigate={() => {}} onContinueToHold={() => {}} />)
+    await flush()
+
+    const continueBtn = screen.getByRole<HTMLButtonElement>('button', { name: /Tiếp tục giữ ghế/ })
+    expect(continueBtn.disabled).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn ghế A1' }))
+    expect(continueBtn.disabled).toBe(false)
+
+    // Trigger refresh -> while loading, continuation must be blocked.
+    fireEvent.click(screen.getByRole('button', { name: /Làm mới tình trạng ghế/ }))
+    expect(continueBtn.disabled).toBe(true)
+
+    await act(async () => resolveRefresh?.({ ...open, serverTime: '2026-11-20T02:00:10Z' }))
+    await flush()
+    expect(continueBtn.disabled).toBe(false)
   })
 })

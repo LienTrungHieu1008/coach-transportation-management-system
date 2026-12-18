@@ -1,0 +1,416 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="TS_CTMS33_P04_P07" time="40.286" tests="5" passed="5" failures="0" errors="0" incompleted="0" skipped="0">
+   <testsuite name="TS_CTMS33_P04_P07" tests="5" passed="5" failures="0" errors="0" incompleted="0" skipped="0" time="40.286" timestamp="2026-12-01T03:21:45.737Z" hostname="REDACTED" id="Test Suites/TS_CTMS33_P04_P07" status="PASSED">
+      <properties>
+         <property name="deviceName" value=""/>
+         <property name="devicePlatform"/>
+         <property name="logFolder" value="<repo>\\tests\\katalon\\CTMS-Katalon\\Reports\\20261201_102140\\TS_CTMS33_P04_P07\\20261201_102140"/>
+         <property name="logFiles" value="<repo>\\tests\\katalon\\CTMS-Katalon\\Reports\\20261201_102140\\TS_CTMS33_P04_P07\\20261201_102140\\console0.log, <repo>\\tests\\katalon\\CTMS-Katalon\\Reports\\20261201_102140\\TS_CTMS33_P04_P07\\20261201_102140\\execution0.log"/>
+         <property name="attachments" value=""/>
+         <property name="executionBindingVariables" value="[]"/>
+         <property name="hostName" value="REDACTED"/>
+         <property name="os" value="Windows 11 64bit"/>
+         <property name="katalonVersion" value="11.7.0"/>
+         <property name="browser" value="Chrome 158.0.8127.88"/>
+         <property name="userFullName" value="Dinh Duc Hieu"/>
+         <property name="hostAddress" value="REDACTED"/>
+         <property name="sessionId" value="500700b31d7aa3a3df83e93074ef11c3"/>
+         <property name="projectName" value="CTMS-Katalon"/>
+         <property name="seleniumVersion" value="4.46.0"/>
+         <property name="proxyInformation" value="ProxyInformation { proxyOption=NO_PROXY, proxyServerType=HTTP, username=, password=********, proxyServerAddress=, proxyServerPort=0, executionList=&quot;&quot;, isApplyToDesiredCapabilities=true }"/>
+         <property name="platform" value="Windows 11"/>
+      </properties>
+      <testcase name="Test Cases/P04/KAT-P04-01" time="9.454" classname="Test Cases/P04/KAT-P04-01" status="PASSED" tag="CTMS-33">
+         <system-out><![CDATA[01-12-2026T10:21:46 - [TEST_CASE][PASSED] - Test Cases/P04/KAT-P04-01: Test Cases/P04/KAT-P04-01
+
+01-12-2026T10:21:46 - [TEST_STEP][PASSED] - try: Actual object '2' and expected object '2' are equal
+
+01-12-2026T10:21:46 - [TEST_STEP][PASSED] - JourneyUi.openHome(): Object '//select[@id='from-stop']/option[normalize-space()='Demo Stop A']' is present
+
+01-12-2026T10:21:46 - [MESSAGE][INFO] - Starting 'Chrome' driver
+
+01-12-2026T10:21:46 - [MESSAGE][WARNING] - The "Wait for network requests to finish" option is deprecated and can slow down execution. Smart Wait already waits for the target element to be ready.
+
+01-12-2026T10:21:46 - [MESSAGE][INFO] - Action delay is set to 0 milliseconds
+
+01-12-2026T10:21:49 - [MESSAGE][PASSED] - Browser is opened with url: ''
+
+01-12-2026T10:21:50 - [MESSAGE][INFO] - Viewport size mismatch (1,282x732). Trying to set it again.
+
+01-12-2026T10:21:51 - [MESSAGE][WARNING] - Viewport size mismatch (1280x1280).
+
+01-12-2026T10:21:51 - [MESSAGE][PASSED] - Navigate to 'http://127.0.0.1:8089' successfully
+
+01-12-2026T10:21:51 - [MESSAGE][PASSED] - Object '#from-stop' is clickable
+
+01-12-2026T10:21:52 - [MESSAGE][PASSED] - Object '//select[@id='from-stop']/option[normalize-space()='Demo Stop A']' is present
+
+01-12-2026T10:21:52 - [TEST_STEP][PASSED] - JourneyUi.search("Demo Stop A", "Demo Stop C", JourneyUi.boardingDate()): Object: '//form//button[contains(normalize-space(), 'Tìm chuyến')]' is clicked on
+
+01-12-2026T10:21:52 - [MESSAGE][PASSED] - All options with label 'Demo Stop A' are selected in object '#from-stop' 
+
+01-12-2026T10:21:53 - [MESSAGE][PASSED] - All options with label 'Demo Stop C' are selected in object '#to-stop' 
+
+01-12-2026T10:21:53 - [MESSAGE][PASSED] - Execute JavaScript '
+			const input = document.getElementById('boarding-date');
+			const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+			setter.call(input, arguments[0]);
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			input.dispatchEvent(new Event('change', { bubbles: true }));
+		' successfully
+
+01-12-2026T10:21:53 - [MESSAGE][PASSED] - Object '#boarding-date' has attribute 'value' with value '2026-12-02'
+
+01-12-2026T10:21:53 - [MESSAGE][PASSED] - Object: '//form//button[contains(normalize-space(), 'Tìm chuyến')]' is clicked on
+
+01-12-2026T10:21:53 - [TEST_STEP][PASSED] - JourneyUi.verifyResultCount(2): Actual object '2' and expected object '2' are equal
+
+01-12-2026T10:21:54 - [MESSAGE][PASSED] - Object '//p[@role='status' and normalize-space()='2 chuyến phù hợp']' is visible
+
+01-12-2026T10:21:54 - [MESSAGE][PASSED] - Found web elements by test object article.trip-card
+
+01-12-2026T10:21:54 - [MESSAGE][PASSED] - Actual object '2' and expected object '2' are equal
+
+01-12-2026T10:21:54 - [TEST_STEP][PASSED] - verifyElementPresent(JourneyUi.xpath("//article[contains(@class,'trip-card')][1]//div[contains(@class,'trip-timing')]/div[1]/b[normalize-space()='09:00']"), 10): Object '//article[contains(@class,'trip-card')][1]//div[contains(@class,'trip-timing')]/div[1]/b[normalize-space()='09:00']' is present
+
+01-12-2026T10:21:54 - [MESSAGE][PASSED] - Object '//article[contains(@class,'trip-card')][1]//div[contains(@class,'trip-timing')]/div[1]/b[normalize-space()='09:00']' is present
+
+01-12-2026T10:21:54 - [TEST_STEP][PASSED] - verifyElementPresent(JourneyUi.xpath("//article[contains(@class,'trip-card')][2]//div[contains(@class,'trip-timing')]/div[1]/b[normalize-space()='22:30']"), 10): Object '//article[contains(@class,'trip-card')][2]//div[contains(@class,'trip-timing')]/div[1]/b[normalize-space()='22:30']' is present
+
+01-12-2026T10:21:55 - [MESSAGE][PASSED] - Object '//article[contains(@class,'trip-card')][2]//div[contains(@class,'trip-timing')]/div[1]/b[normalize-space()='22:30']' is present
+
+01-12-2026T10:21:55 - [TEST_STEP][PASSED] - priced = 000đ']"), 10).size(): Found web elements by test object //article[contains(@class,'trip-card')]//div[contains(@class,'trip-price')]/b[normalize-space()='250.000đ']
+
+01-12-2026T10:21:55 - [MESSAGE][PASSED] - Found web elements by test object //article[contains(@class,'trip-card')]//div[contains(@class,'trip-price')]/b[normalize-space()='250.000đ']
+
+01-12-2026T10:21:55 - [TEST_STEP][PASSED] - verifyEqual(priced, 2): Actual object '2' and expected object '2' are equal
+
+01-12-2026T10:21:55 - [MESSAGE][PASSED] - Actual object '2' and expected object '2' are equal
+
+01-12-2026T10:21:55 - [TEST_STEP][PASSED] - Finally: Browser is closed
+
+01-12-2026T10:21:55 - [TEST_STEP][PASSED] - JourneyUi.close(): Browser is closed
+
+01-12-2026T10:21:55 - [MESSAGE][PASSED] - Browser is closed]]></system-out>
+         <system-err><![CDATA[]]></system-err>
+      </testcase>
+      <testcase name="Test Cases/P04/KAT-P04-02" time="6.152" classname="Test Cases/P04/KAT-P04-02" status="PASSED" tag="CTMS-33">
+         <system-out><![CDATA[01-12-2026T10:21:55 - [TEST_CASE][PASSED] - Test Cases/P04/KAT-P04-02: Test Cases/P04/KAT-P04-02
+
+01-12-2026T10:21:55 - [TEST_STEP][PASSED] - try: Web element with id: '//h1[normalize-space()='Chọn chuyến cho hành trình']' located by 'By.xpath: //h1[normalize-space()='Chọn chuyến cho hành trình']' is not present after '3' second(s)
+
+01-12-2026T10:21:55 - [TEST_STEP][PASSED] - JourneyUi.openHome(): Object '//select[@id='from-stop']/option[normalize-space()='Demo Stop A']' is present
+
+01-12-2026T10:21:55 - [MESSAGE][INFO] - Starting 'Chrome' driver
+
+01-12-2026T10:21:55 - [MESSAGE][INFO] - Action delay is set to 0 milliseconds
+
+01-12-2026T10:21:56 - [MESSAGE][PASSED] - Browser is opened with url: ''
+
+01-12-2026T10:21:57 - [MESSAGE][INFO] - Viewport size mismatch (1,282x732). Trying to set it again.
+
+01-12-2026T10:21:58 - [MESSAGE][WARNING] - Viewport size mismatch (1280x1280).
+
+01-12-2026T10:21:58 - [MESSAGE][PASSED] - Navigate to 'http://127.0.0.1:8089' successfully
+
+01-12-2026T10:21:58 - [MESSAGE][PASSED] - Object '#from-stop' is clickable
+
+01-12-2026T10:21:59 - [MESSAGE][PASSED] - Object '//select[@id='from-stop']/option[normalize-space()='Demo Stop A']' is present
+
+01-12-2026T10:21:59 - [TEST_STEP][PASSED] - JourneyUi.search("Demo Stop A", "Demo Stop A", JourneyUi.boardingDate()): Object: '//form//button[contains(normalize-space(), 'Tìm chuyến')]' is clicked on
+
+01-12-2026T10:21:59 - [MESSAGE][PASSED] - All options with label 'Demo Stop A' are selected in object '#from-stop' 
+
+01-12-2026T10:22:00 - [MESSAGE][PASSED] - All options with label 'Demo Stop A' are selected in object '#to-stop' 
+
+01-12-2026T10:22:00 - [MESSAGE][PASSED] - Execute JavaScript '
+			const input = document.getElementById('boarding-date');
+			const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+			setter.call(input, arguments[0]);
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			input.dispatchEvent(new Event('change', { bubbles: true }));
+		' successfully
+
+01-12-2026T10:22:00 - [MESSAGE][PASSED] - Object '#boarding-date' has attribute 'value' with value '2026-12-02'
+
+01-12-2026T10:22:00 - [MESSAGE][PASSED] - Object: '//form//button[contains(normalize-space(), 'Tìm chuyến')]' is clicked on
+
+01-12-2026T10:22:00 - [TEST_STEP][PASSED] - verifyElementVisible(JourneyUi.xpath("//p[@role='alert' and normalize-space()='Điểm đón và điểm trả phải khác nhau.']")): Object '//p[@role='alert' and normalize-space()='Điểm đón và điểm trả phải khác nhau.']' is visible
+
+01-12-2026T10:22:01 - [MESSAGE][PASSED] - Object '//p[@role='alert' and normalize-space()='Điểm đón và điểm trả phải khác nhau.']' is visible
+
+01-12-2026T10:22:01 - [TEST_STEP][PASSED] - verifyElementNotPresent(JourneyUi.css("article.trip-card"), 3): Web element with id: 'article.trip-card' located by 'By.cssSelector: article.trip-card' is not present after '3' second(s)
+
+01-12-2026T10:22:01 - [MESSAGE][PASSED] - Web element with id: 'article.trip-card' located by 'By.cssSelector: article.trip-card' is not present after '3' second(s)
+
+01-12-2026T10:22:01 - [TEST_STEP][PASSED] - verifyElementNotPresent(JourneyUi.xpath("//h1[normalize-space()='Chọn chuyến cho hành trình']"), 3): Web element with id: '//h1[normalize-space()='Chọn chuyến cho hành trình']' located by 'By.xpath: //h1[normalize-space()='Chọn chuyến cho hành trình']' is not present after '3' second(s)
+
+01-12-2026T10:22:01 - [MESSAGE][PASSED] - Web element with id: '//h1[normalize-space()='Chọn chuyến cho hành trình']' located by 'By.xpath: //h1[normalize-space()='Chọn chuyến cho hành trình']' is not present after '3' second(s)
+
+01-12-2026T10:22:01 - [TEST_STEP][PASSED] - Finally: Browser is closed
+
+01-12-2026T10:22:01 - [TEST_STEP][PASSED] - JourneyUi.close(): Browser is closed
+
+01-12-2026T10:22:01 - [MESSAGE][PASSED] - Browser is closed]]></system-out>
+         <system-err><![CDATA[]]></system-err>
+      </testcase>
+      <testcase name="Test Cases/P04/KAT-P04-03" time="5.905" classname="Test Cases/P04/KAT-P04-03" status="PASSED" tag="CTMS-33">
+         <system-out><![CDATA[01-12-2026T10:22:01 - [TEST_CASE][PASSED] - Test Cases/P04/KAT-P04-03: Test Cases/P04/KAT-P04-03
+
+01-12-2026T10:22:01 - [TEST_STEP][PASSED] - try: Web element with id: '//p[@role='status' and contains(normalize-space(),'chuyến phù hợp')]' located by 'By.xpath: //p[@role='status' and contains(normalize-space(),'chuyến phù hợp')]' is not present after '3' second(s)
+
+01-12-2026T10:22:01 - [TEST_STEP][PASSED] - JourneyUi.openHome(): Object '//select[@id='from-stop']/option[normalize-space()='Demo Stop A']' is present
+
+01-12-2026T10:22:01 - [MESSAGE][INFO] - Starting 'Chrome' driver
+
+01-12-2026T10:22:01 - [MESSAGE][INFO] - Action delay is set to 0 milliseconds
+
+01-12-2026T10:22:02 - [MESSAGE][PASSED] - Browser is opened with url: ''
+
+01-12-2026T10:22:03 - [MESSAGE][INFO] - Viewport size mismatch (1,282x732). Trying to set it again.
+
+01-12-2026T10:22:04 - [MESSAGE][WARNING] - Viewport size mismatch (1280x1280).
+
+01-12-2026T10:22:04 - [MESSAGE][PASSED] - Navigate to 'http://127.0.0.1:8089' successfully
+
+01-12-2026T10:22:04 - [MESSAGE][PASSED] - Object '#from-stop' is clickable
+
+01-12-2026T10:22:05 - [MESSAGE][PASSED] - Object '//select[@id='from-stop']/option[normalize-space()='Demo Stop A']' is present
+
+01-12-2026T10:22:05 - [TEST_STEP][PASSED] - JourneyUi.search("Demo Stop C", "Demo Stop A", JourneyUi.boardingDate()): Object: '//form//button[contains(normalize-space(), 'Tìm chuyến')]' is clicked on
+
+01-12-2026T10:22:05 - [MESSAGE][PASSED] - All options with label 'Demo Stop C' are selected in object '#from-stop' 
+
+01-12-2026T10:22:06 - [MESSAGE][PASSED] - All options with label 'Demo Stop A' are selected in object '#to-stop' 
+
+01-12-2026T10:22:06 - [MESSAGE][PASSED] - Execute JavaScript '
+			const input = document.getElementById('boarding-date');
+			const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+			setter.call(input, arguments[0]);
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			input.dispatchEvent(new Event('change', { bubbles: true }));
+		' successfully
+
+01-12-2026T10:22:06 - [MESSAGE][PASSED] - Object '#boarding-date' has attribute 'value' with value '2026-12-02'
+
+01-12-2026T10:22:06 - [MESSAGE][PASSED] - Object: '//form//button[contains(normalize-space(), 'Tìm chuyến')]' is clicked on
+
+01-12-2026T10:22:06 - [TEST_STEP][PASSED] - waitForElementVisible(JourneyUi.xpath("//div[@role='alert']//h2[normalize-space()='Đoạn đường chưa hợp lệ']"), 15): Object '//div[@role='alert']//h2[normalize-space()='Đoạn đường chưa hợp lệ']' is visible
+
+01-12-2026T10:22:07 - [MESSAGE][PASSED] - Object '//div[@role='alert']//h2[normalize-space()='Đoạn đường chưa hợp lệ']' is visible
+
+01-12-2026T10:22:07 - [TEST_STEP][PASSED] - verifyElementPresent(JourneyUi.xpath("//button[normalize-space()='Sửa tiêu chí tìm kiếm']"), 5): Object '//button[normalize-space()='Sửa tiêu chí tìm kiếm']' is present
+
+01-12-2026T10:22:07 - [MESSAGE][PASSED] - Object '//button[normalize-space()='Sửa tiêu chí tìm kiếm']' is present
+
+01-12-2026T10:22:07 - [TEST_STEP][PASSED] - verifyElementNotPresent(JourneyUi.xpath("//p[@role='status' and contains(normalize-space(),'chuyến phù hợp')]"), 3): Web element with id: '//p[@role='status' and contains(normalize-space(),'chuyến phù hợp')]' located by 'By.xpath: //p[@role='status' and contains(normalize-space(),'chuyến phù hợp')]' is not present after '3' second(s)
+
+01-12-2026T10:22:07 - [MESSAGE][PASSED] - Web element with id: '//p[@role='status' and contains(normalize-space(),'chuyến phù hợp')]' located by 'By.xpath: //p[@role='status' and contains(normalize-space(),'chuyến phù hợp')]' is not present after '3' second(s)
+
+01-12-2026T10:22:07 - [TEST_STEP][PASSED] - Finally: Browser is closed
+
+01-12-2026T10:22:07 - [TEST_STEP][PASSED] - JourneyUi.close(): Browser is closed
+
+01-12-2026T10:22:07 - [MESSAGE][PASSED] - Browser is closed]]></system-out>
+         <system-err><![CDATA[]]></system-err>
+      </testcase>
+      <testcase name="Test Cases/P07/KAT-P07-01" time="9.378" classname="Test Cases/P07/KAT-P07-01" status="PASSED" tag="CTMS-33">
+         <system-out><![CDATA[01-12-2026T10:22:07 - [TEST_CASE][PASSED] - Test Cases/P07/KAT-P07-01: Test Cases/P07/KAT-P07-01
+
+01-12-2026T10:22:07 - [TEST_STEP][PASSED] - try: Object '//aside//p[normalize-space()='4 ghế còn trống']' is present
+
+01-12-2026T10:22:07 - [TEST_STEP][PASSED] - JourneyUi.openHome(): Object '//select[@id='from-stop']/option[normalize-space()='Demo Stop A']' is present
+
+01-12-2026T10:22:07 - [MESSAGE][INFO] - Starting 'Chrome' driver
+
+01-12-2026T10:22:07 - [MESSAGE][INFO] - Action delay is set to 0 milliseconds
+
+01-12-2026T10:22:08 - [MESSAGE][PASSED] - Browser is opened with url: ''
+
+01-12-2026T10:22:09 - [MESSAGE][INFO] - Viewport size mismatch (1,282x732). Trying to set it again.
+
+01-12-2026T10:22:10 - [MESSAGE][WARNING] - Viewport size mismatch (1280x1280).
+
+01-12-2026T10:22:10 - [MESSAGE][PASSED] - Navigate to 'http://127.0.0.1:8089' successfully
+
+01-12-2026T10:22:10 - [MESSAGE][PASSED] - Object '#from-stop' is clickable
+
+01-12-2026T10:22:11 - [MESSAGE][PASSED] - Object '//select[@id='from-stop']/option[normalize-space()='Demo Stop A']' is present
+
+01-12-2026T10:22:11 - [TEST_STEP][PASSED] - JourneyUi.search("Demo Stop A", "Demo Stop B", JourneyUi.boardingDate()): Object: '//form//button[contains(normalize-space(), 'Tìm chuyến')]' is clicked on
+
+01-12-2026T10:22:11 - [MESSAGE][PASSED] - All options with label 'Demo Stop A' are selected in object '#from-stop' 
+
+01-12-2026T10:22:12 - [MESSAGE][PASSED] - All options with label 'Demo Stop B' are selected in object '#to-stop' 
+
+01-12-2026T10:22:12 - [MESSAGE][PASSED] - Execute JavaScript '
+			const input = document.getElementById('boarding-date');
+			const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+			setter.call(input, arguments[0]);
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			input.dispatchEvent(new Event('change', { bubbles: true }));
+		' successfully
+
+01-12-2026T10:22:12 - [MESSAGE][PASSED] - Object '#boarding-date' has attribute 'value' with value '2026-12-02'
+
+01-12-2026T10:22:12 - [MESSAGE][PASSED] - Object: '//form//button[contains(normalize-space(), 'Tìm chuyến')]' is clicked on
+
+01-12-2026T10:22:12 - [TEST_STEP][PASSED] - JourneyUi.verifyResultCount(2): Actual object '2' and expected object '2' are equal
+
+01-12-2026T10:22:13 - [MESSAGE][PASSED] - Object '//p[@role='status' and normalize-space()='2 chuyến phù hợp']' is visible
+
+01-12-2026T10:22:13 - [MESSAGE][PASSED] - Found web elements by test object article.trip-card
+
+01-12-2026T10:22:13 - [MESSAGE][PASSED] - Actual object '2' and expected object '2' are equal
+
+01-12-2026T10:22:13 - [TEST_STEP][PASSED] - JourneyUi.openSeatsForTripBoardingAt("09:00"): Object 'div.seat[role='img']' is present
+
+01-12-2026T10:22:13 - [MESSAGE][PASSED] - Object: '//article[contains(@class,'trip-card')][.//div[contains(@class,'trip-timing')]/div[1]/b[normalize-space()='09:00']]//button[contains(normalize-space(),'Xem chi tiết')]' is clicked on
+
+01-12-2026T10:22:14 - [MESSAGE][PASSED] - Object '//button[contains(normalize-space(),'Xem tình trạng ghế')]' is clickable
+
+01-12-2026T10:22:14 - [MESSAGE][PASSED] - Object: '//button[contains(normalize-space(),'Xem tình trạng ghế')]' is clicked on
+
+01-12-2026T10:22:14 - [MESSAGE][PASSED] - Object '//h1[normalize-space()='Tình trạng ghế theo chặng']' is visible
+
+01-12-2026T10:22:15 - [MESSAGE][PASSED] - Object 'div.seat[role='img']' is present
+
+01-12-2026T10:22:15 - [TEST_STEP][PASSED] - verifyEqual(seat[role='img']"), 10).size(), 6): Actual object '6' and expected object '6' are equal
+
+01-12-2026T10:22:15 - [MESSAGE][PASSED] - Found web elements by test object div.seat[role='img']
+
+01-12-2026T10:22:15 - [MESSAGE][PASSED] - Actual object '6' and expected object '6' are equal
+
+01-12-2026T10:22:15 - [TEST_STEP][PASSED] - JourneyUi.verifySeat("A1", "Còn trống"): Object 'div.seat[role='img'][aria-label='Ghế A1: Còn trống']' is present
+
+01-12-2026T10:22:15 - [MESSAGE][PASSED] - Object 'div.seat[role='img'][aria-label='Ghế A1: Còn trống']' is present
+
+01-12-2026T10:22:15 - [TEST_STEP][PASSED] - JourneyUi.verifySeat("A2", "Không khả dụng"): Object 'div.seat[role='img'][aria-label='Ghế A2: Không khả dụng']' is present
+
+01-12-2026T10:22:15 - [MESSAGE][PASSED] - Object 'div.seat[role='img'][aria-label='Ghế A2: Không khả dụng']' is present
+
+01-12-2026T10:22:15 - [TEST_STEP][PASSED] - JourneyUi.verifySeat("B1", "Không khả dụng"): Object 'div.seat[role='img'][aria-label='Ghế B1: Không khả dụng']' is present
+
+01-12-2026T10:22:16 - [MESSAGE][PASSED] - Object 'div.seat[role='img'][aria-label='Ghế B1: Không khả dụng']' is present
+
+01-12-2026T10:22:16 - [TEST_STEP][PASSED] - JourneyUi.verifySeat("B2", "Còn trống"): Object 'div.seat[role='img'][aria-label='Ghế B2: Còn trống']' is present
+
+01-12-2026T10:22:16 - [MESSAGE][PASSED] - Object 'div.seat[role='img'][aria-label='Ghế B2: Còn trống']' is present
+
+01-12-2026T10:22:16 - [TEST_STEP][PASSED] - JourneyUi.verifySeat("C1", "Còn trống"): Object 'div.seat[role='img'][aria-label='Ghế C1: Còn trống']' is present
+
+01-12-2026T10:22:16 - [MESSAGE][PASSED] - Object 'div.seat[role='img'][aria-label='Ghế C1: Còn trống']' is present
+
+01-12-2026T10:22:16 - [TEST_STEP][PASSED] - JourneyUi.verifySeat("C2", "Còn trống"): Object 'div.seat[role='img'][aria-label='Ghế C2: Còn trống']' is present
+
+01-12-2026T10:22:16 - [MESSAGE][PASSED] - Object 'div.seat[role='img'][aria-label='Ghế C2: Còn trống']' is present
+
+01-12-2026T10:22:16 - [TEST_STEP][PASSED] - verifyElementPresent(JourneyUi.xpath("//aside//p[normalize-space()='4 ghế còn trống']"), 10): Object '//aside//p[normalize-space()='4 ghế còn trống']' is present
+
+01-12-2026T10:22:16 - [MESSAGE][PASSED] - Object '//aside//p[normalize-space()='4 ghế còn trống']' is present
+
+01-12-2026T10:22:16 - [TEST_STEP][PASSED] - Finally: Browser is closed
+
+01-12-2026T10:22:16 - [TEST_STEP][PASSED] - JourneyUi.close(): Browser is closed
+
+01-12-2026T10:22:17 - [MESSAGE][PASSED] - Browser is closed]]></system-out>
+         <system-err><![CDATA[]]></system-err>
+      </testcase>
+      <testcase name="Test Cases/P07/KAT-P07-02" time="8.878" classname="Test Cases/P07/KAT-P07-02" status="PASSED" tag="CTMS-33">
+         <system-out><![CDATA[01-12-2026T10:22:17 - [TEST_CASE][PASSED] - Test Cases/P07/KAT-P07-02: Test Cases/P07/KAT-P07-02
+
+01-12-2026T10:22:17 - [TEST_STEP][PASSED] - try: Object 'div.seat[role='img'][aria-label='Ghế C2: Còn trống']' is present
+
+01-12-2026T10:22:17 - [TEST_STEP][PASSED] - JourneyUi.openHome(): Object '//select[@id='from-stop']/option[normalize-space()='Demo Stop A']' is present
+
+01-12-2026T10:22:17 - [MESSAGE][INFO] - Starting 'Chrome' driver
+
+01-12-2026T10:22:17 - [MESSAGE][INFO] - Action delay is set to 0 milliseconds
+
+01-12-2026T10:22:18 - [MESSAGE][PASSED] - Browser is opened with url: ''
+
+01-12-2026T10:22:18 - [MESSAGE][INFO] - Viewport size mismatch (1,282x732). Trying to set it again.
+
+01-12-2026T10:22:19 - [MESSAGE][WARNING] - Viewport size mismatch (1280x1280).
+
+01-12-2026T10:22:19 - [MESSAGE][PASSED] - Navigate to 'http://127.0.0.1:8089' successfully
+
+01-12-2026T10:22:20 - [MESSAGE][PASSED] - Object '#from-stop' is clickable
+
+01-12-2026T10:22:20 - [MESSAGE][PASSED] - Object '//select[@id='from-stop']/option[normalize-space()='Demo Stop A']' is present
+
+01-12-2026T10:22:20 - [TEST_STEP][PASSED] - JourneyUi.search("Demo Stop B", "Demo Stop C", JourneyUi.boardingDate()): Object: '//form//button[contains(normalize-space(), 'Tìm chuyến')]' is clicked on
+
+01-12-2026T10:22:20 - [MESSAGE][PASSED] - All options with label 'Demo Stop B' are selected in object '#from-stop' 
+
+01-12-2026T10:22:21 - [MESSAGE][PASSED] - All options with label 'Demo Stop C' are selected in object '#to-stop' 
+
+01-12-2026T10:22:21 - [MESSAGE][PASSED] - Execute JavaScript '
+			const input = document.getElementById('boarding-date');
+			const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+			setter.call(input, arguments[0]);
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			input.dispatchEvent(new Event('change', { bubbles: true }));
+		' successfully
+
+01-12-2026T10:22:21 - [MESSAGE][PASSED] - Object '#boarding-date' has attribute 'value' with value '2026-12-02'
+
+01-12-2026T10:22:21 - [MESSAGE][PASSED] - Object: '//form//button[contains(normalize-space(), 'Tìm chuyến')]' is clicked on
+
+01-12-2026T10:22:21 - [TEST_STEP][PASSED] - JourneyUi.verifyResultCount(1): Actual object '1' and expected object '1' are equal
+
+01-12-2026T10:22:22 - [MESSAGE][PASSED] - Object '//p[@role='status' and normalize-space()='1 chuyến phù hợp']' is visible
+
+01-12-2026T10:22:22 - [MESSAGE][PASSED] - Found web elements by test object article.trip-card
+
+01-12-2026T10:22:22 - [MESSAGE][PASSED] - Actual object '1' and expected object '1' are equal
+
+01-12-2026T10:22:22 - [TEST_STEP][PASSED] - JourneyUi.openSeatsForTripBoardingAt("11:00"): Object 'div.seat[role='img']' is present
+
+01-12-2026T10:22:22 - [MESSAGE][PASSED] - Object: '//article[contains(@class,'trip-card')][.//div[contains(@class,'trip-timing')]/div[1]/b[normalize-space()='11:00']]//button[contains(normalize-space(),'Xem chi tiết')]' is clicked on
+
+01-12-2026T10:22:23 - [MESSAGE][PASSED] - Object '//button[contains(normalize-space(),'Xem tình trạng ghế')]' is clickable
+
+01-12-2026T10:22:23 - [MESSAGE][PASSED] - Object: '//button[contains(normalize-space(),'Xem tình trạng ghế')]' is clicked on
+
+01-12-2026T10:22:24 - [MESSAGE][PASSED] - Object '//h1[normalize-space()='Tình trạng ghế theo chặng']' is visible
+
+01-12-2026T10:22:24 - [MESSAGE][PASSED] - Object 'div.seat[role='img']' is present
+
+01-12-2026T10:22:24 - [TEST_STEP][PASSED] - verifyEqual(seat[role='img']"), 10).size(), 6): Actual object '6' and expected object '6' are equal
+
+01-12-2026T10:22:24 - [MESSAGE][PASSED] - Found web elements by test object div.seat[role='img']
+
+01-12-2026T10:22:24 - [MESSAGE][PASSED] - Actual object '6' and expected object '6' are equal
+
+01-12-2026T10:22:24 - [TEST_STEP][PASSED] - JourneyUi.verifySeat("A1", "Còn trống"): Object 'div.seat[role='img'][aria-label='Ghế A1: Còn trống']' is present
+
+01-12-2026T10:22:24 - [MESSAGE][PASSED] - Object 'div.seat[role='img'][aria-label='Ghế A1: Còn trống']' is present
+
+01-12-2026T10:22:24 - [TEST_STEP][PASSED] - JourneyUi.verifySeat("A2", "Còn trống"): Object 'div.seat[role='img'][aria-label='Ghế A2: Còn trống']' is present
+
+01-12-2026T10:22:25 - [MESSAGE][PASSED] - Object 'div.seat[role='img'][aria-label='Ghế A2: Còn trống']' is present
+
+01-12-2026T10:22:25 - [TEST_STEP][PASSED] - JourneyUi.verifySeat("B1", "Không khả dụng"): Object 'div.seat[role='img'][aria-label='Ghế B1: Không khả dụng']' is present
+
+01-12-2026T10:22:25 - [MESSAGE][PASSED] - Object 'div.seat[role='img'][aria-label='Ghế B1: Không khả dụng']' is present
+
+01-12-2026T10:22:25 - [TEST_STEP][PASSED] - JourneyUi.verifySeat("C1", "Còn trống"): Object 'div.seat[role='img'][aria-label='Ghế C1: Còn trống']' is present
+
+01-12-2026T10:22:25 - [MESSAGE][PASSED] - Object 'div.seat[role='img'][aria-label='Ghế C1: Còn trống']' is present
+
+01-12-2026T10:22:25 - [TEST_STEP][PASSED] - JourneyUi.verifySeat("C2", "Còn trống"): Object 'div.seat[role='img'][aria-label='Ghế C2: Còn trống']' is present
+
+01-12-2026T10:22:25 - [MESSAGE][PASSED] - Object 'div.seat[role='img'][aria-label='Ghế C2: Còn trống']' is present
+
+01-12-2026T10:22:25 - [TEST_STEP][PASSED] - Finally: Browser is closed
+
+01-12-2026T10:22:25 - [TEST_STEP][PASSED] - JourneyUi.close(): Browser is closed
+
+01-12-2026T10:22:26 - [MESSAGE][PASSED] - Browser is closed]]></system-out>
+         <system-err><![CDATA[]]></system-err>
+      </testcase>
+      <system-out><![CDATA[01-12-2026T10:21:45 - [TEST_SUITE][PASSED] - TS_CTMS33_P04_P07: null]]></system-out>
+      <system-err><![CDATA[]]></system-err>
+   </testsuite>
+</testsuites>

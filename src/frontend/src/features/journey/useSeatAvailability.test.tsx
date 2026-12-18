@@ -71,10 +71,13 @@ describe('seat refresh lifecycle', () => {
     expect(result.current.stale).toBe(true)
     expect(result.current.error).toMatchObject({ status: 409 })
   })
-  it('clears cached seat data on non-retryable 404/422 so a later 503 cannot restore it', async () => {
+  it.each([
+    [404, 'TRIP_NOT_FOUND', 'Not found'],
+    [422, 'INVALID_SEGMENT', 'Invalid segment'],
+  ])('clears cached seat data on non-retryable %i (%s) so a later 503 cannot restore it', async (status, code, message) => {
     vi.spyOn(journeyApi, 'getSeatAvailability')
       .mockResolvedValueOnce(availability)
-      .mockRejectedValueOnce(new JourneyApiError('Not found', 404, { code: 'TRIP_NOT_FOUND', message: 'Not found', fieldErrors: [] }))
+      .mockRejectedValueOnce(new JourneyApiError(message, status, { code, message, fieldErrors: [] }))
       .mockRejectedValueOnce(new JourneyApiError('Unavailable', 503, { code: 'AVAILABILITY_UNAVAILABLE', message: 'Unavailable', fieldErrors: [] }))
     const { result } = renderHook(() => useSeatAvailability(selection)); await flush()
     expect(result.current.data).not.toBeNull()
