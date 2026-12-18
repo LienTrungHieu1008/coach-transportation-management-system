@@ -567,4 +567,29 @@ describe('public journey connected to API', () => {
     expect(screen.queryByRole('button', { name: /Xem chi tiết/ })).toBeNull()
     expect(within(screen.getByLabelText('Điểm đón').closest('form')!).getByRole('button', { name: /Tìm chuyến/ })).toBeTruthy()
   })
+  it('labels the quick origin input as Tìm điểm đón and traps focus in the guide modal', async () => {
+    render(<App />)
+    await within(screen.getByLabelText('Điểm đón')).findByRole('option', { name: 'Demo Stop C' })
+    expect(screen.getByRole('searchbox', { name: 'Tìm điểm đón' })).toBeTruthy()
+
+    const trigger = screen.getByRole('button', { name: /Hướng dẫn tra cứu$/ })
+    trigger.focus()
+    fireEvent.click(trigger)
+
+    const dialog = screen.getByRole('dialog', { name: 'Hướng dẫn tra cứu công khai' })
+    expect(document.activeElement).toBe(dialog)
+
+    const closeBtn = within(dialog).getByRole('button', { name: 'Đóng hộp thoại' })
+    const confirmBtn = within(dialog).getByRole('button', { name: 'Đã hiểu' })
+
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(confirmBtn)
+
+    fireEvent.keyDown(window, { key: 'Tab' })
+    expect(document.activeElement).toBe(closeBtn)
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+  })
 })

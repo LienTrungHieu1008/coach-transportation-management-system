@@ -55,6 +55,13 @@ describe('B02: seat page after a non-retryable rejection', () => {
     expect(seatImages()).toHaveLength(2)
     expect(screen.queryByRole('alert')).toBeNull()
   })
+  it('does not show the stale-data notice when initial load fails before any map was loaded', async () => {
+    vi.spyOn(journeyApi, 'getSeatAvailability')
+      .mockRejectedValueOnce(new JourneyApiError('Chưa xác minh được ghế', 503, { code: 'AVAILABILITY_UNAVAILABLE', message: 'Unavailable', fieldErrors: [] }))
+    render(<SeatsPage selection={selection} onNavigate={() => {}} />); await flush()
+    expect(screen.getByRole('alert')).toBeTruthy()
+    expect(screen.queryByText(/Đang xác minh lại/)).toBeNull()
+  })
 
   it('permanently removes a selected seat when refresh marks it UNAVAILABLE even if it becomes FREE later', async () => {
     const a1Taken: SeatAvailability = {
@@ -90,5 +97,29 @@ describe('B02: seat page after a non-retryable rejection', () => {
     const pickA1 = screen.getByRole('button', { name: 'Chọn ghế A1' })
     expect(pickA1.getAttribute('aria-pressed')).toBe('false')
     expect(screen.getByText('Đã chọn: 0/6 ghế')).toBeTruthy()
+  })
+
+  it('blocks Tiếp tục giữ ghế while seat data is refreshing or stale', async () => {
+    let resolveRefresh: ((value: SeatAvailability) => void) | undefined
+    vi.spyOn(journeyApi, 'getSeatAvailability')
+      .mockResolvedValueOnce({ ...open, serverTime: '2026-11-20T02:00:00Z' })
+      .mockImplementationOnce(() => new Promise<SeatAvailability>(r => { resolveRefresh = r }))
+
+    render(<SeatsPage selection={selection} onNavigate={() => {}} onContinueToHold={() => {}} />)
+    await flush()
+
+    const continueBtn = screen.getByRole<HTMLButtonElement>('button', { name: /Tiếp tục giữ ghế/ })
+    expect(continueBtn.disabled).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn ghế A1' }))
+    expect(continueBtn.disabled).toBe(false)
+
+    // Trigger refresh -> while loading, continuation must be blocked.
+    fireEvent.click(screen.getByRole('button', { name: /Làm mới tình trạng ghế/ }))
+    expect(continueBtn.disabled).toBe(true)
+
+    await act(async () => resolveRefresh?.({ ...open, serverTime: '2026-11-20T02:00:10Z' }))
+    await flush()
+    expect(continueBtn.disabled).toBe(false)
   })
 })
