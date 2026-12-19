@@ -18,6 +18,8 @@ function Invoke-DemoCompose {
 Push-Location -LiteralPath $repoRoot
 try {
     $env:WEB_PORT = [string]$WebPort
+    # Reset only the isolated tourism Compose project's database volume.
+    Invoke-DemoCompose down --volumes
     Invoke-DemoCompose up -d --build --wait backend
     Invoke-DemoCompose cp src/backend/src/test/resources/fixtures/pa5_tourism_demo.sql db:/tmp/pa5_tourism_demo.sql
     Invoke-DemoCompose exec -T db psql -X -1 -v ON_ERROR_STOP=1 -U ctms21_demo -d ctms21_tourism -f /tmp/pa5_tourism_demo.sql

@@ -63,7 +63,7 @@ Mở Docker Desktop và chạy từ thư mục gốc repo trong PowerShell:
 .\scripts\start-demo.ps1
 ```
 
-Web mặc định ở http://127.0.0.1:15173. Nếu trùng cổng, truyền `-WebPort 15174`. Script dùng Compose project riêng `ctms21-tourism`, đợi backend qua kiểm tra health sau Flyway, nạp lịch vào DB `ctms21_tourism`, rồi dựng web có banner Dữ liệu mô phỏng. Volume demo được giữ giữa các lần chạy. Chạy lại cùng ngày không nhân đôi chuyến. Chạy vào ngày khác bổ sung các ngày còn thiếu. Lệnh Docker Compose thông thường không tự nạp dữ liệu du lịch.
+Web mặc định ở http://127.0.0.1:15173. Nếu trùng cổng, truyền `-WebPort 15174`. Script dùng Compose project riêng `ctms21-tourism`, đợi backend qua kiểm tra health sau Flyway, nạp lịch vào DB `ctms21_tourism`, rồi dựng web có banner Dữ liệu mô phỏng. Mỗi lần chạy, script xóa volume PostgreSQL của project `ctms21-tourism`, tạo lại database và nạp bộ dữ liệu du lịch cho 14 ngày tính từ ngày mai. Dữ liệu phát sinh trong lần demo trước sẽ bị xóa, kể cả đơn đặt vé. Database của project Compose thông thường dùng volume riêng. Lệnh Docker Compose thông thường không tự nạp dữ liệu du lịch.
 
 ## Chạy lại trên DB cô lập từng bước
 
