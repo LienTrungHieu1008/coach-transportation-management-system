@@ -1,6 +1,6 @@
 # PA5 — Báo cáo kiểm thử và minh chứng (CTMS-35)
 
-**Người lập:** Đinh Đức Hiếu · **Ngày chạy/lập:** 16/12/2026 · **Phiên bản:** 0.5 (19/12: lượt 4 — S02/S03/C01 sau #27 và A04 sau #59 trên `main` `802b3ac`, giao diện S02/S03, Katalon 8 kịch bản)
+**Người lập:** Đinh Đức Hiếu · **Ngày chạy/lập:** 16/12/2026 · **Phiên bản:** 0.6 (19/12: lượt 4 — S02/S03/C01 sau #27 và A04 sau #59 trên `main` `802b3ac`, giao diện S02/S03, Katalon 8 kịch bản; chạy lại Katalon trên giao diện làm lại `f90e0d5`)
 
 Báo cáo tổng hợp kết quả **đã thực thi thật** cho CTMS-32 (hồi quy P04/P05/P07), CTMS-33 (Katalon), các ca
 seed PA5 của CTMS-21 sau merge, và S02/S03 (CTMS-30/31). Bộ 70 ca PA5 và bảng theo dõi theo từng ca nằm ở
@@ -31,7 +31,7 @@ một lần này và được khôi phục ngay sau ca. Minh chứng từng requ
 | S02/S03/C01 — trên nhánh PR #27 (17/12, lịch sử) | CTMS-30/31 | QA HTTP 10 ca trên `9a67e8c`: 7 Pass, 3 Pass (một phần), 0 Fail. #27 đã merge |
 | S02/S03/C01 — lượt 4, backend `main` `802b3ac` + giao diện `7f83bf8` (19/12) | CTMS-30/31 | Runner API 10/10 đạt trong phạm vi đã chạy; UI chạy tay + Katalon. Kết quả QA: **9 Pass, 1 Pass (một phần)** (S03-02), 0 Fail. Mục 6 |
 | A04 — lượt 4, `main` `802b3ac` (19/12) | CTMS-34 | Runner API 3/3 đạt; UI #admin-bookings chạy tay. Kết quả QA: **3 Pass**, 0 Fail. Mục 6 |
-| Katalon 8 kịch bản P04 ×3, P07 ×2, S03 ×3, cùng commit `7f83bf8` (19/12) | CTMS-33/34 | Lượt 2 **8/8 Passed** (1 phút 56 s). Lượt 1 7/8: KAT-P07-01 hỏng do locator cũ sau #37, đã sửa script. Mục 5 |
+| Katalon 8 kịch bản P04 ×3, P07 ×2, S03 ×3, cùng commit `7f83bf8` (19/12) | CTMS-33/34 | Lượt 2 **8/8 Passed** (1 phút 56 s); lượt 3 trên giao diện làm lại `f90e0d5` **8/8 Passed**. Lượt 1 7/8: KAT-P07-01 hỏng do locator cũ sau #37, đã sửa script. Mục 5 |
 | Ca TC5 của UC đã merge (P01–P03, P07-02, P08, A01, A02), chạy trên `main` `02d525e` | CTMS-34 | 22/22 Pass (chi tiết ở PR #26, `docs/test/evidence/pa5-tc5-main/`) |
 | Hồi quy + ca seed PA5 chạy lại trên `main` `02d525e` (sau khi #54 merge) | CTMS-32 | 41/41 kiểm tra Pass. Kết quả lượt này: [`evidence/pa5-tc5-main/regression-results.json`](evidence/pa5-tc5-main/regression-results.json), log [`regression-run-log.txt`](evidence/pa5-tc5-main/regression-run-log.txt) (vào `main` qua #26). Minh chứng lượt `1b72532` giữ riêng ở [`evidence/pa5-regression-main/`](evidence/pa5-regression-main/) |
 | Bảng 70 ca PA5 — lượt 1, `main` `02d525e` (16/12) | CTMS-34 | 15 Pass · 17 Pass (API) · 38 Blocked (UC chưa merge, ghi rõ PR) · 0 Fail · 0 Not Run |
@@ -101,11 +101,18 @@ Katalon Studio 11.7.0, Chrome 159.0.8154.108, profile `local` do `setup/s03_setu
 |---|---|---|---|
 | 1 | 18:11:35 | 7 Passed, 1 Failed | KAT-P07-01 không thấy `//aside//p` "4 ghế còn trống". Ảnh chụp cho thấy UI vẫn hiện đúng "4 ghế còn trống" và đúng trạng thái ghế; #37 đổi thẻ `<p>` thành `<b>` trong `.seat-count-highlight`. Lỗi của script, đã sửa locator |
 | 2 | 22:25:09 | **8/8 Passed** (1 phút 56 s) | Dữ liệu S03 sinh mới; DB sau lượt: vé hợp lệ CheckedIn + 1 audit, vé đã check-in giữ 1 audit, vé đã hủy 0 audit |
+| 3 | 23:32:16 | **8/8 Passed** (1 phút 57 s) | Chạy lại vì PR #68 làm lại giao diện S02/S03 (commit `f90e0d5`); không sửa script, DB sau lượt giống lượt 2 |
 
-Minh chứng: [`evidence/pa5-katalon-8/`](evidence/pa5-katalon-8/) gồm CSV và JUnit của cả hai lượt (che tên máy, IP,
+Minh chứng: [`evidence/pa5-katalon-8/`](evidence/pa5-katalon-8/) gồm CSV và JUnit của cả ba lượt (che tên máy, IP,
 đường dẫn), ảnh Log Viewer và Job Progress lượt 2, ảnh lỗi lượt 1. Cách chạy lại: `tests/katalon/CTMS-Katalon/README.md`.
 
 ## 6. S02/S03/C01 (CTMS-30/31)
+
+**Giao diện làm lại (`f90e0d5`, 19/12).** Các ca S02/S03/C01 bên dưới được ghi trên giao diện `7f83bf8`. PR #68 sau đó
+làm lại phần trình bày (thẻ vé soát vé, thanh tra cứu, chặng Booking) nhưng giữ nguyên API, nhãn và luồng. Sau thay đổi
+này đã chạy lại: typecheck, lint, 176/176 unit test FE, build; suite Katalon lượt 3 **8/8 Passed**; và một lượt xem tay
+trên stack `team11-qa-ui`: tra mã vé gõ chữ thường, chuyển vé sang soát vé, xác nhận check-in, vé đã check-in bị chặn
+kèm giờ, và màn hình rộng 375 px không tràn ngang. Kết quả các ca không đổi.
 
 Trạng thái merge: Trip read contract #54 vào `main` ngày 16/12; P09 #39 vào `main` ngày 17/12. Ngày 17/12 adapter
 PostgreSQL của S02/S03 được gộp từ Draft #56 vào **PR #27**, kèm `main`. #27 **chưa merge**, nên mọi kết quả dưới đây

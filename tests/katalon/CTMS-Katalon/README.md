@@ -80,6 +80,7 @@ Lượt 16/12/2026 trên `main` `1b72532`: 5/5 Passed, minh chứng `docs/test/e
 |---|---|---|---|
 | 19/12/2026 18:11:35 (giờ VN) | `7f83bf8` (backend = `main` `802b3ac`) | Katalon Studio 11.7.0, Chrome 159.0.8154.108, Windows 11; stack `team11-qa-ui` | 7 Passed, 1 Failed: KAT-P07-01 locator `//aside//p` cũ sau #37 (UI vẫn hiện đúng "4 ghế còn trống"); đã sửa script |
 | 19/12/2026 22:25:09 (giờ VN), tester Đinh Đức Hiếu | như trên | như trên, dữ liệu S03 sinh mới | **8/8 Passed**, 1 phút 56 giây |
+| 19/12/2026 23:32:16 (giờ VN), tester Đinh Đức Hiếu | `f90e0d5` giao diện S02/S03 làm lại (backend = `main` `802b3ac`) | như trên, dữ liệu S03 sinh mới | **8/8 Passed**, 1 phút 57 giây, không sửa script |
 
 Minh chứng 8 kịch bản: `docs/test/evidence/pa5-katalon-8/`.
 
