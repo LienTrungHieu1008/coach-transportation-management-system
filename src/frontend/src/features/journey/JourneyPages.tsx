@@ -345,7 +345,8 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
                     <JourneyIcon name="bus" className="field-label-icon" />
                     Điểm đón
                   </label>
-                  <input type="search" aria-label="Lọc điểm đón" placeholder="Tìm điểm đón" value={fromQuery} onChange={e => { setFromQuery(e.target.value); setCriteria({ ...criteria, fromStopId: '' }) }} />
+                  <span id="from-stop-hint" className="stop-filter-hint">Gõ để lọc, rồi chọn bến</span>
+                  <input type="search" className="stop-filter-input" aria-label="Lọc điểm đón" aria-describedby="from-stop-hint" placeholder="Nhập tên bến..." value={fromQuery} onChange={e => { setFromQuery(e.target.value); setCriteria({ ...criteria, fromStopId: '' }) }} />
                   <div className="select-wrap">
                     <select
                       id="from-stop"
@@ -377,7 +378,8 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
                     <JourneyIcon name="pin" className="field-label-icon" />
                     Điểm trả
                   </label>
-                  <input type="search" aria-label="Lọc điểm trả" placeholder="Tìm điểm trả" value={toQuery} onChange={e => { setToQuery(e.target.value); setCriteria({ ...criteria, toStopId: '' }) }} />
+                  <span id="to-stop-hint" className="stop-filter-hint">Gõ để lọc, rồi chọn bến</span>
+                  <input type="search" className="stop-filter-input" aria-label="Lọc điểm trả" aria-describedby="to-stop-hint" placeholder="Nhập tên bến..." value={toQuery} onChange={e => { setToQuery(e.target.value); setCriteria({ ...criteria, toStopId: '' }) }} />
                   <div className="select-wrap">
                     <select
                       id="to-stop"
