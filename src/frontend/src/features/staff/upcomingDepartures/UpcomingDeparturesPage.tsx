@@ -21,6 +21,12 @@ const count = (available: boolean, value: number | null) => available ? String(v
 const departure = (instant: string) => new Intl.DateTimeFormat('vi-VN', {
   timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23',
 }).format(new Date(instant))
+const departureTime = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+})
+const departureDate = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric',
+})
 function errorMessage(error: unknown): string {
   if (error instanceof ApiClientError) {
     if (error.status === 400 || error.status === 422) return 'Bộ lọc chưa hợp lệ. Hãy kiểm tra lại ngày, tuyến và trạng thái.'
@@ -137,8 +143,8 @@ export function UpcomingDeparturesPage({ onSelectTrip, onAccessLost }: UpcomingD
 
   return <section className="staff-departures" aria-labelledby="staff-departures-title">
     <div className="staff-departures-heading">
-      <div><p className="staff-departures-kicker">VẬN HÀNH · STAFF</p><h1 id="staff-departures-title">Chuyến sắp khởi hành</h1>
-        <p>Danh sách theo giờ rời điểm dừng đầu tiên tại Việt Nam. Trạng thái chuyến được giữ nguyên theo dữ liệu hệ thống.</p></div>
+      <div><h1 id="staff-departures-title">Chuyến sắp khởi hành</h1>
+        <p>Danh sách theo giờ rời điểm dừng đầu tiên.</p></div>
       <span className="staff-departures-zone">Múi giờ: Việt Nam (UTC+7)</span>
     </div>
 
@@ -148,30 +154,34 @@ export function UpcomingDeparturesPage({ onSelectTrip, onAccessLost }: UpcomingD
       <div><label htmlFor="s01-to">Đến ngày</label><input id="s01-to" type="date" required value={draft.toDate}
         onChange={event => changeDate('toDate', event.target.value)}/></div>
       <div className="staff-departures-route-picker">
-        <label htmlFor="s01-route-search">Tìm tuyến</label>
-        <input id="s01-route-search" type="search" placeholder="Tên hoặc mã tuyến" value={routeQuery}
-          disabled={view.kind === 'unauthorized'}
-          onChange={event => {
-            setRouteQuery(event.target.value)
-            setDraft(previous => ({ ...previous, routeId: null }))
-          }}/>
-        <label htmlFor="s01-route">Chọn tuyến</label>
-        <select id="s01-route" value={draft.routeId ?? (routeQuery.trim() ? 'pending' : '')}
-          disabled={view.kind === 'unauthorized'}
-          onChange={event => {
-            setDraft(previous => ({ ...previous, routeId: event.target.value || null }))
-            setRouteQuery('')
-          }}>
-          <option value="">Tất cả tuyến</option>
-          {routeQuery.trim() && <option value="pending" disabled>Chọn kết quả tìm kiếm</option>}
-          {routeOptions.map(route => <option key={route.routeId} value={route.routeId}>{routeLabel(route)}</option>)}
-        </select>
+        <div>
+          <label htmlFor="s01-route-search">Tìm tuyến</label>
+          <input id="s01-route-search" type="search" placeholder="Tên hoặc mã tuyến" value={routeQuery}
+            disabled={view.kind === 'unauthorized'}
+            onChange={event => {
+              setRouteQuery(event.target.value)
+              setDraft(previous => ({ ...previous, routeId: null }))
+            }}/>
+        </div>
+        <div>
+          <label htmlFor="s01-route">Chọn tuyến</label>
+          <select id="s01-route" value={draft.routeId ?? (routeQuery.trim() ? 'pending' : '')}
+            disabled={view.kind === 'unauthorized'}
+            onChange={event => {
+              setDraft(previous => ({ ...previous, routeId: event.target.value || null }))
+              setRouteQuery('')
+            }}>
+            <option value="">Tất cả tuyến</option>
+            {routeQuery.trim() && <option value="pending" disabled>Chọn kết quả tìm kiếm</option>}
+            {routeOptions.map(route => <option key={route.routeId} value={route.routeId}>{routeLabel(route)}</option>)}
+          </select>
+        </div>
         {currentSuggestions?.error && <small>Không tải được gợi ý tuyến. Hãy làm mới để thử lại.</small>}
         {!currentSuggestions && !validateFilters({ fromDate, toDate, routeId: null, status: null }) && view.kind !== 'unauthorized'
           && <small>Đang tải gợi ý tuyến…</small>}
         {currentSuggestions && !currentSuggestions.error && routeOptions.length === 0 && <small>Không có tuyến phù hợp.</small>}
       </div>
-      <div><label htmlFor="s01-status">Trạng thái chuyến</label><select id="s01-status" value={draft.status ?? ''}
+      <div className="staff-departures-status-filter"><label htmlFor="s01-status">Trạng thái chuyến</label><select id="s01-status" value={draft.status ?? ''}
         onChange={event => setDraft({ ...draft, status: event.target.value ? event.target.value as TripStatus : null })}>
         <option value="">Tất cả trạng thái</option>{(Object.keys(statusLabels) as TripStatus[]).map(status =>
           <option key={status} value={status}>{statusLabels[status]}</option>)}</select></div>
@@ -188,24 +198,37 @@ export function UpcomingDeparturesPage({ onSelectTrip, onAccessLost }: UpcomingD
         <p>{view.status === 401 ? 'Vui lòng đăng nhập lại bằng tài khoản Staff.' : 'Vui lòng dùng tài khoản Staff được cấp quyền.'}</p>
         <button onClick={retry}>Thử lại</button></div>}
       {view.kind === 'ready' && <>
-        <div className="staff-departures-summary"><p>{view.data.items.length} chuyến · {departure(view.data.serverTime)} (giờ hệ thống)</p><button onClick={retry}>Làm mới</button></div>
-        {selectedTrip && <p className="staff-departures-selection" role="status">
-          <strong>Đã chọn chuyến</strong> · {selectedTrip.tripCode ?? 'Chưa có mã chuyến'} · {selectedTrip.route.routeName} · {departure(selectedTrip.firstStopDepartureTime)} (giờ Việt Nam)
-        </p>}
+        <div className="staff-departures-summary"><p><strong>{view.data.items.length} chuyến</strong> <span>Cập nhật lúc {departure(view.data.serverTime)} (giờ hệ thống)</span></p><button onClick={retry}>Làm mới</button></div>
+        {selectedTrip && <div className="staff-departures-selection" role="status">
+          <strong className="staff-departures-selection-label"><span aria-hidden="true">✓ </span>Đã chọn chuyến</strong>
+          <p><strong>{selectedTrip.tripCode ?? 'Chưa có mã chuyến'}</strong> · {selectedTrip.route.routeName} · <strong>{departure(selectedTrip.firstStopDepartureTime)}</strong> (giờ Việt Nam)</p>
+          <p className="staff-departures-selection-meta">{selectedTrip.vehicle.vehicleCode} · {selectedTrip.vehicle.licensePlate} · {statusLabels[selectedTrip.status]}</p>
+        </div>}
         {view.data.items.length === 0 ? <div className="staff-departures-state"><h2>Không có chuyến phù hợp</h2><p>Hãy đổi bộ lọc hoặc làm mới danh sách.</p><button onClick={retry}>Thử lại</button></div>
-          : <div className="staff-departures-list">{view.data.items.map(item => <article className="staff-departures-trip" data-selected={item.tripId === selectedTripId} key={item.tripId}>
-            <div className="staff-departures-trip-heading"><div><span className="staff-departures-status" data-status={item.status}>{statusLabels[item.status]}</span>
-              <h2>{item.route.routeName}</h2><p>{item.route.routeCode} · {item.route.routeId}</p></div>
-              <div className="staff-departures-trip-time"><small>Khởi hành tại điểm đầu</small><strong>{departure(item.firstStopDepartureTime)}</strong></div></div>
-            <dl className="staff-departures-facts">
-              <div><dt>Mã chuyến</dt><dd>{item.tripCode ?? 'Chưa có mã chuyến'}</dd></div>
-              <div><dt>Trip ID</dt><dd className="staff-departures-id">{item.tripId}</dd></div>
-              <div><dt>Xe được phân công</dt><dd>{item.vehicle.vehicleCode}</dd><dd>{item.vehicle.licensePlate}</dd></div>
-              <div><dt>Vé đã phát hành</dt><dd>{count(item.ticketStatisticsAvailable, item.confirmedIssuedTicketCount)}</dd></div>
-              <div><dt>Vé đã check-in</dt><dd>{count(item.ticketStatisticsAvailable, item.checkedInTicketCount)}</dd></div>
-            </dl>
-            <button className="staff-departures-select" aria-pressed={item.tripId === selectedTripId} onClick={() => select(item.tripId)}>Chọn chuyến</button>
-          </article>)}</div>}
+          : <div className="staff-departures-list">
+            <div className="staff-departures-columns" aria-hidden="true">
+              <span>Giờ khởi hành</span><span>Mã chuyến</span><span>Tuyến</span><span>Xe được phân công</span><span>Trạng thái</span><span>Chọn chuyến</span>
+            </div>
+            {view.data.items.map(item => <article className="staff-departures-trip" data-selected={item.tripId === selectedTripId} key={item.tripId}>
+              <div className="staff-departures-trip-time">
+                <span className="staff-departures-field-label">Khởi hành tại điểm đầu</span>
+                <time dateTime={item.firstStopDepartureTime}><strong>{departureTime.format(new Date(item.firstStopDepartureTime))}</strong><span>{departureDate.format(new Date(item.firstStopDepartureTime))}</span></time>
+              </div>
+              <div className="staff-departures-trip-code"><span className="staff-departures-field-label">Mã chuyến</span><strong>{item.tripCode ?? 'Chưa có mã chuyến'}</strong></div>
+              <div className="staff-departures-trip-route"><span className="staff-departures-field-label">Tuyến</span><h2>{item.route.routeName}</h2><span>{item.route.routeCode}</span></div>
+              <div className="staff-departures-trip-vehicle"><span className="staff-departures-field-label">Xe được phân công</span><strong>{item.vehicle.vehicleCode}</strong><span>{item.vehicle.licensePlate}</span></div>
+              <div className="staff-departures-trip-status"><span className="staff-departures-field-label">Trạng thái chuyến</span><span className="staff-departures-status" data-status={item.status}>{statusLabels[item.status]}</span></div>
+              <button className="staff-departures-select" aria-pressed={item.tripId === selectedTripId} onClick={() => select(item.tripId)}>{item.tripId === selectedTripId ? '✓ Đã chọn' : 'Chọn chuyến'}</button>
+              <dl className="staff-departures-facts">
+                <div><dt>Vé đã phát hành</dt><dd>{count(item.ticketStatisticsAvailable, item.confirmedIssuedTicketCount)}</dd></div>
+                <div><dt>Vé đã check-in</dt><dd>{count(item.ticketStatisticsAvailable, item.checkedInTicketCount)}</dd></div>
+              </dl>
+              <dl className="staff-departures-identifiers">
+                <div><dt>Trip ID</dt><dd>{item.tripId}</dd></div>
+                <div><dt>Route ID</dt><dd>{item.route.routeId}</dd></div>
+              </dl>
+            </article>)}
+          </div>}
       </>}
     </div>
   </section>

@@ -1,47 +1,215 @@
-.staff-departures { max-width: 1180px; margin: 0 auto; padding: 34px 24px 72px; color: var(--color-foreground, #182c42); }
-.staff-departures-heading { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 26px; }
-.staff-departures-heading h1 { margin: 4px 0 8px; font-size: clamp(1.8rem, 3vw, 2.5rem); line-height: 1.2; }
-.staff-departures-heading p { margin: 0; color: var(--color-muted-foreground, #526173); }
-.staff-departures-kicker { font-size: .75rem; font-weight: 700; letter-spacing: .1em; color: var(--color-secondary, #2763a0) !important; }
-.staff-departures-zone { flex-shrink: 0; padding: 8px 12px; border-radius: 10px; background: var(--color-muted, #edf1f5); font-size: .85rem; }
-.staff-departures-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(190px, 1.5fr) minmax(170px, 1fr) auto; align-items: end; gap: 14px; padding: 22px; border: 1px solid var(--color-border, #dce3ea); border-radius: 18px; background: var(--color-surface, #fff); }
-.staff-departures-filters > div { min-width: 0; }
-.staff-departures-filters label { display: block; margin-bottom: 7px; font-size: .83rem; font-weight: 650; }
-.staff-departures-filters input, .staff-departures-filters select { width: 100%; min-width: 0; min-height: 46px; padding: 8px 10px; border: 1px solid #93a3b5; border-radius: 8px; background: var(--color-surface, #fff); color: inherit; }
-.staff-departures-route-picker input { margin-bottom: 8px; }
-.staff-departures-route-picker small { display: block; margin-top: 6px; color: var(--color-muted-foreground, #526173); }
-.staff-departures button { min-height: 44px; padding: 9px 16px; border: 1px solid var(--color-primary, #183b60); border-radius: 9px; background: var(--color-primary, #183b60); color: #fff; font-weight: 650; }
-.staff-departures button:hover { filter: brightness(1.12); }
-.staff-departures-hint, .staff-departures-form-error { grid-column: 1 / -1; margin: 0; font-size: .8rem; }
-.staff-departures-hint { color: var(--color-muted-foreground, #526173); }
-.staff-departures-form-error { color: var(--color-danger, #b42318); }
-.staff-departures-results { margin-top: 22px; }
-.staff-departures-state { padding: 48px 24px; border: 1px solid var(--color-border, #dce3ea); border-radius: 18px; background: var(--color-surface, #fff); text-align: center; }
-.staff-departures-state h2 { margin: 0 0 8px; font-size: 1.25rem; }
-.staff-departures-state p { margin: 0 auto 18px; max-width: 520px; }
-.staff-departures-summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 14px; }
-.staff-departures-summary p { margin: 0; color: var(--color-muted-foreground, #526173); font-size: .9rem; }
-.staff-departures-summary button, .staff-departures-state button { background: var(--color-surface, #fff); color: var(--color-primary, #183b60); }
-.staff-departures-list { display: grid; gap: 16px; }
-.staff-departures-trip { padding: 22px; border: 1px solid var(--color-border, #dce3ea); border-radius: 18px; background: var(--color-surface, #fff); box-shadow: var(--shadow-card, 0 8px 28px rgb(16 44 75 / 6%)); }
-.staff-departures-trip-heading { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--color-border, #dce3ea); }
-.staff-departures-trip-heading h2 { margin: 8px 0 4px; font-size: 1.15rem; }
-.staff-departures-trip-heading p { margin: 0; color: var(--color-muted-foreground, #526173); font-size: .82rem; overflow-wrap: anywhere; }
-.staff-departures-status { display: inline-block; padding: 3px 9px; border-radius: 999px; background: var(--color-muted, #edf1f5); font-size: .75rem; font-weight: 650; }
-.staff-departures-status[data-status='Scheduled'] { color: var(--color-secondary, #2763a0); }
-.staff-departures-status[data-status='Cancelled'] { color: var(--color-danger, #b42318); }
-.staff-departures-status[data-status='Completed'] { color: var(--color-success, #166534); }
-.staff-departures-trip-time { text-align: right; }
-.staff-departures-trip-time small, .staff-departures-trip-time strong { display: block; }
-.staff-departures-trip-time small { color: var(--color-muted-foreground, #526173); }
-.staff-departures-trip-time strong { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
-.staff-departures-facts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; margin: 18px 0; }
-.staff-departures-facts div { min-width: 0; }
-.staff-departures-facts dt { color: var(--color-muted-foreground, #526173); font-size: .78rem; }
-.staff-departures-facts dd { margin: 3px 0 0; font-weight: 600; overflow-wrap: anywhere; }
-.staff-departures-id { font-size: .8rem; }
-.staff-departures-select { margin-left: auto; display: block; }
-.staff-departures-trip[data-selected='true'] { border-color: var(--color-primary, #183b60); outline: 2px solid var(--color-primary, #183b60); outline-offset: -2px; }
-.staff-departures-selection { margin: 0 0 16px; padding: 12px 16px; border-radius: 9px; background: var(--color-muted, #edf1f5); overflow-wrap: anywhere; }
-@media (max-width: 950px) { .staff-departures-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .staff-departures-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 620px) { .staff-departures { padding: 22px 16px 54px; } .staff-departures-heading, .staff-departures-trip-heading { flex-direction: column; align-items: start; } .staff-departures-zone { flex-shrink: 1; } .staff-departures-filters { grid-template-columns: minmax(0, 1fr); padding: 18px; } .staff-departures-filters button { width: 100%; } .staff-departures-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .staff-departures-trip-time { text-align: left; } }
+﻿.staff-departures {
+  --departure-columns: minmax(84px, .8fr) minmax(120px, 1fr) minmax(150px, 1.5fr) minmax(106px, 1fr) minmax(112px, 1fr) minmax(124px, auto);
+  max-width: var(--wrap-max);
+  margin: 0 auto;
+  padding: 28px var(--wrap-gutter) 64px;
+  color: var(--color-ink);
+}
+
+.staff-departures-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.staff-departures-heading h1 {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 2.6vw, 2rem);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.staff-departures-heading p { margin: 0; color: var(--color-muted-ink); font-size: .875rem; }
+.staff-departures-zone { flex-shrink: 0; font-size: .8rem; color: var(--color-muted-ink); }
+
+.staff-departures-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.2fr) minmax(0, 1.6fr);
+  align-items: start;
+  gap: 12px 16px;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.staff-departures-filters > div, .staff-departures-route-picker > div { min-width: 0; }
+.staff-departures-route-picker {
+  display: grid;
+  grid-column: 3 / -1;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr);
+  gap: 6px 16px;
+}
+
+.staff-departures-filters label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: .8rem;
+  font-weight: 600;
+}
+
+.staff-departures-filters input, .staff-departures-filters select {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 7px 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: inherit;
+  font-size: .875rem;
+}
+
+.staff-departures-route-picker small {
+  grid-column: 1 / -1;
+  color: var(--color-muted-ink);
+  font-size: .75rem;
+}
+
+.staff-departures button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-navy);
+  border-radius: var(--radius-sm);
+  background: var(--color-navy);
+  color: var(--color-on-dark);
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.staff-departures button:hover { background: var(--color-navy-mid); color: var(--color-on-dark); }
+.staff-departures-filters button[type='submit'] { grid-column: 4; align-self: end; justify-self: end; }
+.staff-departures-hint, .staff-departures-form-error { grid-column: 1 / -1; margin: 0; font-size: .75rem; }
+.staff-departures-hint { color: var(--color-muted-ink); }
+.staff-departures-form-error { color: var(--color-danger); }
+
+.staff-departures-results { margin-top: 20px; }
+.staff-departures-state {
+  padding: 40px 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  text-align: center;
+}
+
+.staff-departures-state h2 { margin: 0 0 8px; font-size: 1.2rem; font-weight: 700; }
+.staff-departures-state p { margin: 0 auto 16px; max-width: 520px; }
+.staff-departures-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
+.staff-departures-summary p { margin: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; }
+.staff-departures-summary p span { color: var(--color-muted-ink); font-size: .8rem; }
+.staff-departures-summary button, .staff-departures-state button { background: var(--color-surface); color: var(--color-navy); }
+
+.staff-departures-selection {
+  margin-bottom: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-navy-mid);
+  border-left: 4px solid var(--color-navy-mid);
+  border-radius: var(--radius-sm);
+  background: var(--color-volt-soft);
+  overflow-wrap: anywhere;
+}
+
+.staff-departures-selection-label { display: block; color: var(--color-navy); font-size: .8rem; }
+.staff-departures-selection p { margin: 3px 0 0; font-size: .9rem; }
+.staff-departures-selection .staff-departures-selection-meta { color: var(--color-slate); font-size: .8rem; }
+
+.staff-departures-list {
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.staff-departures-columns, .staff-departures-trip {
+  display: grid;
+  grid-template-columns: var(--departure-columns);
+  gap: 8px 12px;
+  padding: 12px 16px;
+  border-left: 4px solid transparent;
+}
+
+.staff-departures-columns {
+  align-items: center;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-slate);
+  font-size: .75rem;
+  font-weight: 650;
+}
+
+.staff-departures-trip {
+  align-items: start;
+  border-bottom: 1px solid var(--color-border);
+  font-size: .875rem;
+}
+
+.staff-departures-trip:last-child { border-bottom: 0; }
+.staff-departures-trip[data-selected='true'] { border-left-color: var(--color-navy-mid); background: var(--color-volt-soft); }
+.staff-departures-trip > * { min-width: 0; overflow-wrap: anywhere; }
+.staff-departures-field-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.staff-departures-trip-time time, .staff-departures-trip-route, .staff-departures-trip-vehicle { display: grid; gap: 2px; }
+.staff-departures-trip-time strong { font-size: 1.35rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.staff-departures-trip-code strong { font-size: 1rem; line-height: 1.35; }
+.staff-departures-trip-route h2 { margin: 0; font-size: .9rem; font-weight: 650; line-height: 1.4; }
+.staff-departures-trip-time time span, .staff-departures-trip-route > span:last-child, .staff-departures-trip-vehicle > span:last-child { color: var(--color-muted-ink); font-size: .75rem; }
+.staff-departures-status { display: inline-block; padding: 4px 8px; border-radius: var(--radius-pill); background: var(--color-surface-subtle); font-size: .75rem; font-weight: 650; }
+.staff-departures-status[data-status='Scheduled'] { color: var(--color-navy-mid); }
+.staff-departures-status[data-status='Cancelled'] { color: var(--color-danger); background: var(--color-danger-bg); }
+.staff-departures-status[data-status='Completed'] { color: var(--color-success); background: var(--color-success-bg); }
+
+.staff-departures button.staff-departures-select { justify-self: stretch; background: var(--color-surface); color: var(--color-navy); white-space: nowrap; }
+.staff-departures button.staff-departures-select:hover, .staff-departures button.staff-departures-select[aria-pressed='true'] { background: var(--color-navy); color: var(--color-on-dark); }
+
+.staff-departures-facts, .staff-departures-identifiers { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; }
+.staff-departures-facts { grid-column: 2 / -1; }
+.staff-departures-facts div, .staff-departures-identifiers div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; min-width: 0; }
+.staff-departures-facts dt, .staff-departures-identifiers dt { color: var(--color-muted-ink); font-size: .75rem; }
+.staff-departures-facts dd { margin: 0; font-weight: 600; font-size: .8rem; }
+.staff-departures-identifiers { grid-column: 1 / -1; font-size: .75rem; color: var(--color-muted-ink); }
+.staff-departures-identifiers dd { margin: 0; overflow-wrap: anywhere; min-width: 0; }
+
+@media (max-width: 960px) {
+  .staff-departures-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .staff-departures-route-picker { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .staff-departures-filters button[type='submit'] { grid-column: 2; }
+  .staff-departures-list { display: grid; gap: 10px; border: 0; background: transparent; overflow: visible; }
+  .staff-departures-columns { display: none; }
+  .staff-departures-trip, .staff-departures-trip:last-child {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px 16px;
+    padding: 14px;
+    border: 1px solid var(--color-border);
+    border-left: 4px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+  .staff-departures-trip-route { grid-column: 1 / -1; }
+  .staff-departures-trip-code { display: grid; gap: 2px; }
+  .staff-departures-trip-status { display: grid; gap: 2px; justify-items: start; }
+  .staff-departures-field-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; color: var(--color-muted-ink); font-size: .75rem; }
+  .staff-departures-facts { grid-column: 1 / -1; grid-row: 4; }
+  .staff-departures-identifiers { grid-column: 1 / -1; }
+  .staff-departures button.staff-departures-select { grid-column: 1 / -1; grid-row: 6; justify-self: start; }
+  .staff-departures-trip[data-selected='true'] { border-color: var(--color-navy-mid); background: var(--color-volt-soft); }
+}
+
+@media (max-width: 600px) {
+  .staff-departures { padding-top: 20px; }
+  .staff-departures-heading { align-items: start; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+  .staff-departures-filters { padding: 12px; gap: 10px; }
+  .staff-departures-route-picker { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .staff-departures-status-filter, .staff-departures-filters button[type='submit'] { grid-column: 1 / -1; }
+  .staff-departures-filters button[type='submit'], .staff-departures button.staff-departures-select { justify-self: stretch; }
+}
