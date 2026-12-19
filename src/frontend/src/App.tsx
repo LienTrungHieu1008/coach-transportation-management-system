@@ -466,6 +466,9 @@ function AppShell() {
         tabIndex={-1}
         className={effectiveRoute === 'home' ? 'main-home' : 'main-inner'}
       >
+        {import.meta.env.VITE_TOURISM_DEMO === 'true' && (
+          <p role="status" className="tourism-demo-banner">Dữ liệu mô phỏng · Lịch và giá chỉ dành cho demo.</p>
+        )}
         {effectiveRoute === 'home' && (
           <HomePage
             criteria={journey.draftCriteria}
