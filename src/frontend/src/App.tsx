@@ -13,6 +13,7 @@ import './features/journey/journey.css'
 import { FeatureSlotPage } from './features/slots/FeatureSlotPage'
 import { StaffTripStatusPage } from './features/staff/StaffTripStatusPage'
 import { UpcomingDeparturesPage } from './features/staff/upcomingDepartures/UpcomingDeparturesPage'
+import { StaffCheckInPage } from './features/staff/checkIn/StaffCheckInPage'
 import type { SeatAvailability } from './shared/api/journeyTypes'
 import { BookingDraftProvider } from './shared/booking/BookingDraftProvider'
 import { useBookingDraft } from './shared/booking/bookingDraftContext'
@@ -36,6 +37,9 @@ function AppShell() {
   const [guideOpen, setGuideOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [quickQuery, setQuickQuery] = useState('')
+  // Trip picked in S01 "Chọn chuyến"; Soát vé (S03) opens on it, only for the same signed-in account.
+  const [checkInTrip, setCheckInTrip] = useState<{ tripId: string; accountId: string } | null>(null)
+  const checkInTripId = checkInTrip && checkInTrip.accountId === session.user?.accountId ? checkInTrip.tripId : null
   const main = useRef<HTMLElement>(null)
   const guideModalRef = useRef<HTMLDivElement>(null)
   const guideTriggerRef = useRef<HTMLElement | null>(null)
@@ -541,6 +545,9 @@ function AppShell() {
         {effectiveRoute === 'staff-departures' && (
           <RouteGuard allowedRoles={['STAFF']} returnToRoute="staff-departures">
             <UpcomingDeparturesPage
+              onSelectTrip={tripId => {
+                if (session.user) setCheckInTrip({ tripId, accountId: session.user.accountId })
+              }}
               onAccessLost={status => {
                 if (status === 403) {
                   void session.syncSession()
@@ -551,7 +558,14 @@ function AppShell() {
         )}
         {effectiveRoute === 'staff-checkin' && (
           <RouteGuard allowedRoles={['STAFF', 'ADMINISTRATOR']} returnToRoute="staff-checkin">
-            <FeatureSlotPage routeId="staff-checkin" />
+            <StaffCheckInPage
+              initialTripId={checkInTripId}
+              onAccessLost={status => {
+                if (status === 403) {
+                  void session.syncSession()
+                }
+              }}
+            />
           </RouteGuard>
         )}
         {effectiveRoute === 'admin-dashboard' && (
