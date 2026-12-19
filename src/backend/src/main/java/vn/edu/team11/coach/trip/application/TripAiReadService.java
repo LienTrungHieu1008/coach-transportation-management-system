@@ -2,6 +2,7 @@ package vn.edu.team11.coach.trip.application;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -56,8 +57,19 @@ public class TripAiReadService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<SellableTrip> findSellableTrips(TripSearchCriteria criteria, int limit) {
         validate(criteria, limit);
+        return findVerifiedTrips(criteria, limit);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<SellableTrip> findUpcomingSellableTrips(UUID fromStopId, UUID toStopId, LocalDate boardingDate, int limit) {
+        var criteria = new TripSearchCriteria(fromStopId, toStopId, boardingDate, null, null, null, null);
+        validateOptionalCriteria(criteria, limit);
+        return findVerifiedTrips(criteria, limit);
+    }
+
+    private List<SellableTrip> findVerifiedTrips(TripSearchCriteria criteria, int limit) {
         Instant asOf = clock.instant();
-        if (criteria.boardingDate().isBefore(asOf.atZone(TripSearchPolicy.BOARDING_ZONE).toLocalDate())) {
+        if (criteria.boardingDate() != null && criteria.boardingDate().isBefore(asOf.atZone(TripSearchPolicy.BOARDING_ZONE).toLocalDate())) {
             throw invalidCriteria("boardingDate must be today or later");
         }
         if (criteria.vehicleType() != null && !types.findSupportedTypes().contains(criteria.vehicleType())) {
@@ -74,6 +86,7 @@ public class TripAiReadService {
             throw new TripQueryException(TripQueryErrorCode.STOP_NOT_SERVED, "Stop is not served");
         }
         if (!data.orderedRouteExists()) {
+            if (criteria.fromStopId() == null || criteria.toStopId() == null) return List.of();
             throw new TripQueryException(TripQueryErrorCode.INVALID_SEGMENT, "No ordered route serves the segment");
         }
         var candidates = data.candidates().stream()
@@ -133,10 +146,17 @@ public class TripAiReadService {
 
     private static void validate(TripSearchCriteria criteria, int limit) {
         if (criteria == null || criteria.fromStopId() == null || criteria.toStopId() == null
-                || criteria.boardingDate() == null || limit < 1 || limit > 5) {
+                || criteria.boardingDate() == null) {
             throw invalidCriteria("Invalid Trip search criteria or limit");
         }
-        if (criteria.fromStopId().equals(criteria.toStopId())) {
+        validateOptionalCriteria(criteria, limit);
+    }
+
+    private static void validateOptionalCriteria(TripSearchCriteria criteria, int limit) {
+        if (limit < 1 || limit > 5) {
+            throw invalidCriteria("Invalid Trip search criteria or limit");
+        }
+        if (criteria.fromStopId() != null && criteria.fromStopId().equals(criteria.toStopId())) {
             throw new TripQueryException(TripQueryErrorCode.INVALID_SEGMENT, "Stops must differ");
         }
         if (criteria.earliestBoardingTime() != null && criteria.latestBoardingTime() != null
