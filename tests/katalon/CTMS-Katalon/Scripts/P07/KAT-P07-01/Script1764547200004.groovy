@@ -17,7 +17,8 @@ try {
 	JourneyUi.verifySeat('B2', 'Còn trống')
 	JourneyUi.verifySeat('C1', 'Còn trống')
 	JourneyUi.verifySeat('C2', 'Còn trống')
-	WebUI.verifyElementPresent(JourneyUi.xpath("//aside//p[normalize-space()='4 ghế còn trống']"), 10)
+	// #37 moved the count from <p> into <div class="seat-count-highlight"><b>; match the visible text either way.
+	WebUI.verifyElementPresent(JourneyUi.xpath("//aside//*[self::p or self::b][normalize-space()='4 ghế còn trống']"), 10)
 } finally {
 	JourneyUi.close()
 }

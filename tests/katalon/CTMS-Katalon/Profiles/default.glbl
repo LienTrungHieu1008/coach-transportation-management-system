@@ -14,4 +14,49 @@
       <initValue>''</initValue>
       <name>boardingDate</name>
    </GlobalVariableEntity>
+   <GlobalVariableEntity>
+      <description>S03: Staff test account email (profile local, written by setup/s03_setup.py).</description>
+      <initValue>''</initValue>
+      <name>staffEmail</name>
+   </GlobalVariableEntity>
+   <GlobalVariableEntity>
+      <description>S03: Staff test password. Set only in the git-ignored profile local; never commit a value here.</description>
+      <initValue>''</initValue>
+      <name>staffPassword</name>
+   </GlobalVariableEntity>
+   <GlobalVariableEntity>
+      <description>S03: Trip UUID used for check-in.</description>
+      <initValue>''</initValue>
+      <name>s03TripId</name>
+   </GlobalVariableEntity>
+   <GlobalVariableEntity>
+      <description>S03-01: Valid Ticket of a Confirmed Booking on s03TripId.</description>
+      <initValue>''</initValue>
+      <name>s03ValidTicket</name>
+   </GlobalVariableEntity>
+   <GlobalVariableEntity>
+      <description>S03-01: traveller name of s03ValidTicket.</description>
+      <initValue>''</initValue>
+      <name>s03ValidTraveller</name>
+   </GlobalVariableEntity>
+   <GlobalVariableEntity>
+      <description>S03-01: seat code of s03ValidTicket.</description>
+      <initValue>''</initValue>
+      <name>s03ValidSeat</name>
+   </GlobalVariableEntity>
+   <GlobalVariableEntity>
+      <description>S03-01: boarding Stop name of s03ValidTicket.</description>
+      <initValue>''</initValue>
+      <name>s03BoardingStopName</name>
+   </GlobalVariableEntity>
+   <GlobalVariableEntity>
+      <description>S03-02: Ticket already Checked In by setup.</description>
+      <initValue>''</initValue>
+      <name>s03CheckedInTicket</name>
+   </GlobalVariableEntity>
+   <GlobalVariableEntity>
+      <description>S03-03: Ticket cancelled through P10 by setup.</description>
+      <initValue>''</initValue>
+      <name>s03CancelledTicket</name>
+   </GlobalVariableEntity>
 </GlobalVariableEntities>
