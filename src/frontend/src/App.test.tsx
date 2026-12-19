@@ -82,28 +82,51 @@ describe('public journey connected to API', () => {
     await screen.findByText('403')
     expect(fetcher.mock.calls.some(c => String(c[0]).includes('/api/v1/admin/routes'))).toBe(false)
   })
-  it('opens S01 from the Staff navigation', async () => {
+  it('keeps Staff in S01 when choosing and opens S04 for the last selected trip', async () => {
     const base = fetcher.getMockImplementation()!
+    const departure = {
+      tripId: details.tripId,
+      tripCode: 'DEMO-002',
+      route: { routeId: details.route!.id, routeCode: 'DEMO', routeName: details.route!.name },
+      firstStopDepartureTime: details.stops[0].plannedDepartureTime,
+      vehicle: { vehicleId: details.vehicle!.id, vehicleCode: 'BUS-01', licensePlate: '47B-123.45' },
+      status: details.status,
+      confirmedIssuedTicketCount: null,
+      checkedInTicketCount: null,
+      ticketStatisticsAvailable: false,
+    }
     fetcher.mockImplementation(async (input: string) => {
       if (input.includes('/api/v1/auth/session')) {
         return response({ accountId: 'staff', fullName: 'Test Staff', role: 'STAFF' })
       }
       if (input.includes('/api/v1/staff/upcoming-departures')) {
         return response({
-          items: [],
+          items: [{ ...departure, tripId: '22222222-2222-4222-8222-222222222222', tripCode: 'DEMO-001' }, departure],
           filters: { fromDate: '2026-11-20', toDate: '2026-11-20', routeId: null, status: null },
           serverTime: details.serverTime,
         })
       }
+      if (input === `/api/v1/trips/${details.tripId}`) return response({ ...details, selectedSegment: null })
       return base(input)
     })
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: 'Chuyến sắp khởi hành' }))
     await screen.findByRole('heading', { name: 'Chuyến sắp khởi hành' })
     expect(window.location.hash).toBe('#staff-departures')
-    await waitFor(() => {
-      expect(fetcher.mock.calls.some(([input]) => String(input).includes('/api/v1/staff/upcoming-departures'))).toBe(true)
-    })
+    const [first, second] = await screen.findAllByRole('button', { name: 'Chọn chuyến' })
+    expect(screen.queryByRole('button', { name: 'Cập nhật trạng thái' })).toBeNull()
+
+    fireEvent.click(first)
+    expect(await screen.findByText('Đã chọn chuyến')).toBeTruthy()
+    expect(window.location.hash).toBe('#staff-departures')
+    fireEvent.click(second)
+    expect(second.getAttribute('aria-pressed')).toBe('true')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cập nhật trạng thái' }))
+    expect(window.location.hash).toBe('#staff-trip-status')
+    expect(screen.getByLabelText<HTMLInputElement>('Trip ID (UUID)').value).toBe(details.tripId)
+    await screen.findByRole('button', { name: 'Khởi hành' })
+    expect(screen.getByRole('heading', { name: details.route!.name })).toBeTruthy()
   })
 
   it('blocks a Passenger from opening S01 directly', async () => {
@@ -155,7 +178,7 @@ describe('public journey connected to API', () => {
       }
       if (input.includes('/api/v1/staff/upcoming-departures')) {
         departuresCall += 1
-        if (departuresCall === 1) {
+        if (departuresCall <= 2) {
           return response({
             items: [{
               tripId: '11111111-1111-4111-8111-111111111111',
@@ -181,7 +204,7 @@ describe('public journey connected to API', () => {
     render(<App />)
     await screen.findByText('Sài Gòn – Đà Lạt')
     fireEvent.click(screen.getByRole('button', { name: 'Chọn chuyến' }))
-    expect(screen.getByText('Đã chọn Trip ID: 11111111-1111-4111-8111-111111111111')).toBeTruthy()
+    expect(screen.getByText('Đã chọn chuyến')).toBeTruthy()
 
     authenticated = false
     fireEvent.click(screen.getByRole('button', { name: 'Làm mới' }))
@@ -206,7 +229,7 @@ describe('public journey connected to API', () => {
       }
       if (input.includes('/api/v1/staff/upcoming-departures')) {
         departuresCall += 1
-        if (departuresCall === 1) {
+        if (departuresCall <= 2) {
           return response({
             items: [{
               tripId: '11111111-1111-4111-8111-111111111111',
@@ -236,7 +259,7 @@ describe('public journey connected to API', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Làm mới' }))
     await screen.findByText('Tài khoản không có quyền Staff')
     await waitFor(() => expect(sessionCalls).toBe(initialSessionCalls + 1))
-    expect(departuresCall).toBe(2)
+    expect(departuresCall).toBe(4)
     expect(screen.queryByText('Sài Gòn – Đà Lạt')).toBeNull()
     expect(screen.queryByText(/Phiên đăng nhập đã hết hạn/)).toBeNull()
     expect(fetcher.mock.calls.some(([input]) => String(input).includes('/api/v1/auth/logout'))).toBe(false)
@@ -255,7 +278,7 @@ describe('public journey connected to API', () => {
       }
       if (input.includes('/api/v1/staff/upcoming-departures')) {
         departuresCall += 1
-        if (departuresCall === 1) {
+        if (departuresCall <= 2) {
           return response({
             items: [{
               tripId: '11111111-1111-4111-8111-111111111111',
@@ -376,7 +399,7 @@ describe('public journey connected to API', () => {
       }
       if (input.includes('/api/v1/staff/upcoming-departures')) {
         departuresCall += 1
-        if (departuresCall === 1) {
+        if (departuresCall <= 2) {
           return response({
             items: [{
               tripId: '11111111-1111-4111-8111-111111111111',

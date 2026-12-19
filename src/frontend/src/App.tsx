@@ -42,6 +42,7 @@ function AppShell() {
   const header = useRef<HTMLElement>(null)
   const searchInput = useRef<HTMLInputElement>(null)
   const [quickQuery, setQuickQuery] = useState('')
+  const [staffTripSelection, setStaffTripSelection] = useState<{ tripId: string; accountId: string } | null>(null)
   const main = useRef<HTMLElement>(null)
   const guideModalRef = useRef<HTMLDivElement>(null)
   const guideTriggerRef = useRef<HTMLElement | null>(null)
@@ -350,6 +351,7 @@ function AppShell() {
                 aria-current={effectiveRoute === 'staff-trip-status' ? 'page' : undefined}
                 onClick={() => {
                   setMenu(null)
+                  setStaffTripSelection(null)
                   navigation.navigate('staff-trip-status')
                 }}
               >
@@ -535,12 +537,23 @@ function AppShell() {
         )}
         {effectiveRoute === 'staff-trip-status' && (
           <RouteGuard allowedRoles={['STAFF']} returnToRoute="staff-trip-status">
-            <StaffTripStatusPage />
+            <StaffTripStatusPage
+              initialTripId={staffTripSelection?.accountId === session.user?.accountId ? staffTripSelection?.tripId : undefined}
+              onBrowseTrips={() => {
+                setStaffTripSelection(null)
+                navigation.navigate('staff-departures')
+              }}
+            />
           </RouteGuard>
         )}
         {effectiveRoute === 'staff-departures' && (
           <RouteGuard allowedRoles={['STAFF']} returnToRoute="staff-departures">
             <UpcomingDeparturesPage
+              onOpenTripStatus={tripId => {
+                if (!session.user) return
+                setStaffTripSelection({ tripId, accountId: session.user.accountId })
+                navigation.navigate('staff-trip-status')
+              }}
               onAccessLost={status => {
                 if (status === 403) {
                   void session.syncSession()

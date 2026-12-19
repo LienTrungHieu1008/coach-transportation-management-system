@@ -15,7 +15,7 @@ it.each([200, 409])('handles HTTP %i when staff starts a trip', async status => 
   vi.stubGlobal('fetch', fetcher)
 
   render(<StaffTripStatusPage />)
-  fireEvent.change(screen.getByLabelText('Mã chuyến (UUID)'), { target: { value: details.tripId } })
+  fireEvent.change(screen.getByLabelText('Trip ID (UUID)'), { target: { value: details.tripId } })
   fireEvent.click(screen.getByRole('button', { name: 'Xem chuyến' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Khởi hành' }))
 
@@ -43,8 +43,9 @@ it('requires a reason and reuses the cancellation operation ID on retry', async 
   vi.stubGlobal('fetch', fetcher)
 
   render(<StaffTripStatusPage />)
-  fireEvent.change(screen.getByLabelText('Mã chuyến (UUID)'), { target: { value: details.tripId } })
+  fireEvent.change(screen.getByLabelText('Trip ID (UUID)'), { target: { value: details.tripId } })
   fireEvent.click(screen.getByRole('button', { name: 'Xem chuyến' }))
+  fireEvent.click(await screen.findByText('Hủy chuyến', { selector: 'summary' }))
   const cancel = await screen.findByRole<HTMLButtonElement>('button', { name: 'Xác nhận hủy chuyến' })
   expect(cancel.disabled).toBe(true)
   fireEvent.change(screen.getByLabelText('Lý do hủy chuyến'), { target: { value: '  Xe không thể vận hành  ' } })
@@ -61,4 +62,21 @@ it('requires a reason and reuses the cancellation operation ID on retry', async 
     operationId: expect.stringMatching(/^[0-9a-f-]{36}$/),
   })
   expect(JSON.parse(fetcher.mock.calls[3][1].body)).toEqual(firstRequest)
+})
+
+it('explains the expected ID and does not look up a short trip code', async () => {
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ ...details, selectedSegment: null }))
+  vi.stubGlobal('fetch', fetcher)
+
+  render(<StaffTripStatusPage />)
+  const input = screen.getByLabelText('Trip ID (UUID)')
+  fireEvent.change(input, { target: { value: 'DEMO-002' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Xem chuyến' }))
+  expect(screen.getByRole('alert').textContent).toContain('36 ký tự')
+  expect(fetcher).not.toHaveBeenCalled()
+
+  fireEvent.change(input, { target: { value: ` ${details.tripId.toUpperCase()} ` } })
+  fireEvent.click(screen.getByRole('button', { name: 'Xem chuyến' }))
+  await screen.findByRole('button', { name: 'Khởi hành' })
+  expect(fetcher.mock.calls[0][0]).toBe(`/api/v1/trips/${details.tripId}`)
 })
