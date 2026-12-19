@@ -12,8 +12,8 @@ type View =
   | { kind: 'problem'; problem: Problem }
 
 const kinds: { id: LookupKind; label: string; input: string; placeholder: string; hint: string }[] = [
-  { id: 'bookingReference', label: 'Mã đặt chỗ', input: 'Nhập mã đặt chỗ', placeholder: 'Ví dụ: BK-7Q2M9X', hint: 'Không phân biệt chữ hoa, chữ thường.' },
-  { id: 'ticketCode', label: 'Mã vé', input: 'Nhập mã vé', placeholder: 'Ví dụ: TK-AB12CD34EF', hint: 'Không phân biệt chữ hoa, chữ thường.' },
+  { id: 'bookingReference', label: 'Mã đặt chỗ', input: 'Nhập mã đặt chỗ', placeholder: 'Ví dụ: BK-0AB18044696F…', hint: 'Mã in trên xác nhận đặt chỗ, bắt đầu bằng BK-. Không phân biệt chữ hoa, chữ thường.' },
+  { id: 'ticketCode', label: 'Mã vé', input: 'Nhập mã vé', placeholder: 'Ví dụ: TK-1B5EF99AA9B2…', hint: 'Mã in trên vé, bắt đầu bằng TK-. Không phân biệt chữ hoa, chữ thường.' },
   { id: 'contactPhone', label: 'SĐT liên hệ', input: 'Nhập SĐT liên hệ', placeholder: 'Ví dụ: 0901 234 567', hint: 'Có thể nhập kèm dấu cách, dấu chấm hoặc gạch nối.' },
 ]
 
@@ -48,7 +48,10 @@ export function StaffLookupPanel({ onCheckInTicket, onAccessLost }: StaffLookupP
     setView({ kind: 'loading' })
     try {
       const data = await lookupBookings(kind, value, controller.signal)
-      if (!controller.signal.aborted) setView({ kind: 'ready', data, query: value.trim() })
+      if (controller.signal.aborted) return
+      setView({ kind: 'ready', data, query: value.trim() })
+      // A single match opens directly; several matches always wait for Staff to choose (BR-S02-01).
+      if (data.items.length === 1) setSelectedId(data.items[0].bookingId)
     } catch (error) {
       if (isAbortError(error) || controller.signal.aborted) return
       const problem = lookupProblem(error)

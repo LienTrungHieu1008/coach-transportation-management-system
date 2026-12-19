@@ -238,7 +238,7 @@ export function StaffCheckInPanel({ handoff, onAccessLost }: StaffCheckInPanelPr
               <span className="staff-ci-num">Ghế {ticket.seatCode}</span></div>
             <StatusChip label={ticketLabels[ticket.ticketStatus]} />
             <button type="button" className="outline-button staff-ci-small" disabled={busy}
-              onClick={() => { setCode(ticket.ticketCode); void review(stage.data.tripId, ticket.ticketCode) }}
+              onClick={() => void review(stage.data.tripId, ticket.ticketCode)}
               aria-label={`Kiểm tra vé ${ticket.ticketCode}`}>Kiểm tra vé</button>
           </li>)}</ul>}
       </section>}
@@ -253,6 +253,10 @@ export function StaffCheckInPanel({ handoff, onAccessLost }: StaffCheckInPanelPr
         <span className="loading-indicator" aria-hidden="true"><span /><span /><span /></span><p>{stage.message}</p>
       </div>}
       {stage.kind === 'problem' && <Notice problem={stage.problem} />}
+      {stage.kind === 'tickets' && <div className="staff-ci-state staff-ci-placeholder">
+        <JourneyIcon name="seat" />
+        <p>Chọn đúng vé của hành khách đang lên xe trong danh sách để kiểm tra điều kiện.</p>
+      </div>}
       {stage.kind === 'declined' && <div className="staff-ci-notice" data-tone="info" role="status">
         <JourneyIcon name="info" />
         <div><h3>Chưa check-in</h3><p>Đã bỏ qua vé <span className="inline-code">{stage.ticketCode}</span>. Vé giữ nguyên trạng thái.</p></div>

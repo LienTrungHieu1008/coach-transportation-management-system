@@ -159,15 +159,22 @@
   flex: 1 1 280px;
 }
 
-.staff-ci-field input,
-.staff-ci-field select {
+.staff-ci .staff-ci-field label {
+  color: var(--color-navy);
+  font-size: 14px;
+}
+
+.staff-ci .staff-ci-field input,
+.staff-ci .staff-ci-field select {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface);
   min-height: 48px;
   font-size: 17px;
   font-variant-numeric: tabular-nums;
 }
 
-.staff-ci-field input[aria-invalid='true'],
-.staff-ci-field select[aria-invalid='true'] {
+.staff-ci .staff-ci-field input[aria-invalid='true'],
+.staff-ci .staff-ci-field select[aria-invalid='true'] {
   border-color: var(--color-danger);
 }
 
@@ -593,4 +600,26 @@
   .staff-ci-result {
     transition: none;
   }
+}
+
+.staff-ci .staff-ci-field input:focus-visible,
+.staff-ci .staff-ci-field select:focus-visible {
+  border-color: var(--color-navy);
+  box-shadow: 0 0 0 3px var(--color-volt-glow);
+}
+
+.staff-ci .primary-button svg,
+.staff-ci .outline-button svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.staff-ci-confirm .outline-button {
+  justify-content: center;
+}
+
+.staff-ci h2[tabindex='-1'],
+.staff-ci h3[tabindex='-1'] {
+  border-radius: var(--radius-sm);
 }

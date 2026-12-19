@@ -78,7 +78,7 @@ describe('S02 — Staff booking/ticket lookup', () => {
     routes = [[/^GET \/api\/v1\/staff\/booking-lookup$/, () => json({ items: [booking()], truncated: false })]]
     renderPage()
     lookup('Mã đặt chỗ', ' bk-aaa111 ')
-    fireEvent.click(await screen.findByRole('button', { name: /BK-AAA111/ }))
+    expect((await screen.findByRole('button', { name: /BK-AAA111/ })).getAttribute('aria-pressed')).toBe('true')
 
     const url = new URL(String(calls(/booking-lookup/)[0][0]), 'http://localhost')
     expect(url.searchParams.get('bookingReference')).toBe('bk-aaa111')
@@ -160,7 +160,7 @@ describe('S03/C01 — Staff check-in', () => {
     ]
     renderPage()
     lookup('Mã đặt chỗ', 'BK-AAA111')
-    fireEvent.click(await screen.findByRole('button', { name: /BK-AAA111/ }))
+    await screen.findByRole('region', { name: /Booking BK-AAA111/ })
     expect(screen.queryByRole('button', { name: 'Soát vé TK-AAA2 để check-in' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Soát vé TK-AAA1 để check-in' }))
 
@@ -229,6 +229,7 @@ describe('S03/C01 — Staff check-in', () => {
     fireEvent.click(panel.getByRole('button', { name: 'Xem vé của Booking' }))
     fireEvent.click(await panel.findByRole('button', { name: 'Kiểm tra vé TK-AAA1' }))
     expect(await panel.findByRole('heading', { name: 'Nguyễn Văn A' })).toBeTruthy()
+    expect(panel.getByLabelText<HTMLInputElement>('Nhập mã đặt chỗ').value).toBe('bk-aaa111')
     expect(calls(/check-in-eligibility/)).toHaveLength(1)
     expect(calls(/^POST/)).toHaveLength(0)
   })

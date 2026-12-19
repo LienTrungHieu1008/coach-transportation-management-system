@@ -19,7 +19,7 @@ export const bookingLabels: Record<BookingStatus, Label> = {
 }
 
 export const tripLabels: Record<TripStatus, Label> = {
-  Scheduled: { text: 'Chờ khởi hành', tone: 'info' },
+  Scheduled: { text: 'Đã lên lịch', tone: 'info' },
   Departed: { text: 'Đã khởi hành', tone: 'info' },
   Completed: { text: 'Đã hoàn thành', tone: 'success' },
   Cancelled: { text: 'Đã hủy', tone: 'danger' },
