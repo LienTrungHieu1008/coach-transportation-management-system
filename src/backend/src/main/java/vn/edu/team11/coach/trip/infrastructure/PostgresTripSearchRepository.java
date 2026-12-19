@@ -48,27 +48,33 @@ public class PostgresTripSearchRepository implements TripSearchRepository {
     }
 
     private ReadData read(Request request, Instant asOf) {
+        var boardingDate = request.boardingDate();
         var parameters = new MapSqlParameterSource()
                 .addValue("fromId", request.fromStopId()).addValue("toId", request.toStopId())
-                .addValue("stopIds", List.of(request.fromStopId(), request.toStopId()))
                 .addValue("asOf", Timestamp.from(asOf))
-                .addValue("dayStart", Timestamp.from(request.boardingDate().atStartOfDay(TripSearchPolicy.BOARDING_ZONE).toInstant()))
-                .addValue("dayEnd", Timestamp.from(request.boardingDate().plusDays(1).atStartOfDay(TripSearchPolicy.BOARDING_ZONE).toInstant()));
+                .addValue("dayStart", boardingDate == null ? null :
+                        Timestamp.from(boardingDate.atStartOfDay(TripSearchPolicy.BOARDING_ZONE).toInstant()))
+                .addValue("dayEnd", boardingDate == null ? null :
+                        Timestamp.from(boardingDate.plusDays(1).atStartOfDay(TripSearchPolicy.BOARDING_ZONE).toInstant()));
         List<UUID> served = jdbc.query("""
                 SELECT s.stop_id FROM stop s
-                WHERE s.stop_id IN (:stopIds) AND s.is_active = TRUE
+                WHERE (s.stop_id = :fromId OR s.stop_id = :toId) AND s.is_active = TRUE
                   AND EXISTS (SELECT 1 FROM route_stop rs JOIN route r ON r.route_id = rs.route_id
                               WHERE rs.stop_id = s.stop_id AND r.is_active = TRUE)
                 """, parameters, (rs, row) -> rs.getObject("stop_id", UUID.class));
-        boolean fromServed = served.contains(request.fromStopId());
-        boolean toServed = served.contains(request.toStopId());
+        boolean fromServed = request.fromStopId() == null || served.contains(request.fromStopId());
+        boolean toServed = request.toStopId() == null || served.contains(request.toStopId());
         if (!fromServed || !toServed) return new ReadData(fromServed, toServed, false, List.of());
 
         Boolean ordered = jdbc.queryForObject("""
                 SELECT EXISTS (
                     SELECT 1 FROM route r
-                    JOIN route_stop a ON a.route_id = r.route_id AND a.stop_id = :fromId
-                    JOIN route_stop b ON b.route_id = r.route_id AND b.stop_id = :toId
+                    JOIN route_stop a ON a.route_id = r.route_id AND a.stop_id = COALESCE(CAST(:fromId AS uuid),
+                        (SELECT rs.stop_id FROM route_stop rs WHERE rs.route_id = r.route_id
+                         ORDER BY rs.stop_order ASC LIMIT 1))
+                    JOIN route_stop b ON b.route_id = r.route_id AND b.stop_id = COALESCE(CAST(:toId AS uuid),
+                        (SELECT rs.stop_id FROM route_stop rs WHERE rs.route_id = r.route_id
+                         ORDER BY rs.stop_order DESC LIMIT 1))
                     WHERE r.is_active = TRUE AND a.stop_order < b.stop_order)
                 """, parameters, Boolean.class);
         if (!Boolean.TRUE.equals(ordered)) return new ReadData(true, true, false, List.of());
@@ -80,15 +86,19 @@ public class PostgresTripSearchRepository implements TripSearchRepository {
                 SELECT t.trip_id, t.route_id, r.route_name, t.status, t.vehicle_id,
                        v.vehicle_type, v.is_active AS vehicle_active, v.seat_layout_id, v.capacity
                 FROM trip t JOIN route r ON r.route_id = t.route_id AND r.is_active = TRUE
-                JOIN route_stop a ON a.route_id = t.route_id AND a.stop_id = :fromId
-                JOIN route_stop b ON b.route_id = t.route_id AND b.stop_id = :toId
-                LEFT JOIN trip_stop board ON board.trip_id = t.trip_id AND board.stop_id = :fromId
+                JOIN route_stop a ON a.route_id = t.route_id AND a.stop_id = COALESCE(CAST(:fromId AS uuid),
+                        (SELECT rs.stop_id FROM route_stop rs WHERE rs.route_id = r.route_id
+                         ORDER BY rs.stop_order ASC LIMIT 1))
+                JOIN route_stop b ON b.route_id = t.route_id AND b.stop_id = COALESCE(CAST(:toId AS uuid),
+                        (SELECT rs.stop_id FROM route_stop rs WHERE rs.route_id = r.route_id
+                         ORDER BY rs.stop_order DESC LIMIT 1))
+                LEFT JOIN trip_stop board ON board.trip_id = t.trip_id AND board.stop_id = a.stop_id
                 LEFT JOIN route_stop first_stop ON first_stop.route_id = t.route_id AND first_stop.stop_order = 0
                 LEFT JOIN trip_stop first_time ON first_time.trip_id = t.trip_id AND first_time.stop_id = first_stop.stop_id
                 LEFT JOIN vehicle v ON v.vehicle_id = t.vehicle_id
                 WHERE t.status = 'Scheduled' AND a.stop_order < b.stop_order
                   AND v.is_active IS DISTINCT FROM FALSE
-                  AND (board.planned_departure_time IS NULL OR
+                  AND (CAST(:dayStart AS timestamptz) IS NULL OR board.planned_departure_time IS NULL OR
                        (board.planned_departure_time >= :dayStart AND board.planned_departure_time < :dayEnd))
                   AND (first_time.planned_departure_time IS NULL OR
                        :asOf < first_time.planned_departure_time - INTERVAL '30 minutes')

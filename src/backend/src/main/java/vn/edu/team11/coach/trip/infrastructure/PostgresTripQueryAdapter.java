@@ -2,6 +2,7 @@
 package vn.edu.team11.coach.trip.infrastructure;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -56,6 +57,11 @@ public class PostgresTripQueryAdapter implements TripQueryPort {
     @Override
     public List<SellableTrip> findSellableTrips(TripSearchCriteria criteria, int limit) {
         return aiReads.findSellableTrips(criteria, limit);
+    }
+
+    @Override
+    public List<SellableTrip> findUpcomingSellableTrips(UUID fromStopId, UUID toStopId, LocalDate boardingDate, int limit) {
+        return aiReads.findUpcomingSellableTrips(fromStopId, toStopId, boardingDate, limit);
     }
 
     @Override

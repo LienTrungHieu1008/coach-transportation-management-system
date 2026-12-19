@@ -60,9 +60,10 @@ class TripAiReadTransactionTest {
 
         service.getSearchCatalog();
         service.findSellableTrips(new TripSearchCriteria(A, C, DATE, null, null, null, null), 5);
+        service.findUpcomingSellableTrips(null, null, null, 5);
         service.getPublicTripFacts(DAY);
 
-        assertThat(repositoryCalls).hasValue(4);
+        assertThat(repositoryCalls).hasValue(5);
         assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
     }
 
