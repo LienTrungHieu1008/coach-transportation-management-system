@@ -1,5 +1,6 @@
 package vn.edu.team11.coach.booking.api;
 
+import java.net.URI;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -11,6 +12,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -36,6 +38,21 @@ public class PaymentController {
     public PaymentController(PaymentService service, ObjectMapper mapper) {
         this.service = service;
         this.reader = mapper.copy().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readerFor(JsonNode.class);
+    }
+
+    private URI returnPage;
+
+    @Value("${VNPAY_PAYMENT_UI_URL:}")
+    void setReturnPage(String configured) {
+        if (configured.isBlank()) return;
+        URI url = URI.create(configured);
+        boolean loopback = "localhost".equals(url.getHost()) || "127.0.0.1".equals(url.getHost());
+        if (url.getHost() == null || url.getRawUserInfo() != null || url.getRawQuery() != null
+                || !"payment".equals(url.getFragment())
+                || !("https".equals(url.getScheme()) || (loopback && "http".equals(url.getScheme())))) {
+            throw new IllegalArgumentException("Invalid booking payment UI URL");
+        }
+        returnPage = url;
     }
 
     @PostMapping("/api/v1/bookings/{bookingId}/payment-attempts")
@@ -84,8 +101,12 @@ public class PaymentController {
     }
 
     @GetMapping("/api/v1/payments/vnpay/return")
-    public ResponseEntity<Map<String,String>> returned(@RequestParam MultiValueMap<String, String> query) {
+    public ResponseEntity<?> returned(@RequestParam MultiValueMap<String, String> query) {
         service.verifyReturn(query);
+        if (returnPage != null) {
+            return ResponseEntity.status(303).location(returnPage).cacheControl(CacheControl.noStore())
+                    .header("Referrer-Policy", "no-referrer").build();
+        }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("status", "CHECK_PAYMENT_STATUS"));
     }
 

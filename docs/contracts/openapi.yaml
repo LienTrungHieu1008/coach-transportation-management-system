@@ -373,6 +373,12 @@ paths:
           minimum: 1
           maximum: 100
           default: 20
+      - name: status
+        in: query
+        description: Filter before pagination. Closed includes Cancelled, Expired and Pending past expiry.
+        schema:
+          type: string
+          enum: [Pending, Confirmed, Closed]
       responses:
         '200':
           description: Verified owned records; empty history is distinct from retrieval
@@ -804,6 +810,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/VnpayReturn'
+        '303':
+          description: Browser redirect to the configured trusted payment page after verification. No payment state is written.
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
         '400':
           $ref: '#/components/responses/PaymentError'
           description: INVALID_REQUEST

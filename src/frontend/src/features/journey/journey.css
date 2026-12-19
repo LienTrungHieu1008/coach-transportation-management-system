@@ -278,213 +278,130 @@
   }
 }
 
-/* ---------------------------------------------------------------- Floating Skilens Glass Navigation */
-.sk-nav-wrapper {
+
+/* Site navigation */
+.site-header {
+  --site-ink: #101010;
+  --site-soft: #f1f8ce;
   position: fixed;
-  top: 16px;
-  left: 50%;
-  transform: translateX(-50%);
+  inset: 0 0 auto;
   z-index: 50;
-  width: min(100% - 2 * var(--wrap-gutter), var(--wrap-max));
-  pointer-events: none;
-}
-
-.sk-nav-inner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-}
-
-.sk-brand-dock,
-.sk-nav-pill {
-  pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  background: var(--color-slate-glass);
-  border-radius: var(--radius-nav);
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 12%),
-    0 12px 28px -10px rgb(16 24 40 / 38%);
-}
-
-.sk-brand-dock {
-  gap: 14px;
-  padding: 6px 8px 6px 12px;
-  min-width: 0;
-}
-
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  text-decoration: none;
-  flex-shrink: 0;
-  color: #ffffff;
-}
-
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 12%);
-  border: 1px solid rgb(255 255 255 / 18%);
-  color: #ffffff;
-  flex-shrink: 0;
-  transition: background-color var(--m-fast) var(--m-ease), border-color var(--m-fast) var(--m-ease);
-}
-
-.brand:hover .brand-mark {
+  color: var(--site-ink);
   background: var(--color-volt);
-  border-color: var(--color-volt);
-  color: var(--color-ink);
+  border-bottom: 1px solid rgb(0 0 0 / 12%);
 }
-
-.brand-mark svg {
-  width: 19px;
-  height: 19px;
-}
-
-.brand-copy {
+.site-header.is-scrolled { box-shadow: 0 4px 18px rgb(0 0 0 / 11%); }
+.site-bar, .site-actions, .site-links, .site-brand, .site-header button, #quick-search {
   display: flex;
-  flex-direction: column;
-}
-
-.brand b {
-  display: block;
-  font-family: var(--font-display);
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.08;
-  color: #ffffff;
-}
-
-.brand small {
-  display: block;
-  margin-top: 1px;
-  font-size: 11px;
-  font-weight: 400;
-  line-height: 1.15;
-  color: rgb(255 255 255 / 80%);
-}
-
-/* Quick Search Input Inside Top Floating Bar */
-.header-search {
-  position: relative;
-  width: 215px;
-}
-
-.header-search-icon {
-  position: absolute;
-  top: 50%;
-  left: 13px;
-  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  transform: translateY(-50%);
-  color: rgb(255 255 255 / 72%);
-  pointer-events: none;
-}
-
-.header-search-icon svg {
-  width: 15px;
-  height: 15px;
-}
-
-.header-search-input {
-  width: 100%;
-  min-height: 36px;
-  padding: 6px 14px 6px 36px;
-  border: 1px solid rgb(255 255 255 / 16%);
-  border-radius: var(--radius-pill);
-  background: rgb(255 255 255 / 10%);
-  color: #ffffff;
-  font-size: 13px;
-  font-weight: 400;
-  transition: border-color var(--m-fast) var(--m-ease), background-color var(--m-fast) var(--m-ease);
-}
-
-.header-search-input::placeholder {
-  color: rgb(255 255 255 / 72%);
-}
-
-.header-search-input:hover {
-  border-color: rgb(255 255 255 / 32%);
-  background: rgb(255 255 255 / 14%);
-}
-
-.header-search-input:focus {
-  border-color: var(--color-volt);
-  background: rgb(16 24 40 / 72%);
-  outline: none;
-}
-
-.header-search-input::-webkit-search-cancel-button {
-  filter: invert(1);
-}
-
-/* Right Skilens Floating Glass Nav Pill */
-.sk-nav-pill {
   gap: 8px;
-  padding: 6px 6px 6px 18px;
-  position: relative;
 }
-
-.sk-nav-links {
-  display: inline-flex;
-  align-items: center;
+.site-bar {
+  position: relative;
+  height: calc(var(--nav-offset) - 1px);
+  justify-content: space-between;
   gap: 20px;
-  margin-right: 10px;
 }
-
-.sk-nav-link {
-  position: relative;
-  color: rgb(255 255 255 / 88%);
-  font-family: var(--font-display);
-  font-size: 14px;
-  font-weight: 500;
-  text-decoration: none;
+.site-header button, .site-brand {
+  min-height: 44px;
+  min-width: 44px;
+  font-weight: 600;
+  color: inherit;
+  cursor: pointer;
+  justify-content: center;
   white-space: nowrap;
-  padding: 6px 0;
-  transition: color var(--m-fast) var(--m-ease);
 }
-
-.sk-nav-link:hover,
-.sk-nav-link:focus-visible {
-  color: var(--color-volt);
+.site-header :is(button,a,input):focus-visible { outline: 2px solid var(--site-ink); outline-offset: 3px; }
+.site-header svg { flex: none; width: 19px; height: 19px; }
+.site-brand { font: 700 28px var(--font-display); letter-spacing: -.055em; text-decoration: none; }
+.site-brand svg { color: var(--color-volt); background: var(--site-ink); padding: 7px; border-radius: 12px; width: 41px; height: 41px; }
+.site-links { gap: clamp(14px, 1.7vw, 28px); font-size: 15px; }
+.site-links button { position: relative; }
+.site-links button[aria-current] { font-weight: 700; }
+.site-links button::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 6px;
+  background:
+    radial-gradient(circle, currentColor 2.5px, transparent 3px) left / 6px 6px no-repeat,
+    radial-gradient(circle, currentColor 2.5px, transparent 3px) right / 6px 6px no-repeat,
+    linear-gradient(currentColor,currentColor) center / calc(100% - 8px) 2px no-repeat;
+  transform: scaleX(0);
+  transform-origin: left;
 }
-
-.sk-nav-cta {
-  min-height: 38px;
-  padding: 4px 4px 4px 14px;
-  gap: 10px;
-  font-size: 13.5px;
-}
-
-.sk-nav-cta .sk-action-icon {
-  width: 30px;
-  height: 30px;
-}
-
-.sk-menu-toggle {
-  display: none;
+.site-links button:is([aria-current],:hover,:focus-visible)::after { transform: scaleX(1); }
+.site-actions { gap: 12px; font-size: 14px; }
+.site-actions button { border-radius: 24px; }
+.site-actions button:hover { background: var(--color-volt-hover); }
+.site-login, #quick-search { background: white; padding-inline: 18px; border-radius: 32px; }
+.site-header .site-login { border: 1.5px solid var(--site-ink); }
+#quick-search { width: 202px; min-height: 44px; }
+#quick-search input { width: 100%; min-width: 0; background: transparent; color: inherit; }
+#quick-search input::placeholder { color: #485045; }
+#quick-search:focus-within { outline: 2px solid; }
+#quick-search input:focus-visible { outline: none; }
+.site-account span {
+  display: grid;
   place-items: center;
   width: 38px;
   height: 38px;
-  border: 1px solid rgb(255 255 255 / 18%);
   border-radius: 50%;
-  background: rgb(255 255 255 / 10%);
-  color: #ffffff;
+  background: var(--site-ink);
+  color: var(--color-volt);
 }
-
-.sk-menu-toggle svg {
-  width: 18px;
-  height: 18px;
+.site-account b { max-width: 136px; overflow: hidden; text-overflow: ellipsis; }
+.site-actions :is(.site-menu-toggle,.site-search-toggle) { display: none; }
+#account-panel, .site-header[data-menu=navigation] .site-links, .site-header[data-menu=search] #quick-search {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  background: white;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  box-shadow: 0 16px 38px rgb(0 0 0 / 16%);
+  max-height: calc(100dvh - var(--nav-offset) - 20px);
+  overflow: auto;
+}
+#account-panel { width: min(100%,290px); overflow-wrap: anywhere; }
+#account-panel strong, #account-panel small { display: block; padding-inline: 10px; }
+#account-panel small { margin: 4px 0 10px; padding-bottom: 12px; border-bottom: 1px solid var(--color-border); }
+#account-panel button, .site-header[data-menu=navigation] .site-links button {
+  width: 100%;
+  justify-content: start;
+  padding-inline: 10px;
+  border-radius: 10px;
+}
+#account-panel button:hover, .site-header[data-menu=navigation] .site-links button:is(:hover,[aria-current]) { background: var(--site-soft); }
+.site-header[data-menu=navigation] .site-links { display: flex; flex-direction: column; gap: 4px; width: min(100%,340px); }
+.site-header[data-menu=navigation] .site-links button::after { display: none; }
+.site-header[data-menu=search] #quick-search { display: flex; width: min(100%,380px); }
+.site-header:is([data-role=STAFF],[data-role=ADMINISTRATOR]) .site-links { font-size: 14px; gap: 14px; }
+.site-header:is([data-role=STAFF],[data-role=ADMINISTRATOR]) :is(.site-account b,#quick-search) { display: none; }
+.site-header:is([data-role=STAFF],[data-role=ADMINISTRATOR]) .site-search-toggle { display: flex; }
+.site-header[data-menu=search] .site-actions #quick-search { display: flex; }
+@media (max-width: 1199px) {
+  .site-account b, #quick-search { display: none; }
+  .site-actions .site-search-toggle { display: flex; }
+  .site-header:is([data-role=STAFF],[data-role=ADMINISTRATOR]) .site-menu-toggle { display: flex; }
+  .site-header:is([data-role=STAFF],[data-role=ADMINISTRATOR]):not([data-menu=navigation]) .site-links { display: none; }
+}
+@media (max-width: 959px) {
+  .site-header:not([data-menu=navigation]) .site-links { display: none; }
+  .site-actions .site-menu-toggle { display: flex; }
+}
+@media (max-width: 639px) {
+  .site-bar, .site-actions { gap: 2px; }
+  .site-brand { font-size: 22px; gap: 6px; }
+  .site-brand svg { width: 34px; height: 34px; padding: 5px; }
+  .site-account svg { display: none; }
+  .site-header .site-login { padding-inline: 10px; font-size: 13px; }
+  .site-header[data-menu=navigation] .site-links { width: calc(100% + 2 * var(--wrap-gutter)); right: calc(-1 * var(--wrap-gutter)); top: 100%; border-radius: 0 0 18px 18px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-links button::after { transition: transform .18s ease; }
+  .site-header, .site-header button { transition: background-color .18s, box-shadow .18s; }
 }
 
 /* ---------------------------------------------------------------- 1. SKILENS HERO + TOP TRIP SEARCH BAR */
@@ -3104,14 +3021,6 @@
 
 /* ---------------------------------------------------------------- Responsive (1100, 960, 640) */
 @media (max-width: 1100px) {
-  .header-search {
-    width: 175px;
-  }
-
-  .sk-nav-links {
-    gap: 14px;
-  }
-
   .sk-services-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -3127,51 +3036,6 @@
 }
 
 @media (max-width: 960px) {
-  .sk-nav-inner {
-    flex-wrap: wrap;
-  }
-
-  .sk-brand-dock {
-    flex: 1 1 auto;
-    justify-content: space-between;
-  }
-
-  .header-search {
-    flex: 1 1 150px;
-    max-width: 240px;
-  }
-
-  .sk-nav-pill {
-    padding: 6px;
-  }
-
-  .sk-nav-links {
-    display: none;
-  }
-
-  .sk-nav-pill.is-open .sk-nav-links {
-    position: absolute;
-    top: calc(100% + 10px);
-    right: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-    width: 220px;
-    margin: 0;
-    padding: 18px 20px;
-    border-radius: 20px;
-    background: rgb(16 24 40 / 95%);
-    backdrop-filter: blur(12px);
-    box-shadow:
-      inset 0 0 0 1px rgb(255 255 255 / 12%),
-      0 18px 36px rgb(16 24 40 / 48%);
-  }
-
-  .sk-menu-toggle {
-    display: inline-grid;
-  }
-
   .sk-hero {
     min-height: auto;
     padding: calc(var(--nav-offset) + 28px) 0 56px;
@@ -3248,32 +3112,6 @@
 }
 
 @media (max-width: 640px) {
-  .sk-nav-wrapper {
-    top: 10px;
-  }
-
-  .sk-brand-dock {
-    padding: 5px 8px;
-    gap: 8px;
-  }
-
-  .brand small {
-    display: none;
-  }
-
-  .header-search {
-    display: none;
-  }
-
-  .sk-nav-cta span:first-child {
-    display: none;
-  }
-
-  .sk-nav-cta {
-    padding: 4px;
-    gap: 0;
-  }
-
   .sk-hero {
     padding: calc(var(--nav-offset) + 20px) 0 44px;
   }
@@ -3461,52 +3299,10 @@
   }
 }
 
-.session-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.role-label {
-  display: inline-flex;
-  align-items: center;
-  padding: 5px 11px;
-  border: 1px solid rgb(255 255 255 / 16%);
-  border-radius: var(--radius-pill);
-  background: rgb(255 255 255 / 8%);
-  color: rgb(255 255 255 / 88%);
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
 .session-btn {
   padding: 7px 14px;
   font-size: 13px;
   min-height: 36px;
-}
-
-.sk-session-btn {
-  border-color: rgb(255 255 255 / 32%);
-  background: rgb(255 255 255 / 12%);
-  color: #ffffff;
-}
-
-.sk-session-btn:hover:not(:disabled) {
-  border-color: var(--color-volt);
-  background: var(--color-volt);
-  color: var(--color-ink);
-}
-
-button.sk-nav-link {
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.sk-nav-link.nav-active {
-  color: var(--color-volt);
 }
 
 .session-banner {
@@ -3662,10 +3458,4 @@ button.sk-nav-link {
 
 .handoff-seat-row .field {
   flex: 1;
-}
-
-@media (max-width: 1180px) {
-  .role-label {
-    display: none;
-  }
 }

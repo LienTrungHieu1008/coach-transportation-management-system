@@ -327,6 +327,7 @@ describe('public journey connected to API', () => {
     render(<App />)
     await waitFor(() => expect(resolveStale401).toBeDefined())
 
+    fireEvent.click(await screen.findByRole('button', { name: 'Tài khoản' }))
     fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }))
     await screen.findByText(/Bạn đã đăng xuất khỏi hệ thống/)
 

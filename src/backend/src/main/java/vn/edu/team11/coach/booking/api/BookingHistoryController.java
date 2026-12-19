@@ -33,9 +33,13 @@ public class BookingHistoryController {
     @GetMapping("/api/v1/bookings")
     public ResponseEntity<BookingHistoryService.Page> list(Authentication auth, @RequestParam MultiValueMap<String, String> query) {
         var requester = requester(auth);
-        if (query.keySet().stream().anyMatch(k -> !List.of("page", "size").contains(k))) throw invalid();
+        if (query.keySet().stream().anyMatch(k -> !List.of("page", "size", "status").contains(k))) throw invalid();
+        var status = query.get("status");
+        if (status != null && (status.size() != 1
+                || !List.of("Pending", "Confirmed", "Closed").contains(status.getFirst()))) throw invalid();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(history.list(requester, number(query, "page", 0), number(query, "size", 20)));
+                .body(history.list(requester, number(query, "page", 0), number(query, "size", 20),
+                        status == null ? "" : status.getFirst()));
     }
 
     @GetMapping("/api/v1/bookings/{bookingId}")
