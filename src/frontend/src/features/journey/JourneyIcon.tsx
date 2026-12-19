@@ -21,6 +21,8 @@ export type JourneyIconName =
   | 'close'
   | 'swap'
   | 'user'
+  | 'chevronDown'
+  | 'logout'
   | 'menu'
   | 'play'
   | 'plus'
@@ -46,6 +48,8 @@ const paths: Record<JourneyIconName, ReactNode> = {
   close: <><path d="M6 6l12 12M18 6 6 18"/></>,
   swap: <><path d="M7 16V4m0 0-3 3m3-3 3 3M17 8v12m0 0-3-3m3 3 3-3"/></>,
   user: <><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.6-3 4.1-4.5 7-4.5s5.4 1.5 7 4.5"/></>,
+  chevronDown: <path d="m6 9 6 6 6-6" />,
+  logout: <path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5" />,
   menu: <><path d="M4 7h16M4 12h16M4 17h16"/></>,
   play: <><polygon points="7 5 19 12 7 19 7 5" fill="currentColor" stroke="none"/></>,
   plus: <><path d="M12 5v14M5 12h14"/></>,

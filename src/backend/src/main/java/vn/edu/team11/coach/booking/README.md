@@ -1405,3 +1405,11 @@ Mẫu bàn giao hoàn ngoài ứng dụng (không phải endpoint mới):
 ```
 
 Mẫu kết quả đầu mối gửi lại: refundId, sourceTransactionId, kết quả Completed/Failed, số tiền thực tế, thời điểm và mã chứng từ ngoài ứng dụng. Cần owner/leader xác nhận quyền ghi và cách xử lý số tiền lệch trước khi thêm luồng cập nhật. Không suy đã hoàn khi mới tạo nghĩa vụ, không đưa HashSecret/PII vào bàn giao.
+
+
+### Giao diện hành khách P08 → P09 → P06/P10
+
+- Mở ứng dụng qua cùng một địa chỉ web trong suốt phiên thử. Đăng nhập, chọn ghế, xác nhận giữ chỗ rồi chọn **Chuyển sang thanh toán**.
+- Giữ nguyên cấu hình URL IPN và Return của backend. Đặt thêm `VNPAY_PAYMENT_UI_URL` thành địa chỉ frontend đúng origin với hậu tố `#payment`, ví dụ `http://localhost:8088/#payment`. Với môi trường dùng chung, dùng URL HTTPS frontend tin cậy. Biến trống giữ phản hồi JSON của Return.
+- Sau khi VNPay chuyển hướng, trình duyệt đọc trạng thái từ API với phiên hành khách. Nếu mở từ tab khác hoặc đăng nhập bằng tài khoản khác, vào **Đặt chỗ của tôi** để chọn lại Booking.
+- Vào chi tiết đặt chỗ để xem mã vé hoặc chọn **Xem điều kiện hủy**. Số tiền hiển thị lấy từ báo giá của backend. Theo dõi khoản hoàn riêng trong chi tiết sau khi hủy.

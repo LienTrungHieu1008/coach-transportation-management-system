@@ -1,3 +1,7 @@
+import { HoldTimer } from './BookingJourney'
+import { label, selectPayment } from './bookingApi'
+import { useCountdown } from './useCountdown'
+import { JourneyIcon } from '../journey/JourneyIcon'
 import { useEffect, useState } from 'react'
 import { bookingHandoffApi, classifyHoldError } from '../../shared/booking/bookingHandoffApi'
 import { useBookingDraft } from '../../shared/booking/bookingDraftContext'
@@ -34,12 +38,7 @@ export function BookingHoldHandoffPage({ onReturnToSeats }: { onReturnToSeats: (
   const { draft, lastBooking, updateTravellerName, removeSeat, keyFor, clearDraft, setLastBooking } =
     useBookingDraft()
 
-  const [now, setNow] = useState(Date.now)
-  useEffect(() => {
-    if (lastBooking?.status !== 'Pending') return
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [lastBooking])
+  const left = useCountdown(lastBooking ?? undefined)
 
   const [preview, setPreview] = useState<BookingPreviewResponse | null>(null)
   const [busy, setBusy] = useState<'idle' | 'preview' | 'confirm'>('idle')
@@ -56,13 +55,13 @@ export function BookingHoldHandoffPage({ onReturnToSeats }: { onReturnToSeats: (
 
   if (lastBooking) {
     return (
-      <section className="page-section">
+      <section className="page-section wrap booking-page">
         <div className="panel handoff-card" role="status">
-          <span className="section-kicker">GIỮ GHẾ THÀNH CÔNG · P08</span>
+          <span className="section-kicker">Thông tin đặt chỗ</span>
           <h1>Mã đặt chỗ: {lastBooking.bookingReference}</h1>
           <div className="fare-line">
             <span>Trạng thái</span>
-            <b>{lastBooking.status}</b>
+            <b>{lastBooking.status === 'Pending' && left > 0 ? 'Đang giữ chỗ' : left === 0 && lastBooking.status === 'Pending' ? 'Đã hết hạn' : label(lastBooking.status)}</b>
           </div>
           <div className="fare-line">
             <span>Tổng tiền</span>
@@ -70,20 +69,21 @@ export function BookingHoldHandoffPage({ onReturnToSeats }: { onReturnToSeats: (
           </div>
           <div className="fare-line">
             <span>Giữ ghế đến</span>
-            <b>{fullTime(lastBooking.expiresAt)}</b>
+            <b className="tabular-value">{fullTime(lastBooking.expiresAt)}</b>
           </div>
-          <p className="read-only-note">
-            Hạn giữ 10 phút tính từ lúc tạo thành công; tải lại không kéo dài hạn. Bước thanh toán
-            tiếp theo thuộc luồng P09 (VNPay Sandbox).
-          </p>
+          {lastBooking.status === 'Pending' && <HoldTimer left={left} />}
           <div className="error-actions">
             <button
               type="button"
               className="primary-button"
-              disabled={lastBooking.status !== 'Pending' || now >= Date.parse(lastBooking.expiresAt)}
-              onClick={() => navigation.navigate('payment')}
+              disabled={lastBooking.status !== 'Pending' || left === 0 || !session.user}
+              onClick={() => {
+                if (!session.user) return
+                selectPayment(session.user.accountId, lastBooking.bookingId)
+                navigation.navigate('payment')
+              }}
             >
-              Chuyển sang thanh toán (P09) →
+              Chuyển sang thanh toán
             </button>
             <button
               type="button"
@@ -103,7 +103,7 @@ export function BookingHoldHandoffPage({ onReturnToSeats }: { onReturnToSeats: (
 
   if (!draft || draft.seats.length === 0) {
     return (
-      <section className="page-section">
+      <section className="page-section wrap booking-page">
         <div className="empty-state">
           <h2>Chưa có ghế nào được chọn</h2>
           <p>Hãy chọn chuyến và 1–{MAX_BOOKING_SEATS} ghế trống từ màn hình tình trạng ghế trước.</p>
@@ -199,16 +199,16 @@ export function BookingHoldHandoffPage({ onReturnToSeats }: { onReturnToSeats: (
   }
 
   return (
-    <section className="page-section">
+    <section className="page-section wrap booking-page">
       <button type="button" className="back-link" onClick={onReturnToSeats}>
-        ← Quay lại chọn ghế
+        <JourneyIcon name="arrowLeft" /> Quay lại chọn ghế
       </button>
       <div className="detail-heading">
         <div>
-          <span className="section-kicker">XEM LẠI & GIỮ GHẾ · P08</span>
+          <span className="section-kicker">Xem lại và giữ ghế</span>
           <h1>{draft.routeName}</h1>
           <p>
-            {draft.fromStopName} → {draft.toStopName}
+            {draft.fromStopName} <JourneyIcon name="arrowRight" /> {draft.toStopName}
           </p>
         </div>
         <span className="status-pill">{draft.seats.length} ghế đã chọn</span>
@@ -216,7 +216,7 @@ export function BookingHoldHandoffPage({ onReturnToSeats }: { onReturnToSeats: (
 
       {errorState && (
         <div className="empty-state error-state" role="alert">
-          <span>!</span>
+          <JourneyIcon name="alert" />
           <h2>{errorState.title}</h2>
           <p>{errorState.message}</p>
           <div className="error-actions">
@@ -293,7 +293,7 @@ export function BookingHoldHandoffPage({ onReturnToSeats }: { onReturnToSeats: (
 
           {preview && (
             <article className="panel" aria-label="Thông tin xem lại từ máy chủ">
-              <span className="section-kicker">ĐÃ XÁC MINH TỪ MÁY CHỦ</span>
+              <span className="section-kicker">Đã kiểm tra giá và ghế</span>
               <h2>Tóm tắt trước khi giữ ghế</h2>
               <div className="fare-line">
                 <span>Người liên hệ</span>
@@ -323,7 +323,7 @@ export function BookingHoldHandoffPage({ onReturnToSeats }: { onReturnToSeats: (
         </div>
 
         <aside className="panel fare-panel">
-          <span className="section-kicker">BƯỚC GIỮ GHẾ HAI BƯỚC</span>
+          <span className="section-kicker">Tổng tiền</span>
           <h2>
             {preview
               ? money(preview.totalAmountVnd)
@@ -332,9 +332,7 @@ export function BookingHoldHandoffPage({ onReturnToSeats }: { onReturnToSeats: (
                 : 'Chưa có giá'}
           </h2>
           <p className="read-only-note">
-            Bước 1 gọi <code>POST /api/v1/bookings/preview</code> để máy chủ xác minh ghế và tính
-            giá (chưa giữ chỗ). Bước 2 gọi <code>POST /api/v1/bookings</code> kèm{' '}
-            <code>expectedTotalAmountVnd</code> để tạo giữ ghế 10 phút.
+            Xem lại giá và hành khách trước khi xác nhận. Ghế được giữ trong 10 phút kể từ khi xác nhận.
           </p>
           <div className="fare-divider" />
           <div className="fare-line">
@@ -348,7 +346,7 @@ export function BookingHoldHandoffPage({ onReturnToSeats }: { onReturnToSeats: (
               disabled={busy !== 'idle'}
               onClick={() => void handlePreview()}
             >
-              {busy === 'preview' ? 'Đang kiểm tra…' : 'Xem lại & tính giá →'}
+              {busy === 'preview' ? 'Đang kiểm tra…' : 'Xem lại & tính giá'}
             </button>
           ) : (
             <button
@@ -357,7 +355,7 @@ export function BookingHoldHandoffPage({ onReturnToSeats }: { onReturnToSeats: (
               disabled={busy !== 'idle'}
               onClick={() => void handleConfirm()}
             >
-              {busy === 'confirm' ? 'Đang xác nhận giữ ghế…' : 'Xác nhận giữ ghế (10 phút) →'}
+              {busy === 'confirm' ? 'Đang xác nhận giữ ghế…' : 'Xác nhận giữ ghế (10 phút)'}
             </button>
           )}
         </aside>
