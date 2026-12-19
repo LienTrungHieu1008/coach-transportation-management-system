@@ -170,17 +170,15 @@ export function StaffCheckInPanel({ handoff, onAccessLost }: StaffCheckInPanelPr
 
   const busy = stage.kind === 'busy' || stage.kind === 'saving'
   const tripLabel = (trip: UpcomingItem) =>
-    `${formatDateTime(trip.firstStopDepartureTime)} · ${trip.route.routeName} · ${tripLabels[trip.status].text}`
+    `${formatDateTime(trip.firstStopDepartureTime)}, ${trip.route.routeName} (${tripLabels[trip.status].text})`
+  const kinds: [CodeKind, string][] = [['ticketCode', 'Mã vé'], ['bookingReference', 'Mã đặt chỗ (chọn từng vé)']]
 
-  return <div className="detail-grid staff-ci-checkin">
-    <div className="detail-main">
+  return <div className="staff-ci-desk">
+    <div className="staff-ci-desk-main">
       <form className="panel staff-ci-form" onSubmit={submit} noValidate aria-labelledby="s03-form-title">
-        <div className="panel-heading">
-          <h2 id="s03-form-title">Soát vé theo chuyến</h2>
-          <span className="panel-tag">Bước 1–2</span>
-        </div>
+        <h2 id="s03-form-title" className="staff-ci-form-title">Soát vé theo chuyến</h2>
         <div className="field staff-ci-field">
-          <label htmlFor="s03-trip">1. Chuyến đang đón khách</label>
+          <label htmlFor="s03-trip"><span className="staff-ci-step" aria-hidden="true">1</span>Chuyến đang đón khách</label>
           <div className="select-wrap">
             <select id="s03-trip" value={tripChoice} aria-invalid={errors.trip && tripChoice !== MANUAL ? true : undefined}
               onChange={event => { setTripChoice(event.target.value); setStage({ kind: 'idle' }) }}>
@@ -192,50 +190,53 @@ export function StaffCheckInPanel({ handoff, onAccessLost }: StaffCheckInPanelPr
           {(tripChoice === MANUAL || (!trips.length && tripChoice === '')) && <>
             <label htmlFor="s03-trip-id" className="staff-ci-sublabel">Mã chuyến (UUID)</label>
             <input id="s03-trip-id" type="text" autoComplete="off" spellCheck={false} value={manualTrip}
-              placeholder="21000000-0000-4000-8000-000000000501"
+              className="staff-ci-code-input" placeholder="21000000-0000-4000-8000-000000000501"
               aria-invalid={errors.trip ? true : undefined} aria-describedby={errors.trip ? 's03-trip-error' : undefined}
               onChange={event => { setManualTrip(event.target.value); setTripChoice(MANUAL); setStage({ kind: 'idle' }) }} />
           </>}
           {errors.trip && <p id="s03-trip-error" className="field-error" role="alert">{errors.trip}</p>}
         </div>
         <fieldset className="staff-ci-kinds">
-          <legend>2. Hành khách đưa</legend>
-          {([['ticketCode', 'Mã vé'], ['bookingReference', 'Mã đặt chỗ (chọn từng vé)']] as const).map(([id, label]) =>
-            <label key={id} className="staff-ci-kind" data-active={codeKind === id}>
-              <input type="radio" name="s03-kind" value={id} checked={codeKind === id}
-                onChange={() => { setCodeKind(id); setStage({ kind: 'idle' }) }} />
-              <span>{label}</span>
-            </label>)}
+          <legend><span className="staff-ci-step" aria-hidden="true">2</span>Hành khách đưa</legend>
+          <div className="staff-ci-segment">
+            {kinds.map(([id, label]) =>
+              <label key={id} className="staff-ci-kind" data-active={codeKind === id}>
+                <input type="radio" name="s03-kind" value={id} checked={codeKind === id}
+                  onChange={() => { setCodeKind(id); setStage({ kind: 'idle' }) }} />
+                <span>{label}</span>
+              </label>)}
+          </div>
         </fieldset>
-        <div className="staff-ci-search-row">
-          <div className="field staff-ci-field">
-            <label htmlFor="s03-code">{codeKind === 'ticketCode' ? 'Nhập mã vé' : 'Nhập mã đặt chỗ'}</label>
+        <div className="field staff-ci-field">
+          <label htmlFor="s03-code">{codeKind === 'ticketCode' ? 'Nhập mã vé' : 'Nhập mã đặt chỗ'}</label>
+          <div className="staff-ci-scan">
             <input id="s03-code" type="text" autoComplete="off" spellCheck={false} value={code}
-              placeholder={codeKind === 'ticketCode' ? 'TK-…' : 'BK-…'}
+              className="staff-ci-code-input" placeholder={codeKind === 'ticketCode' ? 'TK-…' : 'BK-…'}
               aria-invalid={errors.code ? true : undefined} aria-describedby={errors.code ? 's03-code-error' : undefined}
               onChange={event => setCode(event.target.value)} />
-            {errors.code && <p id="s03-code-error" className="field-error" role="alert">{errors.code}</p>}
-          </div>
-          <div className="staff-ci-actions">
             <button type="submit" className="primary-button" disabled={busy}>
               <JourneyIcon name="search" /><span>{codeKind === 'ticketCode' ? 'Kiểm tra vé' : 'Xem vé của Booking'}</span>
             </button>
           </div>
+          {errors.code && <p id="s03-code-error" className="field-error" role="alert">{errors.code}</p>}
         </div>
-        <p className="staff-ci-hint">Kiểm tra vé không ghi nhận check-in. Chỉ khi Staff bấm “Xác nhận check-in” hệ thống mới kiểm tra lại và lưu.</p>
+        <p className="staff-ci-hint">Kiểm tra vé không ghi nhận check-in. Hệ thống chỉ lưu khi bạn bấm “Xác nhận check-in”, và kiểm tra lại vé ngay lúc đó.</p>
       </form>
 
-      {stage.kind === 'tickets' && <section className="panel" aria-labelledby="s03-tickets-title">
-        <div className="panel-heading">
-          <h2 id="s03-tickets-title">Vé của Booking <span className="inline-code">{stage.data.bookingReference}</span></h2>
-          <span className="panel-tag">{stage.data.tickets.length} vé</span>
+      {stage.kind === 'tickets' && <section className="panel staff-ci-form" aria-labelledby="s03-tickets-title">
+        <div className="staff-ci-section-head">
+          <h2 id="s03-tickets-title" className="staff-ci-form-title">Vé của Booking <span className="inline-code">{stage.data.bookingReference}</span></h2>
+          <span className="results-count-pill">{stage.data.tickets.length} vé</span>
         </div>
         <p className="staff-ci-hint">Chọn đúng vé của hành khách đang lên xe. Chọn Booking không check-in cả Booking.</p>
         {stage.data.tickets.length === 0
           ? <p className="read-only-note">Booking này chưa có vé trên chuyến đã chọn.</p>
           : <ul className="staff-ci-ticket-list">{stage.data.tickets.map(ticket => <li key={ticket.ticketCode}>
-            <div><span className="inline-code">{ticket.ticketCode}</span><strong>{ticket.travellerName}</strong>
-              <span className="staff-ci-num">Ghế {ticket.seatCode}</span></div>
+            <span className="staff-ci-ticket-seat staff-ci-num">{ticket.seatCode}</span>
+            <span className="staff-ci-ticket-who">
+              <strong>{ticket.travellerName}</strong>
+              <span className="inline-code">{ticket.ticketCode}</span>
+            </span>
             <StatusChip label={ticketLabels[ticket.ticketStatus]} />
             <button type="button" className="outline-button staff-ci-small" disabled={busy}
               onClick={() => void review(stage.data.tripId, ticket.ticketCode)}
@@ -244,19 +245,15 @@ export function StaffCheckInPanel({ handoff, onAccessLost }: StaffCheckInPanelPr
       </section>}
     </div>
 
-    <aside className="panel staff-ci-review" aria-live="polite">
-      {stage.kind === 'idle' && <div className="staff-ci-state staff-ci-placeholder">
-        <JourneyIcon name="steering" />
-        <p>Chọn chuyến và nhập mã vé để xem thông tin hành khách trước khi check-in.</p>
-      </div>}
-      {stage.kind === 'busy' && <div className="staff-ci-state" role="status">
+    <aside className="staff-ci-pass" data-state={stage.kind} aria-live="polite" aria-label="Kết quả soát vé">
+      {stage.kind === 'idle' && <PassPlaceholder icon="steering"
+        title="Chờ mã vé" text="Chọn chuyến và nhập mã vé. Thông tin hành khách hiện ở đây để bạn đối chiếu trước khi cho lên xe." />}
+      {stage.kind === 'tickets' && <PassPlaceholder icon="seat"
+        title="Chọn vé trong danh sách" text="Chọn đúng vé của hành khách đang lên xe để kiểm tra điều kiện." />}
+      {stage.kind === 'busy' && <div className="staff-ci-band" data-tone="neutral" role="status">
         <span className="loading-indicator" aria-hidden="true"><span /><span /><span /></span><p>{stage.message}</p>
       </div>}
       {stage.kind === 'problem' && <Notice problem={stage.problem} />}
-      {stage.kind === 'tickets' && <div className="staff-ci-state staff-ci-placeholder">
-        <JourneyIcon name="seat" />
-        <p>Chọn đúng vé của hành khách đang lên xe trong danh sách để kiểm tra điều kiện.</p>
-      </div>}
       {stage.kind === 'declined' && <div className="staff-ci-notice" data-tone="info" role="status">
         <JourneyIcon name="info" />
         <div><h3>Chưa check-in</h3><p>Đã bỏ qua vé <span className="inline-code">{stage.ticketCode}</span>. Vé giữ nguyên trạng thái.</p></div>
@@ -264,19 +261,46 @@ export function StaffCheckInPanel({ handoff, onAccessLost }: StaffCheckInPanelPr
       {(stage.kind === 'review' || stage.kind === 'saving') && <ReviewCard facts={stage.facts}
         headingRef={reviewHeading} saving={stage.kind === 'saving'}
         onConfirm={() => void confirm(stage.facts)} onDecline={() => decline(stage.facts)} />}
-      {stage.kind === 'done' && <div className="staff-ci-done">
+      {stage.kind === 'done' && <>
         <div className="staff-ci-notice" data-tone="success" role="status">
           <JourneyIcon name="check" />
           <div><h3 ref={reviewHeading} tabIndex={-1}>Đã check-in</h3>
             <p>Vé <span className="inline-code">{stage.result.ticketCode}</span> của {stage.facts.travellerName} (ghế {stage.facts.seatCode})
               đã check-in lúc <span className="staff-ci-num">{formatTime(stage.result.checkedInAt)}</span>. Các vé khác của Booking giữ nguyên trạng thái.</p></div>
         </div>
-        <button type="button" className="primary-button full-button" onClick={next}>
-          <JourneyIcon name="refresh" /><span>Soát vé tiếp theo</span>
-        </button>
-      </div>}
-      {activeTrip && stage.kind !== 'idle' && <p className="staff-ci-hint">Chuyến đang soát: <span className="inline-code">{activeTrip}</span></p>}
+        <div className="staff-ci-pass-body">
+          <div className="staff-ci-pass-who">
+            <p className="staff-ci-pass-name">{stage.facts.travellerName}</p>
+            <p className="staff-ci-pass-leg">{stage.facts.boardingStopName}<JourneyIcon name="arrowRight" />{stage.facts.alightingStopName}</p>
+          </div>
+          <SeatTile seat={stage.facts.seatCode} stamped />
+        </div>
+        <div className="staff-ci-pass-foot">
+          <button type="button" className="primary-button full-button" onClick={next}>
+            <JourneyIcon name="refresh" /><span>Soát vé tiếp theo</span>
+          </button>
+        </div>
+      </>}
+      {activeTrip && stage.kind !== 'idle' && <p className="staff-ci-pass-trip">Chuyến đang soát <span className="inline-code">{activeTrip}</span></p>}
     </aside>
+  </div>
+}
+
+function PassPlaceholder({ icon, title, text }: { icon: 'steering' | 'seat'; title: string; text: string }) {
+  return <>
+    <div className="staff-ci-band" data-tone="neutral"><JourneyIcon name={icon} /><p>{title}</p></div>
+    <div className="staff-ci-pass-body">
+      <p className="staff-ci-pass-empty">{text}</p>
+      <SeatTile seat={null} />
+    </div>
+  </>
+}
+
+function SeatTile({ seat, stamped = false }: { seat: string | null; stamped?: boolean }) {
+  return <div className="staff-ci-seat" data-empty={seat === null || undefined}>
+    <small>Ghế</small>
+    <strong>{seat ?? '–'}</strong>
+    {stamped && <span className="staff-ci-stamp" aria-hidden="true">Đã lên xe</span>}
   </div>
 }
 
@@ -287,28 +311,39 @@ function ReviewCard({ facts, saving, headingRef, onConfirm, onDecline }: {
   onConfirm: () => void
   onDecline: () => void
 }) {
-  return <div className="staff-ci-review-card">
-    <p className="section-kicker">Bước 3 · Kiểm tra trước khi xác nhận</p>
-    <h2 ref={headingRef} tabIndex={-1}>{facts.travellerName}</h2>
-    <div className="staff-ci-eligible"><JourneyIcon name="check" /><span>Đủ điều kiện check-in</span></div>
-    <div className="staff-ci-seat"><small>Ghế</small><strong>{facts.seatCode}</strong></div>
-    <dl className="staff-ci-facts staff-ci-facts-single">
-      <div><dt>Điểm lên (đối chiếu với hành khách)</dt><dd><strong>{facts.boardingStopName}</strong></dd></div>
-      <div><dt>Điểm xuống</dt><dd>{facts.alightingStopName}</dd></div>
-      <div><dt>Giờ lên dự kiến (giờ VN)</dt><dd className="staff-ci-num">{formatDateTime(facts.plannedBoardingTime)}</dd></div>
-      <div><dt>Mã vé</dt><dd><span className="inline-code">{facts.ticketCode}</span> <StatusChip label={ticketLabels[facts.ticketStatus]} /></dd></div>
-      <div><dt>Mã đặt chỗ</dt><dd><span className="inline-code">{facts.bookingReference}</span></dd></div>
-      <div><dt>Chuyến</dt><dd><StatusChip label={tripLabels[facts.tripStatus]} /></dd></div>
-    </dl>
-    <p className="staff-ci-hint">Chỉ xác nhận khi hành khách đang lên xe đúng tại <strong>{facts.boardingStopName}</strong>.</p>
-    <div className="staff-ci-confirm">
-      <button type="button" className="sk-action sk-action-dark staff-ci-confirm-button" onClick={onConfirm} disabled={saving}>
-        <span>{saving ? 'Đang lưu check-in…' : 'Xác nhận check-in'}</span>
-        <span className="sk-action-icon" aria-hidden="true"><JourneyIcon name="check" /></span>
-      </button>
-      <button type="button" className="outline-button full-button" onClick={onDecline} disabled={saving}>
-        <JourneyIcon name="close" /><span>Không xác nhận</span>
-      </button>
+  return <>
+    <div className="staff-ci-band" data-tone="go">
+      <span className="staff-ci-band-mark"><JourneyIcon name="check" /></span>
+      <p>Đủ điều kiện check-in</p>
     </div>
-  </div>
+    <div className="staff-ci-pass-body">
+      <div className="staff-ci-pass-who">
+        <h2 ref={headingRef} tabIndex={-1}>{facts.travellerName}</h2>
+        <dl className="staff-ci-pass-facts">
+          <div className="staff-ci-pass-board"><dt>Điểm lên, đối chiếu với hành khách</dt><dd><strong>{facts.boardingStopName}</strong></dd></div>
+          <div><dt>Điểm xuống</dt><dd>{facts.alightingStopName}</dd></div>
+          <div><dt>Giờ lên dự kiến</dt><dd className="staff-ci-num">{formatDateTime(facts.plannedBoardingTime)}</dd></div>
+        </dl>
+      </div>
+      <SeatTile seat={facts.seatCode} />
+    </div>
+    <div className="staff-ci-perf" aria-hidden="true" />
+    <div className="staff-ci-pass-foot">
+      <dl className="staff-ci-pass-codes">
+        <div><dt>Mã vé</dt><dd><span className="inline-code">{facts.ticketCode}</span> <StatusChip label={ticketLabels[facts.ticketStatus]} /></dd></div>
+        <div><dt>Mã đặt chỗ</dt><dd><span className="inline-code">{facts.bookingReference}</span></dd></div>
+        <div><dt>Chuyến</dt><dd><StatusChip label={tripLabels[facts.tripStatus]} /></dd></div>
+      </dl>
+      <div className="staff-ci-confirm">
+        <button type="button" className="sk-action sk-action-dark staff-ci-confirm-button" onClick={onConfirm} disabled={saving}>
+          <span>{saving ? 'Đang lưu check-in…' : 'Xác nhận check-in'}</span>
+          <span className="sk-action-icon" aria-hidden="true"><JourneyIcon name="check" /></span>
+        </button>
+        <button type="button" className="outline-button full-button" onClick={onDecline} disabled={saving}>
+          <JourneyIcon name="close" /><span>Không xác nhận</span>
+        </button>
+      </div>
+      <p className="staff-ci-hint">Chỉ xác nhận khi hành khách lên xe tại <strong>{facts.boardingStopName}</strong>.</p>
+    </div>
+  </>
 }

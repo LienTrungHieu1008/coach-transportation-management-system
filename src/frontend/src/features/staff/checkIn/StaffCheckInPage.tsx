@@ -31,19 +31,19 @@ export function StaffCheckInPage({ initialTripId = null, onAccessLost }: StaffCh
     setTab('checkin')
   }
 
-  const tabs: { id: Tab; label: string; uc: string }[] = [
-    { id: 'lookup', label: 'Tra cứu Booking / vé', uc: 'S02' },
-    { id: 'checkin', label: 'Soát vé & check-in', uc: 'S03' },
+  const tabs: { id: Tab; label: string; icon: 'search' | 'check' }[] = [
+    { id: 'lookup', label: 'Tra cứu Booking / vé', icon: 'search' },
+    { id: 'checkin', label: 'Soát vé & check-in', icon: 'check' },
   ]
 
   return <section className="page-section wrap page-enter staff-ci" aria-labelledby="staff-ci-title">
-    <header className="results-heading">
+    <header className="results-heading staff-ci-heading">
       <div>
-        <p className="section-kicker">VẬN HÀNH · STAFF · S02 / S03</p>
+        <p className="section-kicker">Vận hành tại bến</p>
         <h1 id="staff-ci-title">Soát vé & check-in hành khách</h1>
-        <p className="page-subtitle">Tra cứu Booking/vé, kiểm tra điều kiện và check-in từng vé sau khi Staff xác nhận.</p>
+        <p className="page-subtitle">Đối chiếu vé trước khi hành khách lên xe. Hệ thống chỉ ghi nhận check-in khi bạn bấm xác nhận.</p>
       </div>
-      <span className="staff-ci-zone"><JourneyIcon name="clock" /><span>Giờ Việt Nam · UTC+7</span></span>
+      <span className="staff-ci-zone"><JourneyIcon name="clock" /><span>Giờ Việt Nam (UTC+7)</span></span>
     </header>
 
     {!isStaff && <div className="staff-ci-notice" data-tone="warning" role="alert">
@@ -63,7 +63,7 @@ export function StaffCheckInPage({ initialTripId = null, onAccessLost }: StaffCh
           setTab(next)
           document.getElementById(`staff-ci-tab-${next}`)?.focus()
         }}>
-        <span className="staff-ci-tab-uc">{item.uc}</span><span>{item.label}</span>
+        <JourneyIcon name={item.icon} /><span>{item.label}</span>
       </button>)}
     </div>
 

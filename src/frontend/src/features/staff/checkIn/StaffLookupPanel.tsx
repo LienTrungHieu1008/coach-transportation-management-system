@@ -74,29 +74,28 @@ export function StaffLookupPanel({ onCheckInTicket, onAccessLost }: StaffLookupP
 
   return <div className="staff-ci-stack">
     <form className="panel staff-ci-form" onSubmit={submit} noValidate aria-labelledby="s02-form-title">
-      <div className="panel-heading">
-        <h2 id="s02-form-title">Tra cứu Booking / vé</h2>
-        <span className="panel-tag">Chỉ xem · không check-in</span>
+      <div className="staff-ci-section-head">
+        <h2 id="s02-form-title" className="staff-ci-form-title">Tra cứu Booking / vé</h2>
+        <span className="staff-ci-readonly"><JourneyIcon name="info" />Chỉ xem, không check-in</span>
       </div>
       <fieldset className="staff-ci-kinds">
         <legend>Tra cứu theo</legend>
-        {kinds.map(option => <label key={option.id} className="staff-ci-kind" data-active={kind === option.id}>
-          <input type="radio" name="s02-kind" value={option.id} checked={kind === option.id}
-            onChange={() => { setKind(option.id); setFormError(null) }} />
-          <span>{option.label}</span>
-        </label>)}
+        <div className="staff-ci-segment">
+          {kinds.map(option => <label key={option.id} className="staff-ci-kind" data-active={kind === option.id}>
+            <input type="radio" name="s02-kind" value={option.id} checked={kind === option.id}
+              onChange={() => { setKind(option.id); setFormError(null) }} />
+            <span>{option.label}</span>
+          </label>)}
+        </div>
       </fieldset>
-      <div className="staff-ci-search-row">
-        <div className="field staff-ci-field">
-          <label htmlFor="s02-value">{active.input}</label>
+      <div className="field staff-ci-field">
+        <label htmlFor="s02-value">{active.input}</label>
+        <div className="staff-ci-scan">
           <input id="s02-value" type="text" inputMode={kind === 'contactPhone' ? 'tel' : 'text'} autoComplete="off"
+            className={kind === 'contactPhone' ? undefined : 'staff-ci-code-input'}
             placeholder={active.placeholder} value={value} aria-invalid={formError ? true : undefined}
             aria-describedby={formError ? 's02-hint s02-error' : 's02-hint'}
             onChange={event => setValue(event.target.value)} />
-          <small id="s02-hint" className="staff-ci-hint">{active.hint}</small>
-          {formError && <p id="s02-error" className="field-error" role="alert">{formError}</p>}
-        </div>
-        <div className="staff-ci-actions">
           <button type="submit" className="primary-button" disabled={view.kind === 'loading'}>
             <JourneyIcon name="search" /><span>Tra cứu</span>
           </button>
@@ -104,6 +103,8 @@ export function StaffLookupPanel({ onCheckInTicket, onAccessLost }: StaffLookupP
             <JourneyIcon name="reset" /><span>Xóa</span>
           </button>
         </div>
+        <small id="s02-hint" className="staff-ci-hint">{active.hint}</small>
+        {formError && <p id="s02-error" className="field-error" role="alert">{formError}</p>}
       </div>
     </form>
 
@@ -119,8 +120,8 @@ export function StaffLookupPanel({ onCheckInTicket, onAccessLost }: StaffLookupP
     </div>}
     {view.kind === 'ready' && items.length > 0 && <div className="staff-ci-lookup-grid">
       <section className="panel staff-ci-results" aria-labelledby="s02-results-title">
-        <div className="panel-heading">
-          <h2 id="s02-results-title">Kết quả</h2>
+        <div className="staff-ci-section-head">
+          <h2 id="s02-results-title" className="staff-ci-form-title">Kết quả</h2>
           <span className="results-count-pill">{items.length} Booking</span>
         </div>
         {view.data.truncated && <p className="read-only-note" role="status">
@@ -131,18 +132,14 @@ export function StaffLookupPanel({ onCheckInTicket, onAccessLost }: StaffLookupP
           {items.map(item => <li key={item.bookingId}>
             <button type="button" className="staff-ci-result" aria-pressed={item.bookingId === selectedId}
               onClick={() => setSelectedId(item.bookingId)}>
-              <span className="staff-ci-result-top">
+              <span className="staff-ci-result-time staff-ci-num">{formatDateTime(item.plannedBoardingTime)}</span>
+              <strong>{item.contactName ?? 'Không có tên liên hệ'}</strong>
+              <span className="staff-ci-result-meta">{item.boardingStopName}<JourneyIcon name="arrowRight" />{item.alightingStopName}</span>
+              <span className="staff-ci-result-foot">
                 <span className="inline-code">{item.bookingReference}</span>
+                <span className="staff-ci-result-count">{item.tickets.length} vé</span>
                 <StatusChip label={bookingLabels[item.bookingStatus]} />
               </span>
-              <strong>{item.contactName ?? 'Không có tên liên hệ'}</strong>
-              <span className="staff-ci-result-meta">
-                <JourneyIcon name="clock" /><span className="staff-ci-num">{formatDateTime(item.plannedBoardingTime)}</span>
-              </span>
-              <span className="staff-ci-result-meta">
-                <JourneyIcon name="pin" /><span>{item.boardingStopName}</span><JourneyIcon name="arrowRight" /><span>{item.alightingStopName}</span>
-              </span>
-              <span className="staff-ci-result-meta"><JourneyIcon name="seat" /><span>{item.tickets.length} vé</span></span>
             </button>
           </li>)}
         </ul>
@@ -163,40 +160,52 @@ function BookingDetail({ item, headingRef, onCheckInTicket }: {
   onCheckInTicket: (tripId: string, ticketCode: string) => void
 }) {
   return <section className="panel staff-ci-detail" aria-labelledby="s02-detail-title">
-    <div className="panel-heading">
-      <h2 id="s02-detail-title" ref={headingRef} tabIndex={-1}>Booking <span className="inline-code">{item.bookingReference}</span></h2>
+    <div className="staff-ci-section-head">
+      <h2 id="s02-detail-title" className="staff-ci-form-title" ref={headingRef} tabIndex={-1}>Booking <span className="inline-code">{item.bookingReference}</span></h2>
+      <span className="staff-ci-chips">
+        <StatusChip label={bookingLabels[item.bookingStatus]} />
+        <StatusChip label={paymentLabel(item.paymentStatus)} />
+      </span>
     </div>
+    <ol className="staff-ci-leg" aria-label="Chặng của Booking">
+      <li>
+        <span className="staff-ci-leg-label">Điểm lên</span>
+        <strong>{item.boardingStopName}</strong>
+        <span className="staff-ci-num">{formatDateTime(item.plannedBoardingTime)}</span>
+      </li>
+      <li>
+        <span className="staff-ci-leg-label">Điểm xuống</span>
+        <strong>{item.alightingStopName}</strong>
+      </li>
+    </ol>
     <dl className="staff-ci-facts">
       <div><dt>Người liên hệ</dt><dd>{item.contactName ?? 'Không có'}</dd></div>
       <div><dt>SĐT liên hệ</dt><dd className="staff-ci-num">{item.contactPhone ?? 'Không có'}</dd></div>
-      <div><dt>Giờ lên xe (giờ VN)</dt><dd className="staff-ci-num">{formatDateTime(item.plannedBoardingTime)}</dd></div>
-      <div><dt>Điểm lên</dt><dd>{item.boardingStopName}</dd></div>
-      <div><dt>Điểm xuống</dt><dd>{item.alightingStopName}</dd></div>
-      <div><dt>Trạng thái Booking</dt><dd><StatusChip label={bookingLabels[item.bookingStatus]} /></dd></div>
-      <div><dt>Thanh toán</dt><dd><StatusChip label={paymentLabel(item.paymentStatus)} /></dd></div>
       <div className="staff-ci-facts-wide"><dt>Mã chuyến</dt><dd className="inline-code">{item.tripId}</dd></div>
     </dl>
-    <h3 className="staff-ci-subtitle">Vé ({item.tickets.length})</h3>
+    <h3 className="staff-ci-subtitle">Hành khách ({item.tickets.length} vé)</h3>
     {item.tickets.length === 0
       ? <p className="read-only-note">Booking chưa có vé (chưa thanh toán xong hoặc đã hết hạn giữ chỗ).</p>
       : <div className="staff-ci-table-wrap">
         <table className="staff-ci-table">
-          <thead><tr><th scope="col">Mã vé</th><th scope="col">Hành khách</th><th scope="col">Ghế</th><th scope="col">Trạng thái</th><th scope="col"><span className="staff-ci-sr">Thao tác</span></th></tr></thead>
+          <thead><tr><th scope="col">Ghế</th><th scope="col">Hành khách và mã vé</th><th scope="col">Trạng thái</th><th scope="col"><span className="staff-ci-sr">Thao tác</span></th></tr></thead>
           <tbody>{item.tickets.map(ticket => <tr key={ticket.ticketCode}>
-            <td><span className="inline-code">{ticket.ticketCode}</span></td>
-            <td>{ticket.travellerName}</td>
-            <td className="staff-ci-num">{ticket.seatCode}</td>
+            <td className="staff-ci-table-seat staff-ci-num">{ticket.seatCode}</td>
+            <td><span className="staff-ci-ticket-who">
+              <strong>{ticket.travellerName}</strong>
+              <span className="inline-code">{ticket.ticketCode}</span>
+            </span></td>
             <td><StatusChip label={ticketLabels[ticket.ticketStatus]} /></td>
             <td>{ticket.ticketStatus === 'Valid' && item.bookingStatus === 'Confirmed' &&
               <button type="button" className="outline-button staff-ci-small"
                 onClick={() => onCheckInTicket(item.tripId, ticket.ticketCode)}
                 aria-label={`Soát vé ${ticket.ticketCode} để check-in`}>
-                <span>Soát vé</span><JourneyIcon name="arrowRight" />
+                <JourneyIcon name="check" /><span>Soát vé</span>
               </button>}</td>
           </tr>)}</tbody>
         </table>
       </div>}
-    <p className="staff-ci-hint">Tra cứu chỉ để xem. Check-in chỉ diễn ra ở bước soát vé, sau khi kiểm tra điều kiện và Staff xác nhận.</p>
+    <p className="staff-ci-hint">Tra cứu chỉ để xem. Check-in chỉ diễn ra ở bước soát vé, sau khi kiểm tra điều kiện và bạn xác nhận.</p>
   </section>
 }
 

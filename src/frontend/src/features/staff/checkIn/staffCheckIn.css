@@ -1,7 +1,16 @@
-/* S02/S03/C01 — Staff lookup and check-in. Tokens from src/index.css only; prefix .staff-ci-*. */
+/*
+ * S02/S03/C01 — Staff lookup and check-in. Tokens from src/index.css only; prefix .staff-ci-*.
+ * The check-in result is drawn as a ticket ("pass"): verdict band, passenger and seat, a perforation, then the
+ * codes and actions. It keeps the same place and shape in every state so Staff at the coach door always look at
+ * one spot. Volt is kept for the seat number; verdict colours are the solid success/danger/warning tokens.
+ */
 
 .staff-ci {
   padding-bottom: var(--s-8);
+}
+
+.staff-ci-heading {
+  align-items: flex-end;
 }
 
 .staff-ci-zone {
@@ -20,7 +29,8 @@
 
 .staff-ci-zone svg,
 .staff-ci-result-meta svg,
-.staff-ci-eligible svg {
+.staff-ci-pass-leg svg,
+.staff-ci-readonly svg {
   width: 16px;
   height: 16px;
   flex-shrink: 0;
@@ -39,12 +49,16 @@
   white-space: nowrap;
 }
 
-/* Tabs */
+/* Tabs: one segmented bar, the active function filled navy */
 .staff-ci-tabs {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: var(--s-2);
-  margin-bottom: var(--s-4);
+  gap: 4px;
+  margin-bottom: var(--s-5);
+  padding: 4px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
 }
 
 .staff-ci-tab {
@@ -52,30 +66,29 @@
   align-items: center;
   gap: var(--s-2);
   min-height: 48px;
-  padding: 10px 20px;
-  border: 1px solid var(--color-border);
+  padding: 10px 22px;
+  border: 0;
   border-radius: var(--radius-pill);
-  background: var(--color-surface);
+  background: transparent;
   color: var(--color-navy);
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color var(--m-fast) var(--m-ease), border-color var(--m-fast) var(--m-ease);
+  transition: background-color var(--m-fast) var(--m-ease), color var(--m-fast) var(--m-ease);
+}
+
+.staff-ci-tab svg {
+  width: 18px;
+  height: 18px;
+}
+
+.staff-ci-tab:hover {
+  background: var(--color-surface-subtle);
 }
 
 .staff-ci-tab[aria-selected='true'] {
-  border-color: var(--color-ink);
   background: var(--color-navy);
-  color: var(--color-surface);
-}
-
-.staff-ci-tab-uc {
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--color-volt);
-  color: var(--color-ink);
-  font-family: var(--font-mono);
-  font-size: 12px;
+  color: var(--color-on-dark);
 }
 
 .staff-ci-tab:focus-visible,
@@ -85,6 +98,11 @@
 .staff-ci h3[tabindex='-1']:focus-visible {
   outline: 3px solid var(--color-navy-mid);
   outline-offset: 2px;
+}
+
+.staff-ci h2[tabindex='-1'],
+.staff-ci h3[tabindex='-1'] {
+  border-radius: var(--radius-sm);
 }
 
 .staff-ci h2[tabindex='-1']:focus:not(:focus-visible),
@@ -102,75 +120,129 @@
 .staff-ci-form {
   display: flex;
   flex-direction: column;
-  gap: var(--s-4);
+  gap: var(--s-5);
 }
 
-.staff-ci-kinds {
+.staff-ci-form-title {
+  margin: 0;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.staff-ci-section-head {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s-2);
-  margin: 0;
-  padding: 0;
-  border: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-4);
 }
 
-.staff-ci-kinds legend {
-  margin-bottom: var(--s-2);
+.staff-ci-readonly {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: var(--color-muted-ink);
   font-size: 13px;
   font-weight: 600;
 }
 
-.staff-ci-kind {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-2);
-  min-height: 44px;
-  padding: 8px 16px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
+.staff-ci-step {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-right: var(--s-2);
+  border-radius: 50%;
+  background: var(--color-navy);
+  color: var(--color-on-dark);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  vertical-align: 1px;
+}
+
+.staff-ci-kinds {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.staff-ci-kinds legend,
+.staff-ci .staff-ci-field label {
+  margin-bottom: var(--s-2);
+  padding: 0;
   color: var(--color-navy);
   font-size: 14px;
   font-weight: 600;
+}
+
+.staff-ci-segment {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-subtle);
+}
+
+.staff-ci-kind {
+  position: relative;
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: var(--radius-sm);
+  color: var(--color-muted-ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color var(--m-fast) var(--m-ease), color var(--m-fast) var(--m-ease);
+}
+
+/* The radio stays in the accessibility tree and keyboard order; the segment shows the choice. */
+.staff-ci-kind input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
   cursor: pointer;
 }
 
 .staff-ci-kind[data-active='true'] {
-  border-color: var(--color-navy);
-  background: var(--color-volt-soft);
-}
-
-.staff-ci-kind input {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--color-navy);
-}
-
-.staff-ci-search-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--s-3);
-}
-
-.staff-ci-search-row .staff-ci-field {
-  flex: 1 1 280px;
-}
-
-.staff-ci .staff-ci-field label {
+  background: var(--color-surface);
   color: var(--color-navy);
-  font-size: 14px;
+  box-shadow: 0 1px 2px rgb(16 24 40 / 8%), inset 0 0 0 1px var(--color-border-strong);
 }
 
 .staff-ci .staff-ci-field input,
 .staff-ci .staff-ci-field select {
+  min-height: 52px;
   border-color: var(--color-border-strong);
   background: var(--color-surface);
-  min-height: 48px;
   font-size: 17px;
   font-variant-numeric: tabular-nums;
+}
+
+.staff-ci .staff-ci-field .staff-ci-code-input {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  letter-spacing: 0.02em;
+}
+
+.staff-ci .staff-ci-field input:focus-visible,
+.staff-ci .staff-ci-field select:focus-visible {
+  border-color: var(--color-navy);
+  box-shadow: 0 0 0 3px var(--color-volt-glow);
 }
 
 .staff-ci .staff-ci-field input[aria-invalid='true'],
@@ -178,29 +250,47 @@
   border-color: var(--color-danger);
 }
 
-.staff-ci-sublabel {
-  margin-top: var(--s-2);
+.staff-ci .staff-ci-field .staff-ci-sublabel {
+  margin-top: var(--s-3);
 }
 
-.staff-ci-actions {
+/* Code input and its action read as one scanner bar */
+.staff-ci-scan {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--s-2);
-  padding-top: 25px;
 }
 
-.staff-ci-actions .primary-button,
-.staff-ci-actions .outline-button {
-  min-height: 48px;
+.staff-ci-scan input {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.staff-ci-scan .primary-button,
+.staff-ci-scan .outline-button {
+  min-height: 52px;
+  padding-inline: 22px;
+}
+
+.staff-ci .primary-button svg,
+.staff-ci .outline-button svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
 }
 
 .staff-ci-hint {
   margin: 0;
   color: var(--color-muted-ink);
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: 13.5px;
+  line-height: 1.55;
 }
 
-/* States */
+.staff-ci-field .staff-ci-hint {
+  margin-top: var(--s-2);
+}
+
+/* Generic states (S02 column) */
 .staff-ci-state {
   display: flex;
   align-items: center;
@@ -227,10 +317,10 @@
 }
 
 .staff-ci-placeholder {
-  min-height: 120px;
+  min-height: 160px;
+  flex-direction: column;
   justify-content: center;
   text-align: center;
-  flex-direction: column;
 }
 
 .staff-ci-notice {
@@ -289,6 +379,12 @@
 }
 
 /* Status chips: dot + text + colour */
+.staff-ci-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .staff-ci-chip {
   display: inline-flex;
   align-items: center;
@@ -330,32 +426,36 @@
 
 .staff-ci-chip[data-tone='info'] {
   border-color: color-mix(in srgb, var(--color-navy) 30%, transparent);
-  background: var(--color-surface);
   color: var(--color-navy);
 }
 
-/* S02 results */
+/* S02 results and detail */
 .staff-ci-lookup-grid {
   display: grid;
-  grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
   align-items: start;
   gap: var(--s-4);
 }
 
-.staff-ci-results {
+.staff-ci-results,
+.staff-ci-detail {
   display: flex;
   flex-direction: column;
-  gap: var(--s-3);
+  gap: var(--s-4);
 }
 
 .staff-ci-result-list,
-.staff-ci-ticket-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
+.staff-ci-ticket-list,
+.staff-ci-leg {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.staff-ci-result-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
 }
 
 .staff-ci-result {
@@ -364,7 +464,7 @@
   gap: 6px;
   width: 100%;
   min-height: 48px;
-  padding: 12px 14px;
+  padding: 14px 16px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -372,33 +472,107 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color var(--m-fast) var(--m-ease), box-shadow var(--m-fast) var(--m-ease);
+  transition: border-color var(--m-fast) var(--m-ease);
+}
+
+.staff-ci-result:hover {
+  border-color: var(--color-steel);
 }
 
 .staff-ci-result[aria-pressed='true'] {
   border-color: var(--color-navy);
-  box-shadow: inset 4px 0 0 var(--color-volt), var(--shadow-card);
+  box-shadow: inset 4px 0 0 var(--color-navy);
 }
 
-.staff-ci-result-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s-2);
+.staff-ci-result-time {
+  color: var(--color-navy);
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.staff-ci-result strong {
+  font-size: 15px;
 }
 
 .staff-ci-result-meta {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   color: var(--color-muted-ink);
   font-size: 13.5px;
 }
 
-.staff-ci-detail {
+.staff-ci-result-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--s-2);
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.staff-ci-result-foot .inline-code {
+  font-size: 12px;
+}
+
+.staff-ci-result-count {
+  color: var(--color-muted-ink);
+  font-weight: 600;
+}
+
+/* The Booking's leg as two stops on one line: where the passenger gets on, where they get off. */
+.staff-ci-leg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-4);
+  padding: var(--s-4) var(--s-4) var(--s-4) var(--s-5);
+  border-radius: var(--radius-md);
+  background: var(--color-canvas);
+}
+
+.staff-ci-leg li {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--s-4);
+  gap: 2px;
+  padding-left: var(--s-4);
+}
+
+.staff-ci-leg li::before {
+  position: absolute;
+  top: 5px;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--color-navy);
+  border-radius: 50%;
+  background: var(--color-surface);
+  content: '';
+}
+
+.staff-ci-leg li:last-child::before {
+  background: var(--color-navy);
+}
+
+.staff-ci-leg strong {
+  color: var(--color-ink);
+  font-size: 16px;
+}
+
+.staff-ci-leg .staff-ci-num {
+  color: var(--color-navy);
+  font-weight: 600;
+}
+
+.staff-ci-leg-label,
+.staff-ci-facts dt,
+.staff-ci-pass-facts dt,
+.staff-ci-pass-codes dt {
+  color: var(--color-muted-ink);
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
 .staff-ci-facts {
@@ -408,32 +582,21 @@
   margin: 0;
 }
 
-.staff-ci-facts-single {
-  grid-template-columns: 1fr;
-}
-
 .staff-ci-facts-wide {
   grid-column: 1 / -1;
 }
 
-.staff-ci-facts dt {
-  margin-bottom: 2px;
-  color: var(--color-muted-ink);
-  font-size: 12.5px;
-  font-weight: 600;
-}
-
 .staff-ci-facts dd {
-  margin: 0;
+  margin: 2px 0 0;
   color: var(--color-ink);
   font-size: 15px;
 }
 
 .staff-ci-subtitle {
   margin: 0;
+  color: var(--color-ink);
   font-family: var(--font-display);
   font-size: 17px;
-  color: var(--color-ink);
 }
 
 .staff-ci-table-wrap {
@@ -460,6 +623,21 @@
   font-weight: 600;
 }
 
+.staff-ci-table .staff-ci-table-seat {
+  color: var(--color-navy);
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.staff-ci-table .staff-ci-ticket-who strong {
+  font-weight: 600;
+}
+
+.staff-ci-table td:last-child {
+  text-align: right;
+}
+
 .staff-ci-small {
   min-height: 44px;
   padding: 6px 14px;
@@ -467,67 +645,251 @@
   white-space: nowrap;
 }
 
-/* S03 */
+/* S03 layout: form on the left, the ticket on the right */
+.staff-ci-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+  align-items: start;
+  gap: var(--s-5);
+}
+
+.staff-ci-desk-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.staff-ci-ticket-list {
+  display: flex;
+  flex-direction: column;
+}
+
 .staff-ci-ticket-list li {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto auto;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--s-2) var(--s-3);
-  padding: 10px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
-
-.staff-ci-ticket-list li > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-2) var(--s-3);
-}
-
-.staff-ci-review {
-  display: flex;
-  flex-direction: column;
   gap: var(--s-3);
-  min-height: 220px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-border);
 }
 
-.staff-ci-review-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-3);
+.staff-ci-ticket-list li:last-child {
+  border-bottom: 0;
 }
 
-.staff-ci-review-card h2 {
-  margin: 0;
+.staff-ci-ticket-seat {
+  color: var(--color-navy);
   font-family: var(--font-display);
-  font-size: 24px;
-  color: var(--color-ink);
-  overflow-wrap: anywhere;
+  font-size: 22px;
+  font-weight: 700;
 }
 
-.staff-ci-eligible {
-  display: inline-flex;
+.staff-ci-ticket-who {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.staff-ci-ticket-who .inline-code {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+/* The ticket */
+.staff-ci-pass {
+  position: sticky;
+  top: calc(var(--nav-offset) + var(--s-4));
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.staff-ci-pass[data-state='idle'],
+.staff-ci-pass[data-state='tickets'] {
+  border-style: dashed;
+  border-color: var(--color-border-strong);
+  box-shadow: none;
+}
+
+/* Verdict band across the top; the Notice of a problem or result takes the same slot. */
+.staff-ci-band,
+.staff-ci-pass > .staff-ci-notice {
+  display: flex;
   align-items: center;
-  align-self: flex-start;
-  gap: 6px;
-  padding: 5px 12px;
-  border: 1px solid color-mix(in srgb, var(--color-success) 32%, transparent);
-  border-radius: var(--radius-pill);
-  background: var(--color-success-bg);
-  color: var(--color-success);
-  font-size: 13.5px;
+  gap: var(--s-3);
+  min-height: 64px;
+  margin: 0;
+  padding: 14px 20px;
+  border: 0;
+  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
+}
+
+.staff-ci-band p {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.staff-ci-band > svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.staff-ci-band[data-tone='neutral'] {
+  background: var(--color-surface-subtle);
+  color: var(--color-muted-ink);
+}
+
+.staff-ci-band[data-tone='neutral'] p {
+  font-size: 15px;
   font-weight: 600;
 }
 
-.staff-ci-seat {
+.staff-ci-band[data-tone='go'] {
+  background: var(--color-navy);
+  color: var(--color-on-dark);
+}
+
+.staff-ci-band-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--color-success);
+  color: var(--color-on-dark);
+}
+
+.staff-ci-band-mark svg {
+  width: 18px;
+  height: 18px;
+}
+
+.staff-ci-pass > .staff-ci-notice {
+  align-items: flex-start;
+  padding-block: 18px;
+  color: var(--color-on-dark);
+}
+
+.staff-ci-pass > .staff-ci-notice h3 {
+  font-size: 18px;
+}
+
+.staff-ci-pass > .staff-ci-notice p {
+  color: var(--color-on-dark-muted);
+  font-size: 14.5px;
+}
+
+.staff-ci-pass > .staff-ci-notice .inline-code {
+  border-color: var(--color-dark-border);
+  background: rgb(255 255 255 / 12%);
+  color: var(--color-on-dark);
+}
+
+.staff-ci-pass > .staff-ci-notice[data-tone='danger'] {
+  background: var(--color-danger);
+}
+
+.staff-ci-pass > .staff-ci-notice[data-tone='warning'] {
+  background: var(--color-warning);
+}
+
+.staff-ci-pass > .staff-ci-notice[data-tone='success'] {
+  background: var(--color-success);
+}
+
+.staff-ci-pass > .staff-ci-notice[data-tone='info'] {
+  background: var(--color-navy);
+}
+
+.staff-ci-pass[data-state='problem'] > .staff-ci-notice,
+.staff-ci-pass[data-state='declined'] > .staff-ci-notice {
+  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
+}
+
+.staff-ci-pass-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--s-4);
+  padding: var(--s-5) 20px;
+}
+
+.staff-ci-pass-who {
   display: flex;
-  align-items: baseline;
+  flex-direction: column;
   gap: var(--s-3);
-  padding: 12px 16px;
-  border: 1px solid var(--color-ink);
+  min-width: 0;
+}
+
+.staff-ci-pass-who h2,
+.staff-ci-pass-name {
+  margin: 0;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.staff-ci-pass-leg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--color-muted-ink);
+  font-size: 14px;
+}
+
+.staff-ci-pass-empty {
+  margin: 0;
+  color: var(--color-muted-ink);
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+
+.staff-ci-pass-facts,
+.staff-ci-pass-codes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  margin: 0;
+}
+
+.staff-ci-pass-facts dd,
+.staff-ci-pass-codes dd {
+  margin: 2px 0 0;
+  color: var(--color-ink);
+  font-size: 15px;
+}
+
+.staff-ci-pass-board dd strong {
+  color: var(--color-navy);
+  font-size: 18px;
+}
+
+/* Seat tile: the one loud element */
+.staff-ci-seat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 112px;
+  min-height: 112px;
+  padding: 12px 14px;
+  border: 2px solid var(--color-ink);
   border-radius: var(--radius-md);
   background: var(--color-volt);
   color: var(--color-ink);
@@ -535,14 +897,113 @@
 
 .staff-ci-seat small {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .staff-ci-seat strong {
   font-family: var(--font-display);
-  font-size: 40px;
+  font-size: 52px;
+  font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.staff-ci-seat[data-empty='true'] {
+  border: 2px dashed var(--color-border-strong);
+  background: var(--color-surface-subtle);
+  color: var(--color-subtle-ink);
+}
+
+.staff-ci-stamp {
+  position: absolute;
+  bottom: -14px;
+  left: 50%;
+  padding: 4px 10px;
+  border: 2px solid var(--color-success);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-success);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  transform: translateX(-50%) rotate(-6deg);
+  animation: staff-ci-stamp var(--m-slow) var(--m-ease) both;
+}
+
+@keyframes staff-ci-stamp {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) rotate(-6deg) scale(1.6);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(-50%) rotate(-6deg) scale(1);
+  }
+}
+
+/* Perforation between the passenger and the stub, with a notch cut into each side. */
+.staff-ci-perf {
+  position: relative;
+  height: 0;
+  margin: 0 20px;
+  border-top: 2px dashed var(--color-border-strong);
+}
+
+.staff-ci-perf::before,
+.staff-ci-perf::after {
+  position: absolute;
+  top: -12px;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-canvas);
+  content: '';
+}
+
+.staff-ci-perf::before {
+  left: -33px;
+  clip-path: inset(0 0 0 50%);
+}
+
+.staff-ci-perf::after {
+  right: -33px;
+  clip-path: inset(0 50% 0 0);
+}
+
+.staff-ci-pass-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding: var(--s-5) 20px 20px;
+}
+
+/* Stub rows: label on the left, value on the right, like the tear-off part of a printed ticket. */
+.staff-ci-pass-codes {
+  gap: var(--s-2);
+}
+
+.staff-ci-pass-codes > div {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--s-3);
+}
+
+.staff-ci-pass-codes dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.staff-ci-pass-codes .inline-code {
+  font-size: 12px;
+  word-break: break-all;
 }
 
 .staff-ci-confirm {
@@ -556,22 +1017,50 @@
   justify-content: space-between;
 }
 
+.staff-ci-confirm .sk-action,
+.staff-ci-confirm .outline-button,
+.staff-ci-pass-foot .primary-button {
+  min-height: 56px;
+  font-size: 16px;
+}
+
+.staff-ci-confirm .outline-button {
+  justify-content: center;
+}
+
 .staff-ci-confirm-button:focus-visible {
   outline: 3px solid var(--color-navy-mid);
   outline-offset: 2px;
 }
 
-.staff-ci-confirm .sk-action,
-.staff-ci-confirm .outline-button,
-.staff-ci-done .primary-button {
-  min-height: 52px;
-  font-size: 16px;
+.staff-ci-pass-trip {
+  margin: 0;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-muted-ink);
+  font-size: 12.5px;
 }
 
-.staff-ci-done {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-3);
+.staff-ci-pass-trip .inline-code {
+  margin-left: 6px;
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+.staff-ci-pass[data-state='busy'] .staff-ci-pass-trip,
+.staff-ci-pass[data-state='problem'] .staff-ci-pass-trip,
+.staff-ci-pass[data-state='declined'] .staff-ci-pass-trip {
+  border-top: 0;
+}
+
+@media (max-width: 900px) {
+  .staff-ci-desk {
+    grid-template-columns: 1fr;
+  }
+
+  .staff-ci-pass {
+    position: static;
+  }
 }
 
 @media (max-width: 960px) {
@@ -581,45 +1070,72 @@
 }
 
 @media (max-width: 600px) {
-  .staff-ci-facts {
+  .staff-ci-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-radius: var(--radius-md);
+  }
+
+  .staff-ci-tab {
+    justify-content: center;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    line-height: 1.3;
+    text-align: center;
+  }
+
+  .staff-ci-tab svg {
+    display: none;
+  }
+
+  .staff-ci-segment {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+
+  .staff-ci-kind {
+    padding-inline: 6px;
+    font-size: 13.5px;
+  }
+
+  .staff-ci-facts,
+  .staff-ci-leg {
     grid-template-columns: 1fr;
   }
 
-  .staff-ci-actions {
-    width: 100%;
-    padding-top: 0;
+  .staff-ci-scan .primary-button {
+    flex: 1 1 auto;
   }
 
-  .staff-ci-actions .primary-button {
-    flex: 1;
+  .staff-ci-pass-body {
+    grid-template-columns: 1fr;
+  }
+
+  .staff-ci-seat {
+    flex-direction: row;
+    gap: var(--s-3);
+    min-height: 0;
+  }
+
+  .staff-ci-ticket-list li {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+
+  .staff-ci-ticket-list li .staff-ci-small {
+    grid-column: 1 / -1;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .staff-ci-tab,
+  .staff-ci-kind,
   .staff-ci-result {
     transition: none;
   }
-}
 
-.staff-ci .staff-ci-field input:focus-visible,
-.staff-ci .staff-ci-field select:focus-visible {
-  border-color: var(--color-navy);
-  box-shadow: 0 0 0 3px var(--color-volt-glow);
-}
-
-.staff-ci .primary-button svg,
-.staff-ci .outline-button svg {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-}
-
-.staff-ci-confirm .outline-button {
-  justify-content: center;
-}
-
-.staff-ci h2[tabindex='-1'],
-.staff-ci h3[tabindex='-1'] {
-  border-radius: var(--radius-sm);
+  .staff-ci-stamp {
+    animation: none;
+  }
 }
