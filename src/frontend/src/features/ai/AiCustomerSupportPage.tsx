@@ -347,7 +347,7 @@ export function AiCustomerSupportPage() {
             className="primary-button"
             onClick={() => navigation.navigate('login', { returnTo: 'ai-assistant' })}
           >
-            Đăng nhập ngay (UC-P02)
+            Đăng nhập ngay
           </button>
         )}
         {suggestedUseCase === 'UC-P06' || suggestedUseCase === 'UC-P10' ? (
@@ -356,7 +356,7 @@ export function AiCustomerSupportPage() {
             className="outline-button"
             onClick={() => navigation.navigate('my-bookings')}
           >
-            Mở Đặt chỗ của tôi (UC-P06)
+            Mở Đặt chỗ của tôi
           </button>
         ) : (
           <button
@@ -364,7 +364,7 @@ export function AiCustomerSupportPage() {
             className="outline-button"
             onClick={() => navigation.navigate('home')}
           >
-            Mở Tìm chuyến (UC-P04)
+            Mở Tìm chuyến
           </button>
         )}
       </div>
@@ -380,7 +380,7 @@ export function AiCustomerSupportPage() {
       <div className="panel">
         <div className="support-header">
           <div>
-            <span className="section-kicker">TRỢ LÝ HỖ TRỢ KHÁCH HÀNG · UC-P12</span>
+            <span className="section-kicker">TRỢ LÝ HỖ TRỢ KHÁCH HÀNG</span>
             <h1>Hỏi đáp chính sách &amp; tra cứu hỗ trợ bằng AI</h1>
             <p>
               Giải đáp bằng tiếng Việt theo chính sách FAQ đã phê duyệt và thông tin công khai của
@@ -392,7 +392,7 @@ export function AiCustomerSupportPage() {
               <span className="support-badge">
                 {session.user
                   ? `Phiên hiện tại: ${session.user.fullName} (${session.user.role})`
-                  : 'Đặt chỗ cá nhân: Cần đăng nhập (UC-P02)'}
+                  : 'Đặt chỗ cá nhân: Cần đăng nhập'}
               </span>
               <span className="support-badge">Chỉ đọc · Không đặt, giữ ghế, thanh toán hay cam kết ghế</span>
             </div>

@@ -83,8 +83,8 @@ afterEach(() => {
 })
 
 async function openAssistant() {
+  window.location.hash = '#assistant'
   render(<App />)
-  fireEvent.click(screen.getByRole('button', { name: 'Trợ lý AI' }))
   await screen.findByRole('heading', { name: /Gợi ý chuyến xe bằng ngôn ngữ tự nhiên/ })
 }
 
@@ -145,8 +145,7 @@ describe('UC-P11 AI Trip Assistant UI', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Gợi ý chuyến' }))
 
-    await screen.findByRole('heading', { name: /Cần bổ sung hoặc điều chỉnh tiêu chí tìm chuyến/ })
-    expect(screen.getByText(/điểm trả, ngày lên xe/)).toBeTruthy()
+    await screen.findByText(/điểm trả, ngày lên xe/)
     expect(screen.getByText('Demo Stop A')).toBeTruthy()
   })
 
@@ -178,7 +177,7 @@ describe('UC-P11 AI Trip Assistant UI', () => {
 
     const alert = await screen.findByRole('alert')
     expect(within(alert).getByRole('heading', { name: /quá thời gian/ })).toBeTruthy()
-    fireEvent.click(within(alert).getByRole('button', { name: /Mở tìm chuyến thủ công/ }))
+    fireEvent.click(within(alert).getByRole('button', { name: /Tìm chuyến thủ công/ }))
     await screen.findByLabelText('Điểm đón')
   })
 

@@ -3,6 +3,7 @@ import { AdminBookingPage } from './features/admin/AdminBookingPage'
 import { AdminRouteStopPage } from './features/admin/AdminRouteStopPage'
 import { AdminScheduleTripPage } from './features/admin/AdminScheduleTripPage'
 import { AiAssistantHubPage } from './features/ai/AiAssistantHubPage'
+import { AiChatbotWidget } from './features/ai/AiChatbotWidget'
 import { AuthSlotPage } from './features/auth/AuthSlotPage'
 import { RegistrationPage } from './features/auth/RegistrationPage'
 import { BookingHoldHandoffPage } from './features/booking/BookingHoldHandoffPage'
@@ -299,16 +300,6 @@ function AppShell() {
               >
                 Tìm chuyến
               </button>
-              <button
-                type="button"
-                className={`sk-nav-link ${effectiveRoute === 'ai-assistant' ? 'nav-active' : ''}`}
-                onClick={() => {
-                  setMobileMenuOpen(false)
-                  navigation.navigate('ai-assistant')
-                }}
-              >
-                Trợ lý AI
-              </button>
               {session.hasRole('PASSENGER') && (
                 <button
                   type="button"
@@ -412,14 +403,17 @@ function AppShell() {
                 >
                   {loggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
                 </button>
-              ) : effectiveRoute !== 'login' ? (
+              ) : (
                 <button
                   type="button"
                   className="sk-action sk-action-light sk-nav-cta session-btn"
                   onClick={() => {
                     setMobileMenuOpen(false)
                     navigation.navigate('login', {
-                      returnTo: effectiveRoute === 'register' ? null : effectiveRoute,
+                      returnTo:
+                        effectiveRoute === 'login' || effectiveRoute === 'register'
+                          ? null
+                          : effectiveRoute,
                     })
                   }}
                 >
@@ -428,7 +422,7 @@ function AppShell() {
                     <JourneyIcon name="user" />
                   </span>
                 </button>
-              ) : null}
+              )}
             </div>
 
             <button
@@ -596,63 +590,51 @@ function AppShell() {
             </button>
           </div>
 
-          <div className="sk-footer-mid">
-            <div className="sk-footer-meta-item">
-              <small>Múi giờ chuẩn</small>
-              <span>Việt Nam · UTC+7</span>
+          <nav className="sk-footer-mid sk-footer-nav" aria-label="Điều hướng nhanh">
+            <small className="sk-footer-nav-label">Điều hướng nhanh</small>
+            <div className="sk-footer-inline-links">
+              <a
+                href="#about"
+                onClick={e => {
+                  e.preventDefault()
+                  scrollToHomeSection('about')
+                }}
+              >
+                <span>Giới thiệu</span>
+                <JourneyIcon name="arrowUpRight" className="sk-footer-link-icon" />
+              </a>
+              <a
+                href="#work"
+                onClick={e => {
+                  e.preventDefault()
+                  scrollToHomeSection('work')
+                }}
+              >
+                <span>Tuyến nổi bật</span>
+                <JourneyIcon name="arrowUpRight" className="sk-footer-link-icon" />
+              </a>
+              <a
+                href="#services"
+                onClick={e => {
+                  e.preventDefault()
+                  scrollToHomeSection('services')
+                }}
+              >
+                <span>Dịch vụ</span>
+                <JourneyIcon name="arrowUpRight" className="sk-footer-link-icon" />
+              </a>
+              <a
+                href="#faq"
+                onClick={e => {
+                  e.preventDefault()
+                  scrollToHomeSection('faq')
+                }}
+              >
+                <span>Hỏi đáp</span>
+                <JourneyIcon name="arrowUpRight" className="sk-footer-link-icon" />
+              </a>
             </div>
-            <div className="sk-footer-meta-item">
-              <small>Luồng hành khách</small>
-              <span>Tra cứu chuyến · Chi tiết · Tình trạng ghế · Giữ ghế</span>
-            </div>
-            <div className="sk-footer-meta-item">
-              <small>Điều hướng nhanh</small>
-              <div className="sk-footer-inline-links">
-                <a
-                  href="#about"
-                  onClick={e => {
-                    e.preventDefault()
-                    scrollToHomeSection('about')
-                  }}
-                >
-                  Giới thiệu
-                </a>
-                <a
-                  href="#work"
-                  onClick={e => {
-                    e.preventDefault()
-                    scrollToHomeSection('work')
-                  }}
-                >
-                  Tuyến nổi bật
-                </a>
-                <a
-                  href="#services"
-                  onClick={e => {
-                    e.preventDefault()
-                    scrollToHomeSection('services')
-                  }}
-                >
-                  Dịch vụ
-                </a>
-                <a
-                  href="#faq"
-                  onClick={e => {
-                    e.preventDefault()
-                    scrollToHomeSection('faq')
-                  }}
-                >
-                  Hỏi đáp
-                </a>
-              </div>
-            </div>
-            <div className="sk-footer-meta-item">
-              <small>Hỗ trợ hành khách</small>
-              <button type="button" className="sk-footer-link-btn" onClick={openGuide}>
-                Hướng dẫn tra cứu công khai
-              </button>
-            </div>
-          </div>
+          </nav>
 
           <div className="sk-footer-bottom">
             <a
@@ -736,6 +718,11 @@ function AppShell() {
           </div>
         </div>
       )}
+      <AiChatbotWidget
+        onSelectTrip={handleSelectTrip}
+        onOpenManualSearch={() => navigateJourney('home')}
+        currentRoute={effectiveRoute}
+      />
     </div>
   )
 }

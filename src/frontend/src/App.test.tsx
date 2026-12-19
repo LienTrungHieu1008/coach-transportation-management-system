@@ -333,7 +333,7 @@ describe('public journey connected to API', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }))
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'staff2@example.com' } })
     fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'secret123' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }))
+    fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Đăng nhập' }))
     await screen.findByText(/Staff Two/)
 
     resolveStale401?.(response({ code: 'UNAUTHENTICATED', message: 'Old session expired', fieldErrors: [] }, 401))
