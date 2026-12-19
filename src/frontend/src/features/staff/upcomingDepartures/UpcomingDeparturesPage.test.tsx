@@ -5,6 +5,7 @@ import { UpcomingDeparturesPage } from './UpcomingDeparturesPage'
 const routeId = '44444444-4444-4444-8444-444444444444'
 const firstId = '11111111-1111-4111-8111-111111111111'
 const secondId = '11111111-1111-4111-8111-111111111112'
+const otherRouteId = '44444444-4444-4444-8444-444444444445'
 const base = {
   tripId: firstId, tripCode: null, route: { routeId, routeCode: 'DEMO-ABC', routeName: 'Sài Gòn – Đà Lạt' },
   firstStopDepartureTime: '2026-11-20T02:00:00Z',
@@ -16,10 +17,14 @@ function payload(items: unknown[] = [base]) {
 }
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } })
 const fetcher = vi.fn()
+const requested = (url: string) => {
+  const query = new URL(url, 'http://localhost').searchParams
+  return { fromDate: query.get('fromDate'), toDate: query.get('toDate'), routeId: query.get('routeId'), status: query.get('status') }
+}
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-11-19T17:00:00Z'))
-  fetcher.mockReset().mockResolvedValue(json(payload()))
+  fetcher.mockReset().mockImplementation((url: string) => Promise.resolve(json({ ...payload(), filters: requested(url) })))
   vi.stubGlobal('fetch', fetcher)
 })
 afterEach(() => vi.useRealTimers())
@@ -27,9 +32,9 @@ afterEach(() => vi.useRealTimers())
 describe('Staff upcoming departures page', () => {
   it('loads Vietnam today and shows real Trip fields, null versus verified zero, and actual tripId selection', async () => {
     const onSelectTrip = vi.fn()
-    fetcher.mockResolvedValue(json(payload([base, { ...base, tripId: secondId, tripCode: 'REAL-002',
+    fetcher.mockImplementation((url: string) => Promise.resolve(json({ ...payload([base, { ...base, tripId: secondId, tripCode: 'REAL-002',
       firstStopDepartureTime: '2026-11-20T03:00:00Z', ticketStatisticsAvailable: true,
-      confirmedIssuedTicketCount: 0, checkedInTicketCount: 0 }])))
+      confirmedIssuedTicketCount: 0, checkedInTicketCount: 0 }]), filters: requested(url) })))
     render(<UpcomingDeparturesPage onSelectTrip={onSelectTrip} />)
     expect(screen.getByLabelText<HTMLInputElement>('Từ ngày').value).toBe('2026-11-20')
     expect(screen.getByLabelText<HTMLInputElement>('Đến ngày').value).toBe('2026-11-20')
@@ -42,31 +47,89 @@ describe('Staff upcoming departures page', () => {
     expect(within(rows[1]).getAllByText('0')).toHaveLength(2)
     fireEvent.click(within(rows[1]).getByRole('button', { name: 'Chọn chuyến' }))
     expect(onSelectTrip).toHaveBeenCalledWith(secondId)
-    expect(screen.getByText(`Đã chọn Trip ID: ${secondId}`)).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toContain('REAL-002 · Sài Gòn – Đà Lạt · 10:00')
+    expect(rows[1].getAttribute('data-selected')).toBe('true')
+    expect(rows[0].getAttribute('data-selected')).toBe('false')
+    fireEvent.click(within(rows[0]).getByRole('button', { name: 'Chọn chuyến' }))
+    expect(onSelectTrip).toHaveBeenLastCalledWith(firstId)
+    expect(screen.getByRole('status').textContent).toContain('Chưa có mã chuyến · Sài Gòn – Đà Lạt · 09:00')
+    expect(rows[0].getAttribute('data-selected')).toBe('true')
+    expect(rows[1].getAttribute('data-selected')).toBe('false')
+    fireEvent.change(screen.getByLabelText('Trạng thái chuyến'), { target: { value: 'Scheduled' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng bộ lọc' }))
+    await screen.findAllByRole('article')
+    expect(screen.queryByText('Đã chọn chuyến')).toBeNull()
+    expect(screen.getAllByRole('article').every(row => row.getAttribute('data-selected') === 'false')).toBe(true)
   })
 
-  it('validates seven inclusive dates and Route UUID before requesting filters', async () => {
+  it('validates seven inclusive dates and requests a selected route UUID with status', async () => {
     render(<UpcomingDeparturesPage />)
     await screen.findByText('Sài Gòn – Đà Lạt')
     fireEvent.change(screen.getByLabelText('Đến ngày'), { target: { value: '2026-11-27' } })
     fireEvent.click(screen.getByRole('button', { name: 'Áp dụng bộ lọc' }))
     expect(screen.getByRole('alert').textContent).toContain('tối đa 7 ngày')
-    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(fetcher).toHaveBeenCalledTimes(2)
     fireEvent.change(screen.getByLabelText('Đến ngày'), { target: { value: '2026-11-26' } })
-    fireEvent.change(screen.getByLabelText('Tuyến (UUID)'), { target: { value: routeId } })
+    await screen.findByRole('option', { name: 'DEMO-ABC · Sài Gòn – Đà Lạt' })
+    expect(requested(String(fetcher.mock.calls.at(-1)?.[0]))).toEqual({
+      fromDate: '2026-11-20', toDate: '2026-11-26', routeId: null, status: null,
+    })
+    fireEvent.change(screen.getByLabelText('Chọn tuyến'), { target: { value: routeId } })
     fireEvent.change(screen.getByLabelText('Trạng thái chuyến'), { target: { value: 'Cancelled' } })
     fetcher.mockResolvedValueOnce(json({ ...payload([]), filters: { fromDate: '2026-11-20', toDate: '2026-11-26', routeId, status: 'Cancelled' } }))
     fireEvent.click(screen.getByRole('button', { name: 'Áp dụng bộ lọc' }))
     await screen.findByText('Không có chuyến phù hợp')
-    const url = String(fetcher.mock.calls[1][0])
+    const url = String(fetcher.mock.calls.at(-1)?.[0])
     expect(url).toContain('routeId=44444444-4444-4444-8444-444444444444')
     expect(url).toContain('status=Cancelled')
   })
 
+  it('searches by name and code, switches routes after filtering, and clears the old UUID on edit', async () => {
+    const other = { ...base, tripId: secondId, route: { routeId: otherRouteId, routeCode: 'DEMO-XYZ', routeName: 'Hà Nội – Huế' } }
+    fetcher.mockImplementation((url: string) => {
+      const filters = requested(url)
+      const items = [base, other].filter(item => !filters.routeId || item.route.routeId === filters.routeId)
+      return Promise.resolve(json({ ...payload(items), filters }))
+    })
+    render(<UpcomingDeparturesPage />)
+    await screen.findByRole('option', { name: 'DEMO-ABC · Sài Gòn – Đà Lạt' })
+    const search = screen.getByLabelText('Tìm tuyến')
+    const picker = screen.getByLabelText('Chọn tuyến')
+    const apply = screen.getByRole('button', { name: 'Áp dụng bộ lọc' })
+    fireEvent.change(search, { target: { value: 'da lat' } })
+    expect(screen.queryByRole('option', { name: /DEMO-XYZ/ })).toBeNull()
+    fireEvent.change(picker, { target: { value: routeId } })
+    fireEvent.click(apply)
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(1))
+    expect(requested(String(fetcher.mock.calls.at(-1)?.[0])).routeId).toBe(routeId)
+    fireEvent.change(search, { target: { value: 'xyz' } })
+    expect(screen.getByRole('option', { name: 'DEMO-XYZ · Hà Nội – Huế' })).toBeTruthy()
+    fireEvent.click(apply)
+    expect(screen.getByRole('alert').textContent).toContain('Hãy chọn một tuyến')
+    expect(requested(String(fetcher.mock.calls.at(-1)?.[0])).routeId).toBe(routeId)
+    fireEvent.change(picker, { target: { value: otherRouteId } })
+    fireEvent.click(apply)
+    await screen.findByRole('heading', { name: 'Hà Nội – Huế' })
+    expect(requested(String(fetcher.mock.calls.at(-1)?.[0])).routeId).toBe(otherRouteId)
+    fireEvent.change(search, { target: { value: 'abc' } })
+    fireEvent.change(search, { target: { value: '' } })
+    fireEvent.click(apply)
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2))
+    expect(requested(String(fetcher.mock.calls.at(-1)?.[0])).routeId).toBeNull()
+    fireEvent.change(picker, { target: { value: routeId } })
+    fireEvent.change(picker, { target: { value: '' } })
+    fireEvent.click(apply)
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2))
+    expect(requested(String(fetcher.mock.calls.at(-1)?.[0])).routeId).toBeNull()
+  })
+
   it('shows loading, empty, error and retry states without inventing departures', async () => {
     let resolveFirst: ((response: Response) => void) | undefined
-    fetcher.mockImplementationOnce(() => new Promise<Response>(resolve => { resolveFirst = resolve }))
+    fetcher.mockResolvedValueOnce(json(payload()))
+      .mockImplementationOnce(() => new Promise<Response>(resolve => { resolveFirst = resolve }))
+      .mockResolvedValueOnce(json(payload()))
       .mockResolvedValueOnce(json({ code: 'TRIP_DATA_UNAVAILABLE', message: 'failed', fieldErrors: [] }, 503))
+      .mockResolvedValueOnce(json(payload()))
       .mockResolvedValueOnce(json(payload([])))
     render(<UpcomingDeparturesPage />)
     expect(screen.getByRole('status').textContent).toContain('Đang tải')
@@ -81,13 +144,15 @@ describe('Staff upcoming departures page', () => {
   it('clears protected rows and selection on 401 and ignores an older response', async () => {
     const onAccessLost = vi.fn()
     let resolveOld: ((response: Response) => void) | undefined
-    fetcher.mockResolvedValueOnce(json(payload()))
+    fetcher.mockResolvedValueOnce(json(payload())).mockResolvedValueOnce(json(payload()))
+      .mockResolvedValueOnce(json(payload()))
       .mockImplementationOnce(() => new Promise<Response>(resolve => { resolveOld = resolve }))
       .mockResolvedValueOnce(json({ code: 'UNAUTHENTICATED', message: 'expired', fieldErrors: [] }, 401))
     render(<UpcomingDeparturesPage onAccessLost={onAccessLost} />)
     await screen.findByText('Sài Gòn – Đà Lạt')
     fireEvent.click(screen.getByRole('button', { name: 'Chọn chuyến' }))
     fireEvent.click(screen.getByRole('button', { name: 'Làm mới' }))
+    expect(screen.queryByText('Đã chọn chuyến')).toBeNull()
     fireEvent.change(screen.getByLabelText('Trạng thái chuyến'), { target: { value: 'Cancelled' } })
     fireEvent.click(screen.getByRole('button', { name: 'Áp dụng bộ lọc' }))
     await screen.findByText('Phiên Staff không còn hiệu lực')
@@ -98,15 +163,15 @@ describe('Staff upcoming departures page', () => {
   })
 
   it('clears protected data on 403 and reports insufficient access', async () => {
-    fetcher.mockResolvedValueOnce(json(payload()))
+    fetcher.mockResolvedValueOnce(json(payload())).mockResolvedValueOnce(json(payload()))
       .mockResolvedValueOnce(json({ code: 'ACCESS_DENIED', message: 'denied', fieldErrors: [] }, 403))
     render(<UpcomingDeparturesPage />)
     await screen.findByText('Sài Gòn – Đà Lạt')
-    fireEvent.change(screen.getByLabelText('Tuyến (UUID)'), { target: { value: routeId } })
+    fireEvent.change(screen.getByLabelText('Chọn tuyến'), { target: { value: routeId } })
     fireEvent.click(screen.getByRole('button', { name: 'Làm mới' }))
     await screen.findByText('Tài khoản không có quyền Staff')
     expect(screen.queryByText('Sài Gòn – Đà Lạt')).toBeNull()
-    expect(screen.getByLabelText<HTMLInputElement>('Tuyến (UUID)').value).toBe('')
-    expect(document.querySelectorAll('#s01-known-routes option')).toHaveLength(0)
+    expect(screen.getByLabelText<HTMLSelectElement>('Chọn tuyến').value).toBe('')
+    expect(within(screen.getByLabelText('Chọn tuyến')).getAllByRole('option')).toHaveLength(1)
   })
 })
