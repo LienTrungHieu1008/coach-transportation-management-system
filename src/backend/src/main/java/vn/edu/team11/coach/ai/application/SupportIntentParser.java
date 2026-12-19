@@ -55,6 +55,7 @@ public final class SupportIntentParser {
         String bookingReference = readOptionalText(root, "bookingReference");
         String requestedAction = readOptionalText(root, "requestedAction");
         String understoodSummary = readOptionalText(root, "understoodSummary");
+        String replyMessage = readOptionalText(root, "replyMessage");
 
         return new SupportIntent(
                 language,
@@ -63,7 +64,8 @@ public final class SupportIntentParser {
                 tripReference,
                 bookingReference,
                 requestedAction,
-                understoodSummary);
+                understoodSummary,
+                replyMessage);
     }
 
     private static String unwrapJsonBlock(String text) {

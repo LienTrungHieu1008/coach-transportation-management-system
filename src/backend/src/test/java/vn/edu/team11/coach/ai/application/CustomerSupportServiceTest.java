@@ -281,7 +281,7 @@ class CustomerSupportServiceTest {
         assertThat(fallback.httpStatus()).isEqualTo(200);
         assertThat(fallback.reason()).isEqualTo(FallbackReason.ACTION_NOT_ALLOWED);
         assertThat(fallback.suggestedUseCase()).isEqualTo("UC-P08");
-        assertThat(fallback.message()).contains("UC-P08");
+        assertThat(fallback.message()).contains("chọn ghế và giữ chỗ");
     }
 
     @Test
@@ -451,6 +451,48 @@ class CustomerSupportServiceTest {
         var fallback = (CustomerSupportOutcome.Fallback) outcome;
         assertThat(fallback.httpStatus()).isEqualTo(503);
         assertThat(fallback.code()).isEqualTo("AI_TIMEOUT");
+    }
+
+    @Test
+    void answersSmallTalkNaturallyInSingleLlmCallWithoutFabricatingData() {
+        when(llmGateway.generateText(anyString(), any(), any()))
+                .thenReturn(llmResult(
+                        "{\"language\":\"vi\",\"category\":\"SMALL_TALK\",\"replyMessage\":\"Chào bạn nha! Hôm nay mình giúp gì được cho bạn về BusTrip đây?\"}"));
+
+        CustomerSupportOutcome outcome = service.answer(
+                "hello",
+                null,
+                null,
+                RequesterContext.anonymous("anon-smalltalk"));
+
+        assertThat(outcome).isInstanceOf(CustomerSupportOutcome.Success.class);
+        var success = (CustomerSupportOutcome.Success) outcome;
+        assertThat(success.sourceType()).isEqualTo("AI_CONVERSATION");
+        assertThat(success.topic()).isNull();
+        assertThat(success.topicLabel()).isNull();
+        assertThat(success.answer()).isEqualTo("Chào bạn nha! Hôm nay mình giúp gì được cho bạn về BusTrip đây?");
+        verify(llmGateway, times(1)).generateText(anyString(), any(), any());
+    }
+
+    @Test
+    void usesNaturalAiReplyForApprovedFaqInSingleLlmCall() {
+        when(llmGateway.generateText(anyString(), any(), any()))
+                .thenReturn(llmResult(
+                        "{\"language\":\"vi\",\"category\":\"GENERAL_POLICY\",\"topic\":\"seat_hold\",\"replyMessage\":\"Khi bạn bấm giữ ghế thành công, hệ thống sẽ giữ chỗ trong 10 phút nhé. Tải lại trang không kéo dài thêm thời gian đâu.\"}"));
+
+        CustomerSupportOutcome outcome = service.answer(
+                "Giữ ghế được bao lâu vậy bạn?",
+                null,
+                null,
+                RequesterContext.anonymous("anon-natural-faq"));
+
+        assertThat(outcome).isInstanceOf(CustomerSupportOutcome.Success.class);
+        var success = (CustomerSupportOutcome.Success) outcome;
+        assertThat(success.sourceType()).isEqualTo("FAQ_APPROVED");
+        assertThat(success.topic()).isEqualTo("seat_hold");
+        assertThat(success.topicLabel()).isEqualTo("Giữ ghế");
+        assertThat(success.answer()).contains("10 phút").contains("Tải lại trang");
+        verify(llmGateway, times(1)).generateText(anyString(), any(), any());
     }
 
     private static LlmGenerationResult llmResult(String text) {
