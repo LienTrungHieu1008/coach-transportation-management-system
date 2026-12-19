@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TestCaseEntity>
+   <description>UC-S03 basic flow with C01: valid Ticket reviewed (traveller, seat, boarding Stop) then confirmed; only this Ticket is Checked In (PA5 TC5-S03-01).</description>
+   <name>KAT-S03-01</name>
+   <tag>CTMS-31</tag>
+   <comment></comment>
+   <testCaseGuid>d691523f-568c-431c-a503-31c582864527</testCaseGuid>
+</TestCaseEntity>
