@@ -2,6 +2,7 @@
 package vn.edu.team11.coach.trip.contract;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +17,9 @@ public interface TripQueryPort {
     TripSearchCatalog getSearchCatalog();
 
     List<SellableTrip> findSellableTrips(TripSearchCriteria criteria, int limit);
+
+    /** Each criterion may be null independently; limit must be between one and five. */
+    List<SellableTrip> findUpcomingSellableTrips(UUID fromStopId, UUID toStopId, LocalDate boardingDate, int limit);
 
     PublicTripFacts getPublicTripFacts(UUID tripId);
 

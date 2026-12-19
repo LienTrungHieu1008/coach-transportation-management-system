@@ -159,5 +159,8 @@ class TripAiReadServiceTest {
                 new TripSearchCriteria(A, C, DATE, null, null, null, null), 5))
                 .isInstanceOfSatisfying(TripQueryException.class,
                         error -> assertThat(error.getCode()).isEqualTo(TripQueryErrorCode.TRIP_DATA_UNAVAILABLE));
+        assertThatThrownBy(() -> service.findUpcomingSellableTrips(null, null, null, 5))
+                .isInstanceOfSatisfying(TripQueryException.class,
+                        error -> assertThat(error.getCode()).isEqualTo(TripQueryErrorCode.TRIP_DATA_UNAVAILABLE));
     }
 }
