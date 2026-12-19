@@ -26,6 +26,11 @@ export type JourneyIconName =
   | 'plus'
   | 'eye'
   | 'eyeOff'
+  | 'logout'
+  | 'camera'
+  | 'mail'
+  | 'phone'
+  | 'shield'
 
 const paths: Record<JourneyIconName, ReactNode> = {
   bus: <><path d="M5 17V6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5V17"/><path d="M5 10h14M7 17v2m10-2v2M7.5 14h.01M16.5 14h.01M5 17h14l1 2H4l1-2Z"/></>,
@@ -53,6 +58,11 @@ const paths: Record<JourneyIconName, ReactNode> = {
   plus: <><path d="M12 5v14M5 12h14"/></>,
   eye: <><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/></>,
   eyeOff: <><path d="M10.6 5.6A10.6 10.6 0 0 1 12 5.5c6.4 0 10 6.5 10 6.5a18.2 18.2 0 0 1-3.1 4.1"/><path d="M6.4 6.4A18 18 0 0 0 2 12s3.6 6.5 10 6.5a10 10 0 0 0 4.6-1.1"/><path d="m3 3 18 18"/><path d="M9.9 9.9a2.8 2.8 0 0 0 4.2 4.2"/></>,
+  logout: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></>,
+  camera: <><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6H9l1.5-2h3L15 6h2.5A2.5 2.5 0 0 1 20 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-9Z"/><circle cx="12" cy="12.5" r="3.2"/></>,
+  mail: <><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></>,
+  phone: <><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.1-8.6A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.8a2 2 0 0 1-.4 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2Z"/></>,
+  shield: <><path d="M12 3 4.5 6.5v5.3c0 4.8 3.2 9.1 7.5 10.2 4.3-1.1 7.5-5.4 7.5-10.2V6.5L12 3Z"/><path d="m9.5 12.5 1.8 1.8 3.7-3.8"/></>,
 }
 
 export function JourneyIcon({ name, className }: { name: JourneyIconName; className?: string }) {

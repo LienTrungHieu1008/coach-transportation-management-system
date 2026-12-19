@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AdminBookingPage } from './features/admin/AdminBookingPage'
 import { AdminRouteStopPage } from './features/admin/AdminRouteStopPage'
 import { AdminScheduleTripPage } from './features/admin/AdminScheduleTripPage'
@@ -12,6 +12,8 @@ import { DetailsPage, HomePage, ResultsPage, SeatsPage } from './features/journe
 import { useJourneyState, type JourneyPage, type SelectedTripSummary } from './features/journey/useJourneyState'
 import './features/journey/journey.css'
 import { FeatureSlotPage } from './features/slots/FeatureSlotPage'
+import { UserProfilePage } from './features/profile/UserProfilePage'
+import { getAvatarPreset, getInitials, useUserProfile } from './features/profile/userProfileStore'
 import { StaffTripStatusPage } from './features/staff/StaffTripStatusPage'
 import { UpcomingDeparturesPage } from './features/staff/upcomingDepartures/UpcomingDeparturesPage'
 import type { SeatAvailability } from './shared/api/journeyTypes'
@@ -23,7 +25,6 @@ import { useNavigation } from './shared/navigation/navigationContext'
 import { RouteGuard } from './shared/navigation/RouteGuard'
 import { SessionProvider } from './shared/session/SessionProvider'
 import { useSession } from './shared/session/sessionContext'
-import { formatRoleLabel } from './shared/session/sessionTypes'
 
 const FOCUSABLE_SELECTOR =
   'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
@@ -36,10 +37,14 @@ function AppShell() {
   const [loggingOut, setLoggingOut] = useState(false)
   const [guideOpen, setGuideOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [quickQuery, setQuickQuery] = useState('')
+  const [userMenuOpen, setUserMenuOpen] = useState(false)
   const main = useRef<HTMLElement>(null)
+  const userMenuRef = useRef<HTMLDivElement>(null)
   const guideModalRef = useRef<HTMLDivElement>(null)
   const guideTriggerRef = useRef<HTMLElement | null>(null)
+  const { profile: userProfile, displayName: userDisplayName } = useUserProfile(session.user)
+  const avatarPreset = getAvatarPreset(userProfile.avatarPresetId)
+  const userInitials = getInitials(userDisplayName)
 
   async function handleLogout() {
     setLoggingOut(true)
@@ -111,6 +116,25 @@ function AppShell() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [mobileMenuOpen])
 
+  const isUserMenuOpen = Boolean(session.user) && userMenuOpen
+  useEffect(() => {
+    if (!isUserMenuOpen) return
+    const onPointerDown = (event: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
+        setUserMenuOpen(false)
+      }
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setUserMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [isUserMenuOpen])
+
   function openGuide() {
     guideTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setMobileMenuOpen(false)
@@ -149,18 +173,6 @@ function AppShell() {
         document.getElementById(focusId)?.focus()
       }
     })
-  }
-
-  function handleQuickOriginSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const term = quickQuery.trim().toLowerCase()
-    if (term && journey.catalogue.data?.length) {
-      const matched = journey.catalogue.data.find(s => s.name.toLowerCase().includes(term))
-      if (matched) {
-        journey.setDraftCriteria({ ...journey.draftCriteria, fromStopId: matched.id })
-      }
-    }
-    scrollToHomeSection('search-trip', 'from-stop')
   }
 
   function handleSubmitSearch() {
@@ -244,6 +256,8 @@ function AppShell() {
     effectiveRoute === 'details' ||
     effectiveRoute === 'seats'
 
+  const isBrandOnLight = effectiveRoute !== 'home'
+
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">
@@ -251,7 +265,7 @@ function AppShell() {
       </a>
 
       {/* Skilens Floating Glass Navigation Header with Role-Based Menu & Session Controls */}
-      <header className="sk-nav-wrapper">
+      <header className={`sk-nav-wrapper ${isBrandOnLight ? 'is-on-light' : ''}`}>
         <div className="sk-nav-inner">
           <div className="sk-brand-dock">
             <a
@@ -270,25 +284,6 @@ function AppShell() {
                 <small>Hành trình của bạn</small>
               </span>
             </a>
-
-            <form
-              className="header-search"
-              role="search"
-              aria-label="Tìm điểm đón"
-              onSubmit={handleQuickOriginSearch}
-            >
-              <span className="header-search-icon" aria-hidden="true">
-                <JourneyIcon name="search" />
-              </span>
-              <input
-                type="search"
-                className="header-search-input"
-                value={quickQuery}
-                onChange={e => setQuickQuery(e.target.value)}
-                placeholder="Tìm điểm đón"
-                aria-label="Tìm điểm đón"
-              />
-            </form>
           </div>
 
           <div className={`sk-nav-pill ${mobileMenuOpen ? 'is-open' : ''}`}>
@@ -387,22 +382,82 @@ function AppShell() {
             </nav>
 
             <div className="session-controls">
-              <span className="role-label">
-                {session.user
-                  ? `${session.user.fullName} · ${formatRoleLabel(session.user.role)}`
-                  : 'Hành khách · Xem công khai'}
-              </span>
               {session.user ? (
-                <button
-                  type="button"
-                  className="outline-button session-btn sk-session-btn"
-                  disabled={loggingOut}
-                  onClick={() => {
-                    void handleLogout()
-                  }}
-                >
-                  {loggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
-                </button>
+                <div className="user-menu" ref={userMenuRef}>
+                  <button
+                    type="button"
+                    className={`user-menu-trigger ${isUserMenuOpen ? 'is-open' : ''}`}
+                    aria-haspopup="menu"
+                    aria-expanded={isUserMenuOpen}
+                    aria-controls="header-user-menu"
+                    onClick={() => setUserMenuOpen(open => !open)}
+                  >
+                    <span className="user-menu-greeting">Xin chào, {userDisplayName}!</span>
+                    <span
+                      className="user-avatar"
+                      aria-hidden="true"
+                      style={
+                        userProfile.avatarDataUrl
+                          ? undefined
+                          : { background: avatarPreset.background, color: avatarPreset.color }
+                      }
+                    >
+                      {userProfile.avatarDataUrl ? (
+                        <img src={userProfile.avatarDataUrl} alt="" />
+                      ) : (
+                        <span>{userInitials}</span>
+                      )}
+                    </span>
+                    <svg
+                      className="user-menu-chevron"
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
+
+                  {isUserMenuOpen && (
+                    <div
+                      id="header-user-menu"
+                      className="user-menu-dropdown"
+                      role="menu"
+                      aria-label="Menu tài khoản"
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="user-menu-item"
+                        onClick={() => {
+                          setUserMenuOpen(false)
+                          setMobileMenuOpen(false)
+                          navigation.navigate('profile')
+                        }}
+                      >
+                        <JourneyIcon name="user" />
+                        <span>Trang cá nhân</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="user-menu-item is-danger"
+                        disabled={loggingOut}
+                        onClick={() => {
+                          setUserMenuOpen(false)
+                          void handleLogout()
+                        }}
+                      >
+                        <JourneyIcon name="logout" />
+                        <span>{loggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
               ) : (
                 <button
                   type="button"
@@ -468,6 +523,8 @@ function AppShell() {
             onSubmit={handleSubmitSearch}
             onRetry={() => journey.retry('catalogue')}
             onOpenGuide={openGuide}
+            isAuthenticated={Boolean(session.user)}
+            preferredBoardingStop={userProfile.preferredBoardingStop}
           />
         )}
         {effectiveRoute === 'results' && journey.submittedCriteria && (
@@ -568,6 +625,17 @@ function AppShell() {
             onSelectTrip={handleSelectTrip}
             onOpenManualSearch={() => navigateJourney('home')}
           />
+        )}
+        {effectiveRoute === 'profile' && (
+          <RouteGuard returnToRoute="profile" title="Đăng nhập để xem trang cá nhân">
+            <UserProfilePage
+              key={session.user?.accountId ?? 'anon'}
+              stops={journey.catalogue.data ?? []}
+              onSelectPreferredStop={stopId =>
+                journey.setDraftCriteria({ ...journey.draftCriteria, fromStopId: stopId })
+              }
+            />
+          </RouteGuard>
         )}
       </main>
 
@@ -701,6 +769,10 @@ function AppShell() {
               <li>
                 <span className="modal-bullet" aria-hidden="true"><JourneyIcon name="check" /></span>
                 <span>Chọn điểm đón, điểm trả và ngày lên xe phù hợp với nhu cầu của bạn.</span>
+              </li>
+               <li>
+                <span className="modal-bullet" aria-hidden="true"><JourneyIcon name="check" /></span>
+                <span>Bạn có thể chọn điểm đón quen thuộc bằng cách vào <strong>Trang cá nhân → Tùy chọn & Thông báo → Điểm xuất phát quen thuộc.</strong></span>
               </li>
               <li>
                 <span className="modal-bullet" aria-hidden="true"><JourneyIcon name="check" /></span>

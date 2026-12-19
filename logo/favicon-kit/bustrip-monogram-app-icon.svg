@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><title>BusTrip</title><rect width="256" height="256" rx="57.6" fill="#063D78"/><g transform="translate(48.64 48.64) scale(0.62)" fill="none">
+  
+  <rect width="256" height="256" rx="56" fill="#ffffff" />
+  <path
+    fill="#ffffff"
+    fill-rule="evenodd"
+    d="M72 44H142C171 44 188 60 188 85C188 103 178 116 162 122C182 128 196 144 196 167C196 196 176 212 144 212H72C65.4 212 60 206.6 60 200V56C60 49.4 65.4 44 72 44ZM98 76V110H136C148 110 155 103 155 93C155 83 148 76 136 76H98ZM98 140V180H141C154 180 162 172 162 160C162 148 154 140 141 140H98Z"
+  />
+</g></svg>

@@ -17,6 +17,7 @@ export type AppRoute =
   | 'admin-routes'
   | 'admin-bookings'
   | 'ai-assistant'
+  | 'profile'
 
 export type RouteMeta = {
   id: AppRoute
@@ -148,6 +149,13 @@ export const APP_ROUTES: Record<AppRoute, RouteMeta> = {
     label: 'Trợ lý AI',
     access: 'public',
     ownerNote: 'P11/P12 — Chủ UC AI nối gợi ý chuyến & hỏi đáp FAQ',
+  },
+  profile: {
+    id: 'profile',
+    hash: '#profile',
+    label: 'Trang cá nhân',
+    access: 'authenticated',
+    ownerNote: 'Hồ sơ cá nhân, ảnh đại diện & tùy chọn tài khoản người dùng',
   },
 }
 
