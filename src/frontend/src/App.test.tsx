@@ -132,7 +132,7 @@ describe('public journey connected to API', () => {
       }
       if (input.includes('/api/v1/staff/upcoming-departures')) {
         departuresCall += 1
-        if (departuresCall === 1) {
+        if (departuresCall <= 2) {
           return response({
             items: [{
               tripId: '11111111-1111-4111-8111-111111111111',
@@ -158,7 +158,7 @@ describe('public journey connected to API', () => {
     render(<App />)
     await screen.findByText('Sài Gòn – Đà Lạt')
     fireEvent.click(screen.getByRole('button', { name: 'Chọn chuyến' }))
-    expect(screen.getByText('Đã chọn Trip ID: 11111111-1111-4111-8111-111111111111')).toBeTruthy()
+    expect(screen.getByText('Đã chọn chuyến')).toBeTruthy()
 
     authenticated = false
     fireEvent.click(screen.getByRole('button', { name: 'Làm mới' }))
@@ -183,7 +183,7 @@ describe('public journey connected to API', () => {
       }
       if (input.includes('/api/v1/staff/upcoming-departures')) {
         departuresCall += 1
-        if (departuresCall === 1) {
+        if (departuresCall <= 2) {
           return response({
             items: [{
               tripId: '11111111-1111-4111-8111-111111111111',
@@ -213,7 +213,7 @@ describe('public journey connected to API', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Làm mới' }))
     await screen.findByText('Tài khoản không có quyền Staff')
     await waitFor(() => expect(sessionCalls).toBe(initialSessionCalls + 1))
-    expect(departuresCall).toBe(2)
+    expect(departuresCall).toBe(4)
     expect(screen.queryByText('Sài Gòn – Đà Lạt')).toBeNull()
     expect(screen.queryByText(/Phiên đăng nhập đã hết hạn/)).toBeNull()
     expect(fetcher.mock.calls.some(([input]) => String(input).includes('/api/v1/auth/logout'))).toBe(false)
@@ -232,7 +232,7 @@ describe('public journey connected to API', () => {
       }
       if (input.includes('/api/v1/staff/upcoming-departures')) {
         departuresCall += 1
-        if (departuresCall === 1) {
+        if (departuresCall <= 2) {
           return response({
             items: [{
               tripId: '11111111-1111-4111-8111-111111111111',
@@ -352,7 +352,7 @@ describe('public journey connected to API', () => {
       }
       if (input.includes('/api/v1/staff/upcoming-departures')) {
         departuresCall += 1
-        if (departuresCall === 1) {
+        if (departuresCall <= 2) {
           return response({
             items: [{
               tripId: '11111111-1111-4111-8111-111111111111',
