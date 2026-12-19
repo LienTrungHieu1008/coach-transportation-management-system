@@ -686,6 +686,17 @@
   font-variant-numeric: tabular-nums;
 }
 
+.search-fields .stop-filter-hint {
+  color: var(--color-on-dark-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.search-fields .field .stop-filter-input {
+  min-height: 44px;
+  padding-block: 8px;
+}
+
 .search-actions-row {
   display: flex;
   align-items: center;
@@ -3667,5 +3678,34 @@ button.sk-nav-link {
 @media (max-width: 1180px) {
   .role-label {
     display: none;
+  }
+}
+
+.tourism-demo-banner {
+  margin: 0;
+  padding: 0.5rem 1rem;
+  text-align: center;
+  color: #713f12;
+  background: #fef3c7;
+  font-weight: 600;
+}
+
+.main-home:has(> .tourism-demo-banner) {
+  padding-top: calc(var(--nav-offset) + 20px);
+}
+
+.main-home > .tourism-demo-banner + .sk-hero {
+  padding-top: 18px;
+}
+
+@media (max-width: 960px) {
+  .main-home > .tourism-demo-banner + .sk-hero {
+    padding-top: 28px;
+  }
+}
+
+@media (max-width: 640px) {
+  .main-home > .tourism-demo-banner + .sk-hero {
+    padding-top: 20px;
   }
 }

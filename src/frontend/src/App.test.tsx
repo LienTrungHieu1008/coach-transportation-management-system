@@ -35,6 +35,29 @@ async function openDetails() {
   await screen.findByRole('heading', { name: 'Các điểm dừng theo thứ tự' })
 }
 describe('public journey connected to API', () => {
+  it.each(['Đà Lạt', 'Da Lat', 'La Gi', 'Lagi'])('filters the real destination by %s and searches by UUID', async query => {
+    const name = query === 'Đà Lạt' || query === 'Da Lat' ? 'Đà Lạt - Bến xe Liên tỉnh' : 'La Gi - Bến xe La Gi'
+    const base = fetcher.getMockImplementation()!
+    fetcher.mockImplementation(async (input: string) => input.endsWith('/api/v1/stops')
+      ? response({ items: [{ ...stops[0], name: 'TP.HCM - Bến xe Miền Đông' }, { ...stops[1], name }, stops[2]], serverTime: details.serverTime })
+      : base(input))
+    render(<App />)
+    const destination = screen.getByLabelText('Điểm trả')
+    await within(destination).findByRole('option', { name })
+    fireEvent.change(screen.getByLabelText('Lọc điểm trả'), { target: { value: query } })
+    expect(within(destination).queryByRole('option', { name: stops[2].name })).toBeNull()
+    fireEvent.change(destination, { target: { value: stops[1].id } })
+    fireEvent.change(screen.getByLabelText('Điểm đón'), { target: { value: stops[0].id } })
+    fireEvent.change(screen.getByLabelText('Ngày lên xe'), { target: { value: '2026-11-20' } })
+    fireEvent.submit(destination.closest('form')!)
+    await screen.findByRole('button', { name: /Xem chi tiết/ })
+    const request = fetcher.mock.calls.find(([url]) => String(url).includes('/api/v1/trips?'))
+    expect(new URL(String(request?.[0]), 'http://localhost').searchParams.get('toStopId')).toBe(stops[1].id)
+    fireEvent.click(screen.getByRole('button', { name: /Xem chi tiết/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Xem tình trạng ghế/ }))
+    await screen.findByLabelText('Ghế A2: Không khả dụng')
+  })
+
   it.each(['/administrator', '/administration'])('keeps %s on the public journey', async path => {
     window.history.replaceState(null, '', path)
     render(<App />)

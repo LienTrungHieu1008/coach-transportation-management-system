@@ -247,6 +247,15 @@ function Loading({ text }: { text: string }) {
   )
 }
 
+function stopSearchKey(value: string) {
+  return value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]/g, '')
+}
+
+function matchingStops(stops: StopOption[], query: string, selectedId: string) {
+  const key = stopSearchKey(query)
+  return stops.filter(stop => stop.id === selectedId || stopSearchKey(stop.name).includes(key))
+}
+
 export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, onOpenGuide }: {
   criteria: SearchCriteria
   setCriteria: (criteria: SearchCriteria) => void
@@ -256,6 +265,8 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
   onOpenGuide?: () => void
 }) {
   const [message, setMessage] = useState('')
+  const [fromQuery, setFromQuery] = useState('')
+  const [toQuery, setToQuery] = useState('')
   const [openFaqIndex, setOpenFaqIndex] = useState<number>(0)
   const minDate = vietnamDate()
 
@@ -278,11 +289,15 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
   }
 
   function resetCriteria() {
+    setFromQuery('')
+    setToQuery('')
     setCriteria({ fromStopId: '', toStopId: '', boardingDate: minDate })
     setMessage('')
   }
 
   function swapStops() {
+    setFromQuery(toQuery)
+    setToQuery(fromQuery)
     setCriteria({
       ...criteria,
       fromStopId: criteria.toStopId,
@@ -299,6 +314,7 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
   }
 
   function selectStopAsOrigin(stopId: string) {
+    setFromQuery('')
     setCriteria({
       ...criteria,
       fromStopId: stopId,
@@ -329,6 +345,8 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
                     <JourneyIcon name="bus" className="field-label-icon" />
                     Điểm đón
                   </label>
+                  <span id="from-stop-hint" className="stop-filter-hint">Gõ để lọc, rồi chọn bến</span>
+                  <input type="search" className="stop-filter-input" aria-label="Lọc điểm đón" aria-describedby="from-stop-hint" placeholder="Nhập tên bến..." value={fromQuery} onChange={e => { setFromQuery(e.target.value); setCriteria({ ...criteria, fromStopId: '' }) }} />
                   <div className="select-wrap">
                     <select
                       id="from-stop"
@@ -337,7 +355,7 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
                       disabled={catalogue.loading}
                     >
                       <option value="">Chọn điểm đón</option>
-                      {stops.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                      {matchingStops(stops, fromQuery, criteria.fromStopId).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                     </select>
                   </div>
                 </div>
@@ -360,6 +378,8 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
                     <JourneyIcon name="pin" className="field-label-icon" />
                     Điểm trả
                   </label>
+                  <span id="to-stop-hint" className="stop-filter-hint">Gõ để lọc, rồi chọn bến</span>
+                  <input type="search" className="stop-filter-input" aria-label="Lọc điểm trả" aria-describedby="to-stop-hint" placeholder="Nhập tên bến..." value={toQuery} onChange={e => { setToQuery(e.target.value); setCriteria({ ...criteria, toStopId: '' }) }} />
                   <div className="select-wrap">
                     <select
                       id="to-stop"
@@ -368,7 +388,7 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
                       disabled={catalogue.loading}
                     >
                       <option value="">Chọn điểm trả</option>
-                      {stops.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                      {matchingStops(stops, toQuery, criteria.toStopId).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                     </select>
                   </div>
                 </div>
