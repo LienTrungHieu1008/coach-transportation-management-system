@@ -53,12 +53,16 @@ public class BookingHistoryService {
     public record Page(List<Summary> items, int page, int size, long totalItems, Instant serverTime) {}
 
     public Page list(BookingQueryPort.Requester requester, int page, int size) {
+        return list(requester, page, size, "");
+    }
+
+    public Page list(BookingQueryPort.Requester requester, int page, int size, String status) {
         UUID account = passenger(requester);
         if (page < 0 || size < 1 || size > 100) throw new BookingReadException("INVALID_REQUEST");
         return read(() -> {
             Instant asOf = now();
-            long count = bookings.historyCount(account);
-            var rows = bookings.history(account, page, size);
+            long count = bookings.historyCount(account, status, asOf);
+            var rows = bookings.history(account, page, size, status, asOf);
             var details = details(rows, asOf);
             return new Page(details.stream().map(Detail::booking).toList(), page, size, count, asOf);
         });

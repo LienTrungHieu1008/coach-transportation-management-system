@@ -38,7 +38,7 @@ function mockRegistration(result: Response) {
 
 async function submitRegistration() {
   render(<App />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Đăng ký tài khoản' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Đăng kí' }))
   fireEvent.change(screen.getByLabelText('Họ và tên'), { target: { value: registration.fullName } })
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: registration.email } })
   fireEvent.change(screen.getByLabelText('Số điện thoại'), { target: { value: registration.phone } })
@@ -55,7 +55,7 @@ it('uses guest CSRF and goes to login after creating a Passenger account', async
   mockRegistration(new Response(null, { status: 201 }))
   await submitRegistration()
 
-  await screen.findByRole('heading', { name: 'Đăng nhập tài khoản' })
+  await screen.findByRole('heading', { name: 'Đăng nhập vào BusTrip' })
   expect(screen.getByText('Đăng ký thành công. Bạn có thể đăng nhập.')).toBeTruthy()
   expect(window.location.hash).toBe('#login')
   const request = fetcher.mock.calls.find(([path]) => path === '/api/v1/auth/register')?.[1]
@@ -100,8 +100,8 @@ it.each([
 it('does not return to registration when using header login', async () => {
   mockRegistration(new Response(null, { status: 201 }))
   render(<App />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Đăng ký tài khoản' }))
-  fireEvent.click(screen.getByRole('button', { name: /^Đăng nhập$/ }))
-  await screen.findByRole('heading', { name: 'Đăng nhập tài khoản' })
+  fireEvent.click(await screen.findByRole('button', { name: 'Đăng kí' }))
+  fireEvent.click(screen.getAllByRole('button', { name: /^Đăng nhập$/ })[0])
+  await screen.findByRole('heading', { name: 'Đăng nhập vào BusTrip' })
   expect(screen.queryByText(/Sau khi đăng nhập, bạn sẽ quay lại/)).toBeNull()
 })

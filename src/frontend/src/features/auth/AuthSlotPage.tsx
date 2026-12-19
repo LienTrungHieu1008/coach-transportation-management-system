@@ -4,6 +4,8 @@ import { useNavigation } from '../../shared/navigation/navigationContext'
 import { APP_ROUTES } from '../../shared/navigation/navigationTypes'
 import { useSession } from '../../shared/session/sessionContext'
 import { formatRoleLabel } from '../../shared/session/sessionTypes'
+import { JourneyIcon } from '../journey/JourneyIcon'
+import { AuthBrandPane } from './AuthBrandPane'
 
 type AuthSlotPageProps = {
   onLogoutSuccess?: () => void
@@ -14,6 +16,7 @@ export function AuthSlotPage({ onLogoutSuccess }: AuthSlotPageProps = {}) {
   const navigation = useNavigation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
@@ -76,7 +79,7 @@ export function AuthSlotPage({ onLogoutSuccess }: AuthSlotPageProps = {}) {
 
   if (session.user) {
     return (
-      <section className="page-section">
+      <section className="page-section auth-page-section wrap">
         <div className="panel handoff-card">
           <span className="section-kicker">PHIÊN ĐĂNG NHẬP HIỆN TẠI</span>
           <h1>Xin chào, {session.user.fullName}</h1>
@@ -114,58 +117,92 @@ export function AuthSlotPage({ onLogoutSuccess }: AuthSlotPageProps = {}) {
   }
 
   return (
-    <section className="page-section">
-      <button type="button" className="back-link" onClick={() => navigation.navigate('home')}>
-        ← Quay lại tìm chuyến
-      </button>
-      <div className="panel handoff-card">
-        <span className="section-kicker">ĐĂNG NHẬP · P02</span>
-        <h1>Đăng nhập tài khoản</h1>
-        {navigation.returnTo && navigation.returnTo !== 'register' && navigation.returnTo !== 'login' && (
-          <p className="state-message" role="status">
-            Sau khi đăng nhập, bạn sẽ quay lại màn hình <b>{APP_ROUTES[navigation.returnTo].label}</b>.
-          </p>
-        )}
-        <form className="handoff-form" onSubmit={handleSubmit}>
-          <div className="field">
-            <label htmlFor="auth-email">Email</label>
-            <input
-              id="auth-email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={e => setEmail(e.target.value)}
-              disabled={submitting}
-              placeholder="passenger@example.com"
-            />
+    <section className="page-section auth-page-section wrap">
+      <div className="auth-split-card">
+        <AuthBrandPane />
+        <div className="auth-form-pane">
+          <div className="auth-form-inner">
+            <div className="auth-form-header">
+              <h1>Đăng nhập vào BusTrip</h1>
+              <span className="auth-logo-badge" aria-hidden="true">
+                <JourneyIcon name="bus" />
+              </span>
+            </div>
+            {navigation.returnTo &&
+              navigation.returnTo !== 'home' &&
+              navigation.returnTo !== 'login' &&
+              navigation.returnTo !== 'register' && (
+                <p className="state-message" role="status">
+                  Sau khi đăng nhập, bạn sẽ quay lại màn hình{' '}
+                  <b>{APP_ROUTES[navigation.returnTo].label}</b>.
+                </p>
+              )}
+            <form className="auth-form" onSubmit={handleSubmit}>
+              <div className="field auth-field">
+                <label htmlFor="auth-email">Email</label>
+                <input
+                  id="auth-email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  disabled={submitting}
+                  placeholder="Ví dụ: passenger@gmail.com"
+                />
+              </div>
+              <div className="field auth-field">
+                <label htmlFor="auth-password">Mật khẩu</label>
+                <div className="auth-password-wrap">
+                  <input
+                    id="auth-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    disabled={submitting}
+                    placeholder="Nhập mật khẩu"
+                  />
+                  <button
+                    type="button"
+                    className="auth-password-toggle"
+                    onClick={() => setShowPassword(current => !current)}
+                    aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                    aria-pressed={showPassword}
+                    disabled={submitting}
+                  >
+                    <JourneyIcon name={showPassword ? 'eyeOff' : 'eye'} />
+                  </button>
+                </div>
+              </div>
+              {errorMessage && (
+                <p className="form-notice auth-form-notice" role="alert">
+                  {errorMessage}
+                </p>
+              )}
+              <button type="submit" className="auth-submit-btn" disabled={submitting}>
+                {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
+              </button>
+            </form>
+            <div className="auth-switch-divider">
+              <p className="auth-switch-row">
+                <span>Chưa có tài khoản?</span>
+                <button
+                  type="button"
+                  className="auth-inline-btn"
+                  disabled={submitting}
+                  onClick={() => navigation.navigate('register')}
+                >
+                  Đăng kí
+                </button>
+              </p>
+            </div>
           </div>
-          <div className="field">
-            <label htmlFor="auth-password">Mật khẩu</label>
-            <input
-              id="auth-password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              disabled={submitting}
-              placeholder="Nhập mật khẩu"
-            />
-          </div>
-          {errorMessage && (
-            <p className="form-notice" role="alert">
-              {errorMessage}
-            </p>
-          )}
-          <div className="error-actions">
-            <button type="submit" className="primary-button" disabled={submitting}>
-              {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
-            </button>
-          </div>
-        </form>
-        <button type="button" className="back-link" onClick={() => navigation.navigate('register')}>
-          Đăng ký tài khoản
-        </button>
+        </div>
       </div>
+      <button type="button" className="back-link auth-back-link" onClick={() => navigation.navigate('home')}>
+        <JourneyIcon name="arrowLeft" className="btn-arrow-left" />
+        <span>Quay lại tìm chuyến</span>
+      </button>
     </section>
   )
 }

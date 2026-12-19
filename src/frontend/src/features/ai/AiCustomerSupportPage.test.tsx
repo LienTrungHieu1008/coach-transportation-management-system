@@ -113,7 +113,7 @@ describe('AiCustomerSupportPage (UC-P12)', () => {
 
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('Cần đăng nhập để xem đặt chỗ cá nhân')
-    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập ngay (UC-P02)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập ngay' }))
     expect(screen.getByTestId('route-inspector').textContent).toBe('login|ai-assistant')
   })
 

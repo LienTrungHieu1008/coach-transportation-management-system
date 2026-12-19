@@ -32,15 +32,27 @@ public class BookingRepository {
     public record HistorySeat(UUID bookingId, UUID seatId, String label, String travellerName, long fareAmountVnd,
             String ticketCode, String ticketStatus, Instant issuedAt, Instant checkedInAt) {}
 
-    public long historyCount(UUID passenger) {
-        return jdbc.queryForObject("select count(*) from booking where passenger_account_id=?", Long.class, passenger);
+    private static final String HISTORY_FILTER = """
+            passenger_account_id = ? and case ?::text
+                when '' then true
+                when 'Pending' then status = 'Pending' and expires_at > ?
+                when 'Confirmed' then status = 'Confirmed'
+                when 'Closed' then status in ('Cancelled', 'Expired') or (status = 'Pending' and expires_at <= ?)
+                else false
+            end
+            """;
+
+    public long historyCount(UUID passenger, String status, Instant asOf) {
+        var cutoff = asOf.atOffset(java.time.ZoneOffset.UTC);
+        return jdbc.queryForObject("select count(*) from booking where " + HISTORY_FILTER,
+                Long.class, passenger, status, cutoff, cutoff);
     }
 
-    public List<HistoryBooking> history(UUID passenger, int page, int size) {
-        return jdbc.query("""
-                select * from booking where passenger_account_id=?
-                order by hold_created_at desc, booking_id desc limit ? offset ?
-                """, (r,n) -> historyRow(r), passenger, size, (long) page * size);
+    public List<HistoryBooking> history(UUID passenger, int page, int size, String status, Instant asOf) {
+        var cutoff = asOf.atOffset(java.time.ZoneOffset.UTC);
+        return jdbc.query("select * from booking where " + HISTORY_FILTER
+                + " order by hold_created_at desc, booking_id desc limit ? offset ?",
+                (r,n) -> historyRow(r), passenger, status, cutoff, cutoff, size, (long) page * size);
     }
 
     public HistoryBooking owned(UUID passenger, UUID id) {

@@ -350,13 +350,14 @@ describe('public journey connected to API', () => {
     render(<App />)
     await waitFor(() => expect(resolveStale401).toBeDefined())
 
+    fireEvent.click(await screen.findByRole('button', { name: 'Tài khoản' }))
     fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }))
     await screen.findByText(/Bạn đã đăng xuất khỏi hệ thống/)
 
     fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }))
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'staff2@example.com' } })
     fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'secret123' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }))
+    fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Đăng nhập' }))
     await screen.findByText(/Staff Two/)
 
     resolveStale401?.(response({ code: 'UNAUTHENTICATED', message: 'Old session expired', fieldErrors: [] }, 401))

@@ -1,4 +1,4 @@
-import { useCallback, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import type { SearchCriteria, SeatAvailability, StopOption, TripDetails, TripSearchItem, TripSearchPage } from '../../shared/api/journeyTypes'
 import { MAX_BOOKING_SEATS, type SelectedSeatDraft } from '../../shared/booking/bookingHandoffTypes'
 import { JourneyIcon } from './JourneyIcon'
@@ -31,69 +31,101 @@ function ViewfinderTitle({ label, variant = 'dark' }: { label: string; variant?:
 
 const featuredRoutes = [
   {
-    code: '01 · Hà Giang',
-    title: 'Đèo Mã Pí Lèng',
-    image: '/images/skilens-route-mapileng.jpg',
-    alt: 'Xe khách vượt đèo Mã Pí Lèng hùng vĩ nhìn xuống hẻm vực sông Nho Quế xanh ngọc',
-  },
-  {
-    code: '02 · Lào Cai – Lai Châu',
-    title: 'Đèo Ô Quy Hồ',
-    image: '/images/skilens-route-oquyho.jpg',
-    alt: 'Xe khách di chuyển qua đèo Ô Quy Hồ uốn lượn giữa biển mây núi non Tây Bắc',
-  },
-  {
-    code: '03 · Huế – Đà Nẵng',
-    title: 'Đèo Hải Vân',
-    image: '/images/skilens-coastal-route.jpg',
-    alt: 'Xe khách hiện đại di chuyển trên cung đường đèo ven biển nhìn ra đại dương xanh',
-  },
-  {
-    code: '04 · Đà Lạt',
-    title: 'Đèo Prenn',
+    code: '01 · TP.HCM → Đà Lạt (qua Bảo Lộc)',
+    title: 'Đèo Bảo Lộc – Cao Nguyên Đà Lạt',
     image: '/images/skilens-mountain-pass.jpg',
-    alt: 'Xe khách chạy qua cung đường đèo cao nguyên giữa rừng thông buổi sáng',
+    alt: 'Xe khách chạy qua cung đường đèo cao nguyên giữa rừng thông buổi sáng hướng về Đà Lạt',
+    description:
+      'Rời phố thị náo nhiệt, tuyến xe đưa bạn men theo những triền đồi chè xanh mướt ở Bảo Lộc trước khi uốn lượn qua rừng thông mờ sương dẫn lên cao nguyên Đà Lạt lộng gió.',
+    highlights: [
+      'Đi qua đèo Bảo Lộc và thung lũng chè, cà phê xanh mát quanh năm',
+      'Khí hậu dịu dần theo độ cao, dễ dàng ngắm sương sớm và rừng thông',
+      'Tuyến trọng điểm từ TP.HCM với nhiều khung giờ khởi hành linh hoạt',
+    ],
   },
   {
-    code: '05 · Ninh Thuận',
-    title: 'Vịnh Vĩnh Hy',
+    code: '02 · TP.HCM → Vĩnh Hy (qua Phan Rang)',
+    title: 'Phan Rang – Vịnh Vĩnh Hy',
     image: '/images/skilens-route-vinhhy.jpg',
     alt: 'Xe khách chạy dọc cung đường ven biển vịnh Vĩnh Hy với vách đá và làn nước xanh ngọc',
+    description:
+      'Hành trình trải dài từ miền duyên hải nắng gió qua Phan Rang rồi mở ra khung cảnh vịnh Vĩnh Hy ngoạn mục, nơi vách đá dựng đứng ôm trọn làn nước xanh ngọc.',
+    highlights: [
+      'Cung đường ven biển nổi bật nối Phan Rang đến vườn quốc gia Núi Chúa',
+      'Ngắm trọn vịnh Vĩnh Hy, bãi cát trắng và những vườn nho Ninh Thuận',
+      'Lộ trình thông thoáng, lý tưởng cho chuyến nghỉ dưỡng cuối tuần',
+    ],
+  },
+  {
+    code: '03 · Đà Nẵng → Huế',
+    title: 'Cung Đường Biển Đà Nẵng – Huế',
+    image: '/images/skilens-coastal-route.jpg',
+    alt: 'Xe khách hiện đại di chuyển trên cung đường đèo ven biển nhìn ra đại dương xanh giữa Đà Nẵng và Huế',
+    description:
+      'Một bên là sườn núi Trường Sơn xanh thẳm, một bên là vịnh biển Lăng Cô lấp lánh dưới ánh nắng — cung đường nối Đà Nẵng và cố đô Huế luôn mang lại cảm giác thư thái khó quên.',
+    highlights: [
+      'Đi qua đèo ven biển nổi tiếng với tầm nhìn bao quát vịnh Lăng Cô',
+      'Kết nối nhanh hai trung tâm du lịch và di sản hàng đầu miền Trung',
+      'Thời gian di chuyển gọn nhẹ, cảnh sắc chuyển đổi từ biển đến đầm phá',
+    ],
+  },
+  {
+    code: '04 · Cần Thơ → Châu Đốc (qua Long Xuyên)',
+    title: 'Đồng Bằng Cần Thơ – Long Xuyên – Châu Đốc',
+    image: '/images/skilens-sunset-cta.jpg',
+    alt: 'Xe khách di chuyển êm ái trên cung đường miền quê rộng thoáng lúc chiều vàng hướng về Châu Đốc',
+    description:
+      'Cung đường miền Tây hiền hòa men theo những cánh đồng lúa trải dài tít tắp, hàng cây soi bóng kênh rạch và nhịp sống bình yên qua Long Xuyên hướng về Châu Đốc.',
+    highlights: [
+      'Cảnh sắc đường quê, đồng ruộng bao la và kênh rạch đặc trưng miền Tây',
+      'Đi qua trung tâm Long Xuyên thuận tiện trung chuyển và dừng chân',
+      'Tuyến đường êm thoáng, phù hợp cả công tác lẫn du lịch, hành hương',
+    ],
+  },
+  {
+    code: '05 · TP.HCM → Vũng Tàu',
+    title: 'Đại Lộ Đô Thị Hướng Biển Vũng Tàu',
+    image: '/images/skilens-route-vungtau.jpg',
+    alt: 'Xe khách hiện đại lăn bánh trên đại lộ ven biển rợp bóng dừa tại thành phố biển Vũng Tàu',
+    description:
+      'Khởi hành qua những tuyến đại lộ hiện đại rời TP.HCM, chuyến xe nhanh chóng đưa bạn chạm tới phố biển Vũng Tàu tràn ngập nắng vàng, hàng dừa xanh và làn gió đại dương tươi mát.',
+    highlights: [
+      'Cung đường phố và trục hướng biển hiện đại, thời gian di chuyển ngắn',
+      'Dễ dàng tiếp cận Bãi Sau, Bãi Trước và trục đường biển rợp bóng cây',
+      'Tần suất chuyến dày, thuận tiện đi về trong ngày hoặc nghỉ cuối tuần',
+    ],
   },
 ]
 
 const servicePackages = [
   {
-    name: 'Điểm Đón & Trả Chuẩn Xác',
-    tag: 'Bước 01',
+    name: 'Điểm Đón & Trả Chính Xác',
     image: '/images/skilens-station.jpg',
     alt: 'Bến xe khách hiện đại và khu vực đón trả khách',
     points: [
-      'Danh mục điểm phục vụ hiện hành đồng bộ trực tiếp',
+      'Danh mục điểm phục vụ hiện hành đồng bộ trực tiếp và liên tục',
       'Xác thực hợp lệ thứ tự điểm đón và điểm trả',
-      'Đổi chiều tuyến đường nhanh chỉ với một chạm',
+      'Thực hiện chọn điểm đón & điểm trả chỉ với vài click chuột',
     ],
   },
   {
     name: 'Lộ Trình Dừng & Giá Chặng',
-    tag: 'Bước 02',
     image: '/images/skilens-coastal-route.jpg',
     alt: 'Cung đường ven biển với xe khách di chuyển',
     points: [
-      'Hiển thị rõ toàn bộ các điểm dừng theo thứ tự',
-      'Mốc giờ đến, giờ rời và đóng bán chuẩn Việt Nam (UTC+7)',
-      'Giá niêm yết của từng chặng do hệ thống xác minh',
+      'Hiển thị chi tiết toàn bộ các điểm dừng theo thứ tự',
+      'Mốc giờ đến, giờ rời và đóng bán chuẩn theo giờ Việt Nam (UTC+7)',
+      'Giá niêm yết của từng chặng do hệ thống xác minh, đảm bảo tính minh bạch',
     ],
   },
   {
     name: 'Sơ Đồ Ghế Thời Gian Thực',
-    tag: 'Bước 03',
     image: '/images/skilens-bus-interior.jpg',
     alt: 'Khoang ghế xe khách hiện đại nhìn qua cửa sổ toàn cảnh',
     points: [
-      'Phân tách rõ từng tầng, vị trí đầu xe và cuối xe',
-      'Trạng thái còn trống, không khả dụng và chưa xác minh dễ đọc',
-      'Xem sơ đồ ghế chưa tạo giữ chỗ; ghế chỉ được giữ khi xác nhận bước giữ ghế',
+      'Hiển thị chi tiết từng tầng xe, vị trí đầu xe và cuối xe',
+      'Hiển thị trạng thái còn trống, không khả dụng và chưa xác minh',
+      'Có thể xem sơ đồ ghế chưa tạo giữ chỗ. Ghế chỉ được giữ khi xác nhận bước giữ ghế',
     ],
   },
 ]
@@ -102,25 +134,25 @@ const passengerTestimonials = [
   {
     quote: 'Giao diện tra cứu cực kỳ trực quan. Mình dễ dàng xem chính xác giờ đón tại trạm, giá theo từng chặng và sơ đồ ghế tầng dưới trước khi ra bến.',
     author: 'Minh Khôi',
-    route: 'Tuyến Cao Nguyên · Hành khách thường xuyên',
+    rating: 5,
     image: '/images/skilens-mountain-pass.jpg',
   },
   {
     quote: 'Điểm mình thích nhất là mọi mốc giờ khởi hành và đóng bán đều hiển thị rõ theo giờ Việt Nam, không còn lo nhầm lẫn giữa các điểm dừng dọc tuyến.',
     author: 'Lan Anh',
-    route: 'Tuyến Duyên Hải · Du lịch cuối tuần',
+    rating: 5,
     image: '/images/skilens-coastal-route.jpg',
   },
   {
     quote: 'Chỉ mất vài giây để chọn điểm đón, điểm trả và xem ngay danh sách chuyến phù hợp. Sơ đồ ghế hiển thị rất rõ đâu là ghế trống và ghế đã hết.',
     author: 'Hoàng Nam',
-    route: 'Tuyến Liên Tỉnh · Công tác định kỳ',
+    rating: 4,
     image: '/images/skilens-station.jpg',
   },
   {
-    quote: 'Trải nghiệm mượt trên cả điện thoại lẫn máy tính. Khi thay đổi điểm đón hoặc đổi chiều hành trình, danh sách chuyến cập nhật minh bạch và chính xác.',
+    quote: 'Trải nghiệm mượt mà, tiện lợi. Khi thay đổi điểm đón hoặc đổi chiều hành trình, danh sách chuyến cập nhật minh bạch và chính xác. Tui yêu BusTrip.',
     author: 'Thảo Vy',
-    route: 'Tuyến Đêm · Khám phá cảnh đẹp',
+    rating: 5,
     image: '/images/skilens-sunset-cta.jpg',
   },
 ]
@@ -268,7 +300,35 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
   const [fromQuery, setFromQuery] = useState('')
   const [toQuery, setToQuery] = useState('')
   const [openFaqIndex, setOpenFaqIndex] = useState<number>(0)
+  const [activeRouteIndex, setActiveRouteIndex] = useState(0)
+  const [faqQuestion, setFaqQuestion] = useState('')
+  const [faqFeedback, setFaqFeedback] = useState<'idle' | 'error' | 'sent'>('idle')
   const minDate = vietnamDate()
+
+  function submitFaqQuestion(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!faqQuestion.trim()) {
+      setFaqFeedback('error')
+      return
+    }
+    setFaqQuestion('')
+    setFaqFeedback('sent')
+  }
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setActiveRouteIndex(prev => (prev + 1) % featuredRoutes.length)
+    }, 5000)
+    return () => window.clearTimeout(timer)
+  }, [activeRouteIndex])
+
+  function showPrevRoute() {
+    setActiveRouteIndex(prev => (prev - 1 + featuredRoutes.length) % featuredRoutes.length)
+  }
+
+  function showNextRoute() {
+    setActiveRouteIndex(prev => (prev + 1) % featuredRoutes.length)
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -311,17 +371,6 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
     section?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     const input = document.getElementById('from-stop')
     input?.focus()
-  }
-
-  function selectStopAsOrigin(stopId: string) {
-    setFromQuery('')
-    setCriteria({
-      ...criteria,
-      fromStopId: stopId,
-      toStopId: criteria.toStopId === stopId ? '' : criteria.toStopId,
-    })
-    setMessage('')
-    focusSearchForm()
   }
 
   const stops = catalogue.data ?? []
@@ -498,6 +547,7 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
         <div className="wrap sk-about-container">
           <div className="sk-about-header">
             <ViewfinderTitle label="giới thiệu" variant="dark" />
+            <h2>BusTrip Có Gì?</h2>
           </div>
 
           <div className="sk-about-grid">
@@ -558,61 +608,86 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
             <ViewfinderTitle label="tuyến & điểm phục vụ" variant="light" />
             <h2>Những Cung Đường Nổi Bật</h2>
             <p className="sk-work-sub">
-              Khám phá hình ảnh thực tế của những cung đường đẹp trải dài khắp Việt Nam — chọn nhanh điểm phục vụ để bắt đầu tra cứu.
+              Khám phá hình ảnh thực tế của những cung đường đẹp trải dài khắp Việt Nam.
             </p>
           </div>
 
-          {stops.length > 0 && (
-            <div className="sk-stops-strip" aria-label="Danh mục điểm phục vụ hiện hành">
-              <span className="sk-stops-strip-label tabular-value">
-                <span className="volt-dot" aria-hidden="true" />
-                {stops.length} điểm phục vụ hiện hành:
-              </span>
-              <div className="sk-stops-pills">
-                {stops.map((s, idx) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    className="sk-stop-chip"
-                    onClick={() => selectStopAsOrigin(s.id)}
-                  >
-                    <span className="sk-stop-chip-idx tabular-value">0{idx + 1}</span>
-                    <span>{s.name}</span>
-                    <JourneyIcon name="arrowUpRight" className="btn-arrow-diag" />
-                  </button>
-                ))}
+          <div
+            className="sk-work-carousel"
+            role="region"
+            aria-roledescription="carousel"
+            aria-label="Những cung đường nổi bật"
+          >
+            <button
+              type="button"
+              className="sk-work-arrow sk-work-arrow-prev"
+              onClick={showPrevRoute}
+              aria-label="Xem cung đường bên trái"
+            >
+              <JourneyIcon name="arrowLeft" />
+            </button>
+
+            <div className="sk-work-viewport">
+              <div
+                className="sk-work-track"
+                style={{ transform: `translateX(-${activeRouteIndex * 100}%)` }}
+              >
+                {featuredRoutes.map((item, idx) => {
+                  const isActive = idx === activeRouteIndex
+                  return (
+                    <article
+                      key={item.code}
+                      className="sk-work-slide"
+                      aria-hidden={!isActive}
+                    >
+                      <div className="sk-work-card-btn">
+                        <div className="sk-work-media">
+                          <img
+                            src={item.image}
+                            alt={item.alt}
+                            loading={idx === 0 ? 'eager' : 'lazy'}
+                          />
+                          <span className="sk-work-mask" aria-hidden="true" />
+                          <span className="vf-corner vf-tl vf-card-tl" aria-hidden="true" />
+                          <span className="vf-centre" aria-hidden="true" />
+                          <span className="vf-corner vf-br vf-card-br" aria-hidden="true" />
+                          <div className="sk-work-meta sk-work-slide-meta">
+                            <span className="sk-work-code tabular-value">{item.code}</span>
+                            <h3>{item.title}</h3>
+                          </div>
+                        </div>
+                        <div className="sk-work-details">
+                          <div className="sk-work-desc">
+                            <span className="sk-work-details-kicker">Cảnh sắc hành trình</span>
+                            <p>{item.description}</p>
+                          </div>
+                          <div className="sk-work-highlights">
+                            <span className="sk-work-details-kicker">Điểm nổi bật của tuyến</span>
+                            <ul>
+                              {item.highlights.map(point => (
+                                <li key={point}>
+                                  <span className="sk-work-bullet" aria-hidden="true" />
+                                  <span>{point}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        </div>
+                      </div>
+                    </article>
+                  )
+                })}
               </div>
             </div>
-          )}
 
-          <div className="sk-work-grid">
-            {featuredRoutes.map((item, idx) => {
-              const linkedStop = stops[idx]
-              return (
-                <article
-                  key={item.code}
-                  className={`sk-work-card ${idx === 0 ? 'sk-work-card-wide' : ''}`}
-                >
-                  <button
-                    type="button"
-                    className="sk-work-card-btn"
-                    onClick={() => linkedStop ? selectStopAsOrigin(linkedStop.id) : focusSearchForm()}
-                  >
-                    <div className="sk-work-media">
-                      <img src={item.image} alt={item.alt} loading="lazy" />
-                      <span className="sk-work-mask" aria-hidden="true" />
-                      <span className="vf-corner vf-tl vf-card-tl" aria-hidden="true" />
-                      <span className="vf-centre" aria-hidden="true" />
-                      <span className="vf-corner vf-br vf-card-br" aria-hidden="true" />
-                    </div>
-                    <div className="sk-work-meta">
-                      <span className="sk-work-code tabular-value">{item.code}</span>
-                      <h3>{item.title}</h3>
-                    </div>
-                  </button>
-                </article>
-              )
-            })}
+            <button
+              type="button"
+              className="sk-work-arrow sk-work-arrow-next"
+              onClick={showNextRoute}
+              aria-label="Xem cung đường bên phải"
+            >
+              <JourneyIcon name="arrowRight" />
+            </button>
           </div>
         </div>
       </section>
@@ -622,7 +697,7 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
         <div className="wrap">
           <div className="sk-section-top">
             <ViewfinderTitle label="dịch vụ tra cứu" variant="dark" />
-            <h2>Tiện Ích Tra Cứu Trọn Vẹn Cho Mọi Hành Khách</h2>
+            <h2>Thủ Tục Tra Cứu Nhanh Chóng & Tiện Lợi</h2>
           </div>
 
           <div className="sk-services-grid">
@@ -630,7 +705,6 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
               <article className="sk-service-card" key={pkg.name}>
                 <div className="sk-service-img-wrap">
                   <img src={pkg.image} alt={pkg.alt} loading="lazy" />
-                  <span className="sk-service-tag tabular-value">{pkg.tag}</span>
                 </div>
                 <div className="sk-service-body">
                   <h3>{pkg.name}</h3>
@@ -667,7 +741,22 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
                   <p>“{item.quote}”</p>
                   <div className="sk-testimonial-author">
                     <b>{item.author}</b>
-                    <small>{item.route}</small>
+                    <span
+                      className="sk-testimonial-stars"
+                      role="img"
+                      aria-label={`Đánh giá ${item.rating} trên 5 sao`}
+                    >
+                      {Array.from({ length: 5 }, (_, starIdx) => (
+                        <svg
+                          key={starIdx}
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                          className={starIdx < item.rating ? 'is-filled' : 'is-empty'}
+                        >
+                          <path d="M12 2.5l2.92 5.91 6.53.95-4.73 4.6 1.12 6.5L12 17.39l-5.84 3.07 1.12-6.5-4.73-4.6 6.53-.95L12 2.5z" />
+                        </svg>
+                      ))}
+                    </span>
                   </div>
                 </div>
               </article>
@@ -688,7 +777,6 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
             />
             <span className="sk-cta-overlay" aria-hidden="true" />
             <div className="sk-cta-content">
-              <ViewfinderTitle label="tra cứu ngay" variant="light" />
               <h2>Sẵn Sàng Cho Chuyến Đi Tiếp Theo Của Bạn?</h2>
               <button type="button" className="sk-action sk-action-light" onClick={focusSearchForm}>
                 <span>Tìm chuyến ngay</span>
@@ -707,17 +795,52 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
           <div className="sk-faq-left">
             <ViewfinderTitle label="câu hỏi thường gặp" variant="dark" />
             <h2>Giải Đáp Nhanh Về Tra Cứu Chuyến Xe</h2>
+            <form className="sk-faq-ask-box" onSubmit={submitFaqQuestion} noValidate>
+              <label htmlFor="faq-question-input">
+                Bạn có câu hỏi nào cần chúng tôi giúp đỡ?
+              </label>
+              <textarea
+                id="faq-question-input"
+                rows={3}
+                value={faqQuestion}
+                onChange={e => {
+                  setFaqQuestion(e.target.value)
+                  if (faqFeedback !== 'idle') setFaqFeedback('idle')
+                }}
+                placeholder="Nhập câu hỏi của bạn tại đây..."
+              />
+              <div className="sk-faq-ask-actions">
+                <button type="submit" className="sk-faq-submit">
+                  Gửi
+                </button>
+              </div>
+              {faqFeedback === 'error' && (
+                <p className="sk-faq-feedback is-error" role="alert">
+                  Vui lòng nhập câu hỏi trước khi gửi.
+                </p>
+              )}
+              {faqFeedback === 'sent' && (
+                <p className="sk-faq-feedback is-sent" role="status">
+                  <span className="sk-faq-feedback-icon" aria-hidden="true">
+                    <JourneyIcon name="check" />
+                  </span>
+                  <span>Câu hỏi của bạn đã được ghi nhận gửi đến quản trị viên.</span>
+                </p>
+              )}
+            </form>
           </div>
 
           <div className="sk-faq-list">
             {faqItems.map((item, idx) => {
               const isOpen = openFaqIndex === idx
+              const panelId = `faq-answer-${idx}`
               return (
                 <article className={`sk-faq-item ${isOpen ? 'is-open' : ''}`} key={item.question}>
                   <button
                     type="button"
                     className="sk-faq-trigger"
                     aria-expanded={isOpen}
+                    aria-controls={panelId}
                     onClick={() => setOpenFaqIndex(isOpen ? -1 : idx)}
                   >
                     <span>{item.question}</span>
@@ -725,11 +848,17 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
                       <JourneyIcon name="plus" />
                     </span>
                   </button>
-                  {isOpen && (
-                    <div className="sk-faq-answer">
-                      <p>{item.answer}</p>
+                  <div
+                    id={panelId}
+                    className="sk-faq-answer-panel"
+                    aria-hidden={!isOpen}
+                  >
+                    <div className="sk-faq-answer-inner">
+                      <div className="sk-faq-answer">
+                        <p>{item.answer}</p>
+                      </div>
                     </div>
-                  )}
+                  </div>
                 </article>
               )
             })}

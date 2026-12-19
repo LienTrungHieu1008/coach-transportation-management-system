@@ -15,9 +15,15 @@ beforeEach(() => {
   fetcher.mockReset().mockImplementation(async (input: string) => {
     const url = new URL(input, 'http://localhost')
     if (url.pathname === '/api/health') return response({ status: 'UP' })
-    if (url.pathname === '/api/v1/auth/session') return response({ code: 'UNAUTHENTICATED', message: 'No session', fieldErrors: [] }, 401)
-    if (url.pathname === '/api/session/csrf') return response({ headerName: 'X-CSRF-TOKEN', token: 'csrf-hub-1' })
-    if (url.pathname === '/api/v1/stops') return response({ items: stops, serverTime: details.serverTime })
+    if (url.pathname === '/api/v1/auth/session') {
+      return response({ code: 'UNAUTHENTICATED', message: 'No session', fieldErrors: [] }, 401)
+    }
+    if (url.pathname === '/api/session/csrf') {
+      return response({ headerName: 'X-CSRF-TOKEN', token: 'csrf-hub-1' })
+    }
+    if (url.pathname === '/api/v1/stops') {
+      return response({ items: stops, serverTime: details.serverTime })
+    }
     if (url.pathname === '/api/v1/ai/trip-recommendations') {
       return response({
         requestId: 'req-p11-hub',
@@ -71,28 +77,32 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('Trợ lý AI menu hub integration (P11 + P12 -> P05)', () => {
-  it('opens Trợ lý AI from menu, switches between Gợi ý chuyến and Hỗ trợ khách hàng, and opens exact P05 trip details', async () => {
+describe('Trợ lý AI chatbot integration (P11 + P12 -> P05)', () => {
+  it('opens Trợ lý AI from floating chatbot launcher, switches between P12 and P11, and opens exact P05 trip details', async () => {
     render(<App />)
 
-    // 1. Open Trợ lý AI from main navigation menu
-    fireEvent.click(screen.getByRole('button', { name: 'Trợ lý AI' }))
+    // 1. Open Trợ lý AI from floating chatbot launcher (not cluttering top nav menu)
+    const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' })
+    expect(nav.textContent).not.toContain('Trợ lý AI')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mở Trợ lý AI' }))
+    expect(screen.getByRole('dialog', { name: 'Hộp thoại Trợ lý AI BusTrip' })).toBeTruthy()
 
     // 2. Verify both tabs are accessible: switch to Hỗ trợ khách hàng (UC-P12) and back to Gợi ý chuyến (UC-P11)
-    const supportTab = screen.getByRole('tab', { name: 'Hỗ trợ khách hàng (UC-P12)' })
-    const suggestionTab = screen.getByRole('tab', { name: 'Gợi ý chuyến (UC-P11)' })
+    const supportTab = screen.getByRole('tab', { name: 'Hỗ trợ khách hàng' })
+    const suggestionTab = screen.getByRole('tab', { name: 'Gợi ý chuyến' })
 
     fireEvent.click(supportTab)
-    expect(screen.getByRole('heading', { name: /Hỏi đáp chính sách/ })).toBeTruthy()
+    expect(screen.getByLabelText('Nhập tin nhắn hỗ trợ khách hàng')).toBeTruthy()
 
     fireEvent.click(suggestionTab)
-    expect(screen.getByLabelText(/Mô tả hành trình/i)).toBeTruthy()
+    const input = screen.getByLabelText('Nhập tin nhắn gợi ý chuyến xe')
 
-    // 3. Submit a P11 query and click Xem chi tiết on the recommended trip
-    fireEvent.change(screen.getByLabelText(/Mô tả hành trình/i), {
+    // 3. Submit a P11 query via Messenger input & bus send button, then click Xem chi tiết
+    fireEvent.change(input, {
       target: { value: 'Tìm chuyến từ Demo Stop A đến Demo Stop B ngày 20/11/2026' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Gợi ý chuyến' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi tin nhắn' }))
 
     const detailButton = await screen.findByRole('button', { name: /Xem chi tiết/ })
     fireEvent.click(detailButton)
