@@ -238,6 +238,22 @@ class BookingHistoryIT {
         assertThat(history.list(REQUESTER,0,20).items()).hasSize(2);
     }
 
+    @Test void historyFiltersBeforePaginationAtExpiryBoundary() throws Exception {
+        UUID expired = booking(ACCOUNT, 1);
+        UUID confirmed = booking(ACCOUNT, 1);
+        booking(OTHER, 1);
+        jdbc.update("update booking set status='Confirmed' where booking_id=?", confirmed);
+        when(clock.instant()).thenReturn(NOW.plusSeconds(600));
+
+        mvc.perform(get("/api/v1/bookings?status=Closed&size=1").with(user(PAX).roles("PASSENGER")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].bookingId").value(expired.toString()));
+        assertThat(history.list(REQUESTER, 0, 1, "Confirmed").items().getFirst().bookingId()).isEqualTo(confirmed);
+        assertThat(history.list(REQUESTER, 0, 1, "Pending").items()).isEmpty();
+        mvc.perform(get("/api/v1/bookings?status=Closed&status=Pending").with(user(PAX).roles("PASSENGER")))
+                .andExpect(status().isBadRequest());
+    }
+
     @Test void expiryReadDoesNotChangeBookingOrCreateTicket() {
         UUID id=booking(ACCOUNT,1);
         when(clock.instant()).thenReturn(NOW.plusSeconds(600));

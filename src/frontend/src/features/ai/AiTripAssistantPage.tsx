@@ -242,16 +242,13 @@ export function AiTripAssistantPage({
 
       <div className="ai-header">
         <div>
-          <span className="section-kicker">UC-P11 · TRỢ LÝ GỢI Ý CHUYẾN AI</span>
+          <span className="section-kicker">TRỢ LÝ GỢI Ý CHUYẾN AI</span>
           <h1>Gợi ý chuyến xe bằng ngôn ngữ tự nhiên</h1>
           <p>
             Mô tả điểm đón, điểm trả, ngày đi, khung giờ, ngân sách hoặc loại xe bằng tiếng Việt.
             Hệ thống xác minh tiêu chí và chỉ hiển thị tối đa 5 chuyến xe có thật cùng giá chặng hiện hành.
           </p>
         </div>
-        <button type="button" className="outline-button" onClick={onOpenManualSearch}>
-          Mở tìm chuyến thủ công (UC-P04)
-        </button>
       </div>
 
       <form className="panel ai-form-panel" onSubmit={handleSubmit}>
@@ -335,7 +332,7 @@ export function AiTripAssistantPage({
               </button>
             )}
             <button type="button" className="primary-button" onClick={onOpenManualSearch}>
-              Mở tìm chuyến thủ công (UC-P04)
+              Tìm chuyến thủ công
             </button>
           </div>
         </div>
@@ -343,21 +340,8 @@ export function AiTripAssistantPage({
 
       {!loading && result && result.status === 'Clarification' && (
         <div className="panel ai-clarification-panel" role="status">
-          <span className="section-kicker">CẦN LÀM RÕ TIÊU CHÍ</span>
-          <h2>
-            {result.reason === 'ACTION_NOT_ALLOWED'
-              ? 'Yêu cầu nằm ngoài phạm vi trợ lý gợi ý chuyến'
-              : result.reason === 'UNSUPPORTED_LANGUAGE'
-                ? 'Chỉ hỗ trợ yêu cầu bằng tiếng Việt'
-                : 'Cần bổ sung hoặc điều chỉnh tiêu chí tìm chuyến'}
-          </h2>
           <p>{result.message}</p>
           {result.understoodCriteria && <UnderstoodBadges understood={result.understoodCriteria} />}
-          <div className="ai-actions">
-            <button type="button" className="outline-button" onClick={onOpenManualSearch}>
-              Chuyển sang tìm chuyến thủ công (UC-P04)
-            </button>
-          </div>
         </div>
       )}
 
@@ -377,7 +361,7 @@ export function AiTripAssistantPage({
               </p>
               <div className="error-actions">
                 <button type="button" className="primary-button" onClick={onOpenManualSearch}>
-                  Mở tìm chuyến thủ công (UC-P04)
+                  Tìm chuyến thủ công
                 </button>
               </div>
             </div>

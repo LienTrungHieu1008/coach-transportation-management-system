@@ -25,7 +25,7 @@ export function AiAssistantHubPage({
             className={activeTab === 'trip-suggestion' ? 'primary-button' : 'outline-button'}
             onClick={() => setActiveTab('trip-suggestion')}
           >
-            Gợi ý chuyến (UC-P11)
+            Gợi ý chuyến
           </button>
           <button
             type="button"
@@ -34,7 +34,7 @@ export function AiAssistantHubPage({
             className={activeTab === 'customer-support' ? 'primary-button' : 'outline-button'}
             onClick={() => setActiveTab('customer-support')}
           >
-            Hỗ trợ khách hàng (UC-P12)
+            Hỗ trợ khách hàng
           </button>
         </div>
       </div>

@@ -72,7 +72,7 @@
   /* Unified Layout, Spacing & Skilens Geometry */
   --wrap-max: 1200px;
   --wrap-gutter: 32px;
-  --nav-offset: 88px;
+  --nav-offset: 76px;
 
   --s-1: 4px;
   --s-2: 8px;
@@ -178,7 +178,6 @@ summary:focus-visible {
 @media (max-width: 600px) {
   :root {
     --wrap-gutter: 16px;
-    --nav-offset: 76px;
   }
 }
 
@@ -192,3 +191,8 @@ summary:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+@media (min-width: 640px) and (max-width: 1199px) {
+  :root { --nav-offset: 68px; }
+}
+@media (max-width: 639px) { :root { --nav-offset: 64px; } }

@@ -33,11 +33,13 @@ public final class TripSearchPolicy {
     public Optional<Verified> evaluate(Candidate trip, UUID fromId, UUID toId,
                                        LocalDate boardingDate, Instant asOf) {
         if (!"Scheduled".equals(trip.status())) return Optional.empty();
-        StopFact from = find(trip.stops(), fromId);
-        StopFact to = find(trip.stops(), toId);
+        StopFact from = fromId == null && !trip.stops().isEmpty()
+                ? trip.stops().getFirst() : find(trip.stops(), fromId);
+        StopFact to = toId == null && !trip.stops().isEmpty()
+                ? trip.stops().getLast() : find(trip.stops(), toId);
         StopFact first = trip.stops().stream().filter(stop -> stop.index() == 0).findFirst().orElse(null);
         // Known exclusions take precedence over missing unrelated configuration.
-        if (from != null && from.departure() != null
+        if (boardingDate != null && from != null && from.departure() != null
                 && !from.departure().atZone(BOARDING_ZONE).toLocalDate().equals(boardingDate)) {
             return Optional.empty();
         }

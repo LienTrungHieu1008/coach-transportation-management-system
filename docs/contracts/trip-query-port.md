@@ -33,6 +33,73 @@ Map<UUID, OperationalTripFacts> trips = tripQueries.getOperationalTripsFacts(can
 // sort by (plannedDepartureTime, bookingReference) ascending, then apply LIMIT.
 ```
 
+## CTMS-28/P11 upcoming sellable Trip read extension
+
+```java
+List<SellableTrip> findUpcomingSellableTrips(
+    UUID fromStopId, UUID toStopId, LocalDate boardingDate, int limit);
+```
+
+Each of the three criteria accepts `null` independently. Limit is required
+and must be 1–5. A supplied Stop is matched exactly. For each active Route,
+a missing boarding Stop defaults to its first Stop, and a missing alighting
+Stop defaults to its last Stop, in route order. Only a strictly ordered
+segment is eligible; a Trip contributes at most one result. An unserved
+supplied Stop yields `STOP_NOT_SERVED`; equal or reversed/unconnected supplied
+Stop pairs yield `INVALID_SEGMENT`. If only one endpoint is supplied and no
+valid default segment exists, the result is empty.
+
+The read uses the server clock once, the first-Stop departure minus 30 minutes
+(strictly before cutoff), and the same essential-data and active-Stop checks,
+segment fare calculation, and read-failure mapping as `findSellableTrips`.
+A supplied date is interpreted at the resolved boarding Stop in Vietnam and
+must be today or later. Without a date there is no fixed future horizon.
+Results are sorted by the resolved boarding instant and canonical Trip UUID
+text before limiting. The DTO and read-only `REPEATABLE_READ` transaction
+semantics are those of contract 0.2. The existing complete-criteria method
+remains available for AI preference filters.
+
+Hoàng can call this method through `TripQueryPort` when any required search
+criterion is absent. The UC-P11 A1 interpretation and TC-P11-02 must be
+updated by the AI owner when wiring the chatbot, distinguishing genuinely
+unclear or invalid requests from valid partial criteria. The extension itself
+only retrieves Trip facts.
+
+### CTMS-28 Trip verification (19/12/2026)
+
+`TripAiReadIT` uses the PostgreSQL Trip fixture and a fixed clock. All seven
+new cases passed in the focused run:
+
+- No criteria: full-route segments, including a Trip more than seven days away.
+- Only boarding or only alighting Stop: exact endpoint and adjacent-leg fare.
+- Only date, two criteria, and all three criteria: Vietnam-local date,
+  overnight boarding at the intermediate Stop, and parity with the existing method.
+- Unknown Stop, reversed segment, terminal-only boarding, first-only alighting,
+  and unmatched date: typed errors or empty results without widening the search.
+- One second before cutoff, exact first-Stop cutoff, and Cancelled Trip.
+- Incomplete fare data outside the selected segment: only verified Trips or
+  `ESSENTIAL_DATA_INCOMPLETE` if all fail verification.
+- Boarding-time order across Trips, UUID tie-break, limits 1 and 5, rejection
+  of limits 0 and 6.
+
+The existing inactive-Stop case also exercises the new method. The transaction
+and read-failure unit cases exercise the new entry point. A focused Maven run
+passed 28 unit and 37 PostgreSQL integration tests (65 total, zero failures,
+errors or skips) on Java 21.0.13.1 and PostgreSQL 16.16 using a dedicated test DB.
+
+Commands run from `src/backend` (PowerShell, dedicated PostgreSQL 16 DB):
+
+```powershell
+.\mvnw.cmd -B -ntp verify '-Dtest=TripAiReadServiceTest,TripAiReadTransactionTest,TripSearchPolicyTest' '-Dit.test=TripAiReadIT,PostgresTripSearchRepositoryIT' '-DfailIfNoTests=true'
+.\mvnw.cmd -B -ntp clean verify '-DfailIfNoTests=true'
+```
+
+Final clean verification: **BUILD SUCCESS**, 557 unit + 667 integration
+(1,224 tests, zero failures, errors or skips), including all 15 `TripAiReadIT`
+cases. `git diff --check` passed. The transaction unit test checks the Spring
+proxy metadata; the fixture IT joins its caller transaction. Chatbot wiring
+and live Gemini/UI behavior are pending the AI integration.
+
 ## PA5 AI read extension — contract 0.2 (05/12/2026)
 
 Contract 0.1/P07 below remains unchanged, including the signature and behavior of

@@ -290,6 +290,7 @@ describe('P07 → P08 seat-to-hold handoff with session, CSRF, and role guard', 
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận giữ ghế/ }))
     expect(await screen.findByRole('heading', { name: /BK-20261120-001/ })).toBeTruthy()
 
+    fireEvent.click(await screen.findByRole('button', { name: 'Tài khoản' }))
     fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }))
     await waitFor(() => expect(window.location.hash).toBe('#home'))
     expect(screen.queryByText(/BK-20261120-001/)).toBeNull()
@@ -333,8 +334,7 @@ describe('P07 → P08 seat-to-hold handoff with session, CSRF, and role guard', 
     })
 
     render(<App />)
-    await screen.findByRole('button', { name: 'Đăng xuất' })
-
+    fireEvent.click(await screen.findByRole('button', { name: 'Tài khoản' }))
     fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }))
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('Đăng xuất thất bại')

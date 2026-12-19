@@ -21,9 +21,13 @@ export type JourneyIconName =
   | 'close'
   | 'swap'
   | 'user'
+  | 'chevronDown'
+  | 'logout'
   | 'menu'
   | 'play'
   | 'plus'
+  | 'eye'
+  | 'eyeOff'
 
 const paths: Record<JourneyIconName, ReactNode> = {
   bus: <><path d="M5 17V6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5V17"/><path d="M5 10h14M7 17v2m10-2v2M7.5 14h.01M16.5 14h.01M5 17h14l1 2H4l1-2Z"/></>,
@@ -46,9 +50,13 @@ const paths: Record<JourneyIconName, ReactNode> = {
   close: <><path d="M6 6l12 12M18 6 6 18"/></>,
   swap: <><path d="M7 16V4m0 0-3 3m3-3 3 3M17 8v12m0 0-3-3m3 3 3-3"/></>,
   user: <><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.6-3 4.1-4.5 7-4.5s5.4 1.5 7 4.5"/></>,
+  chevronDown: <path d="m6 9 6 6 6-6" />,
+  logout: <path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5" />,
   menu: <><path d="M4 7h16M4 12h16M4 17h16"/></>,
   play: <><polygon points="7 5 19 12 7 19 7 5" fill="currentColor" stroke="none"/></>,
   plus: <><path d="M12 5v14M5 12h14"/></>,
+  eye: <><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/></>,
+  eyeOff: <><path d="M10.6 5.6A10.6 10.6 0 0 1 12 5.5c6.4 0 10 6.5 10 6.5a18.2 18.2 0 0 1-3.1 4.1"/><path d="M6.4 6.4A18 18 0 0 0 2 12s3.6 6.5 10 6.5a10 10 0 0 0 4.6-1.1"/><path d="m3 3 18 18"/><path d="M9.9 9.9a2.8 2.8 0 0 0 4.2 4.2"/></>,
 }
 
 export function JourneyIcon({ name, className }: { name: JourneyIconName; className?: string }) {

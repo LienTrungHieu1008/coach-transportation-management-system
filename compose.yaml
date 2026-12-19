@@ -38,6 +38,7 @@ services:
       VNPAY_PAYMENT_URL: ${VNPAY_PAYMENT_URL:-https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
       VNPAY_QUERY_URL: ${VNPAY_QUERY_URL:-https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
       VNPAY_RETURN_URL: ${VNPAY_RETURN_URL:-}
+      VNPAY_PAYMENT_UI_URL: ${VNPAY_PAYMENT_UI_URL:-}
       VNPAY_TIMEOUT: ${VNPAY_TIMEOUT:-PT10S}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-flash-lite-latest}
