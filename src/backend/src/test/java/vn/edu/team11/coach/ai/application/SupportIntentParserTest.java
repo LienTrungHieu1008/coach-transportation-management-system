@@ -37,6 +37,28 @@ class SupportIntentParserTest {
     }
 
     @Test
+    void parsesSmallTalkIntentWithNaturalReplyMessage() {
+        String raw = """
+                {
+                  "language": "vi",
+                  "category": "SMALL_TALK",
+                  "topic": null,
+                  "tripReference": null,
+                  "bookingReference": null,
+                  "requestedAction": null,
+                  "understoodSummary": null,
+                  "replyMessage": "Chào bạn nhé! Mình có thể giúp gì cho chuyến đi sắp tới của bạn?"
+                }
+                """;
+
+        SupportIntent intent = parser.parse(raw);
+
+        assertThat(intent.language()).isEqualTo("vi");
+        assertThat(intent.category()).isEqualTo(SupportIntent.Category.SMALL_TALK);
+        assertThat(intent.replyMessage()).isEqualTo("Chào bạn nhé! Mình có thể giúp gì cho chuyến đi sắp tới của bạn?");
+    }
+
+    @Test
     void failsClosedWhenLanguageOrCategoryMissingOrInvalid() {
         assertThatThrownBy(() -> parser.parse("{\"category\":\"GENERAL_POLICY\"}"))
                 .isInstanceOf(IllegalArgumentException.class);

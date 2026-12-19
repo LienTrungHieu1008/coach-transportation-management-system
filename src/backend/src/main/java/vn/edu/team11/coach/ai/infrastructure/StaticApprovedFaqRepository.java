@@ -85,7 +85,7 @@ public final class StaticApprovedFaqRepository implements FaqRepository {
                         - Mỗi đặt chỗ (Booking) áp dụng cho 1 chuyến xe (Trip), 1 chặng hợp lệ (từ điểm đón đến điểm trả theo thứ tự tuyến) và chọn từ 1 đến 6 ghế khác nhau; mỗi ghế cần khai báo tên hành khách.
                         - Hệ thống đóng nhận đặt chỗ mới trong vòng 30 phút trước giờ khởi hành dự kiến tại điểm dừng đầu tuyến (không tính theo giờ lên tại điểm dừng trung gian).
                         - Giá vé tính theo đơn vị đồng Việt Nam (VND) và được máy chủ kiểm tra, xác minh lại tại bước xác nhận giữ ghế.
-                        - Việc xem chuyến, chi tiết và sơ đồ ghế là công khai; bước xem lại và xác nhận giữ ghế (UC-P08) yêu cầu đăng nhập tài khoản Hành khách.
+                        - Việc xem chuyến, chi tiết và sơ đồ ghế là công khai; bước xem lại và xác nhận giữ ghế yêu cầu đăng nhập tài khoản Hành khách.
                         - Trợ lý AI chỉ giải đáp thông tin, không thực hiện đặt vé hay cam kết số ghế còn trống.
                         """,
                         version,
@@ -119,11 +119,11 @@ public final class StaticApprovedFaqRepository implements FaqRepository {
                         SupportTopic.CANCELLATION_REFUND,
                         "Chính sách hủy đặt chỗ và hoàn tiền",
                         """
-                        - Hủy đặt chỗ (UC-P10) áp dụng cho toàn bộ đặt chỗ, không hủy riêng lẻ từng ghế.
+                        - Hủy đặt chỗ áp dụng cho toàn bộ đặt chỗ, không hủy riêng lẻ từng ghế.
                         - Đặt chỗ ở trạng thái Pending có thể hủy trước khi xác nhận và không phát sinh hoàn tiền do chưa thanh toán.
                         - Đặt chỗ đã xác nhận (Confirmed) chỉ được phép hủy khi còn ít nhất 12 giờ trước giờ lên xe dự kiến tại điểm đón đã chọn và chưa có vé nào đã check-in. Mức hoàn tiền là 90% tổng giá vé đã thanh toán, làm tròn half-up một lần đến đơn vị VND.
-                        - Nếu nhà xe hủy chuyến (UC-S04), toàn bộ đặt chỗ bị ảnh hưởng sẽ bị hủy và ghi nhận yêu cầu hoàn 100% cho các đặt chỗ đã thanh toán (có đối soát để không hoàn trùng). Nếu hành khách đã tự hủy đặt chỗ trước đó theo mức hoàn 90%, việc nhà xe hủy chuyến sau đó không phát sinh hoàn thêm 10%.
-                        - Hành khách có thể theo dõi trạng thái yêu cầu hoàn tiền và đối soát trong mục Đặt chỗ của tôi (UC-P06). Yêu cầu hoàn tiền được ghi nhận chưa đồng nghĩa với việc tiền đã được chi trả.
+                        - Nếu nhà xe hủy chuyến, toàn bộ đặt chỗ bị ảnh hưởng sẽ bị hủy và ghi nhận yêu cầu hoàn 100% cho các đặt chỗ đã thanh toán (có đối soát để không hoàn trùng). Nếu hành khách đã tự hủy đặt chỗ trước đó theo mức hoàn 90%, việc nhà xe hủy chuyến sau đó không phát sinh hoàn thêm 10%.
+                        - Hành khách có thể theo dõi trạng thái yêu cầu hoàn tiền và đối soát trong mục Đặt chỗ của tôi. Yêu cầu hoàn tiền được ghi nhận chưa đồng nghĩa với việc tiền đã được chi trả.
                         """,
                         version,
                         "UC-P10, UC-S04, BR-P10-01..04, C1-PA5",
@@ -132,8 +132,8 @@ public final class StaticApprovedFaqRepository implements FaqRepository {
                         SupportTopic.CHECK_IN,
                         "Chính sách lên xe và check-in",
                         """
-                        - Sau khi thanh toán thành công và vé được phát hành, hành khách đăng nhập để xem mã đặt chỗ và mã từng vé trong mục Đặt chỗ của tôi (UC-P06).
-                        - Khi lên xe, nhân viên nhà xe thực hiện kiểm tra và check-in (UC-S03/C01) đối với vé hợp lệ, thuộc đặt chỗ đã xác nhận (Confirmed), đúng chuyến xe và đủ điều kiện lên xe tại điểm đón.
+                        - Sau khi thanh toán thành công và vé được phát hành, hành khách đăng nhập để xem mã đặt chỗ và mã từng vé trong mục Đặt chỗ của tôi.
+                        - Khi lên xe, nhân viên nhà xe thực hiện kiểm tra và check-in đối với vé hợp lệ, thuộc đặt chỗ đã xác nhận (Confirmed), đúng chuyến xe và đủ điều kiện lên xe tại điểm đón.
                         - Mỗi vé chỉ được check-in một lần; vé đã bị hủy hoặc đặt chỗ chưa xác nhận thanh toán sẽ không được chấp nhận check-in.
                         """,
                         version,

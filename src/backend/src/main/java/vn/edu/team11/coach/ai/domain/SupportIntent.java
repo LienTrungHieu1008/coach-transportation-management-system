@@ -9,16 +9,29 @@ public record SupportIntent(
         String tripReference,
         String bookingReference,
         String requestedAction,
-        String understoodSummary) {
+        String understoodSummary,
+        String replyMessage) {
 
     public enum Category {
         GENERAL_POLICY,
+        SMALL_TALK,
         TRIP_FACT,
         BOOKING_STATUS,
         ACTION_REQUEST,
         TRIP_RECOMMENDATION,
         OUT_OF_SCOPE,
         UNCLEAR
+    }
+
+    public SupportIntent(
+            String language,
+            Category category,
+            SupportTopic topic,
+            String tripReference,
+            String bookingReference,
+            String requestedAction,
+            String understoodSummary) {
+        this(language, category, topic, tripReference, bookingReference, requestedAction, understoodSummary, null);
     }
 
     public SupportIntent {
@@ -31,6 +44,7 @@ public record SupportIntent(
         bookingReference = normalizeOptional(bookingReference);
         requestedAction = normalizeOptional(requestedAction);
         understoodSummary = normalizeOptional(understoodSummary);
+        replyMessage = normalizeOptional(replyMessage);
     }
 
     private static String normalizeOptional(String value) {
