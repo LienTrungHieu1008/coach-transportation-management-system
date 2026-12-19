@@ -55,7 +55,17 @@ Ví dụ ngày 20/12/2026 (UTC+7), cùng bến đầu và cuối:
 
 Slot 06:00 và 22:30 dùng SEATED_29, slot 13:00 dùng LIMO_16. Chuyến 22:30 TP.HCM → Đà Lạt đón tại Bảo Lộc lúc 02:30 D+1, giá Bảo Lộc → Đà Lạt 125.000đ. Lượt 06:00 giá đoạn này 95.000đ, giờ đón 10:00.
 
-## Chạy lại trên DB cô lập
+## Dựng demo bằng một lệnh
+
+Mở Docker Desktop và chạy từ thư mục gốc repo trong PowerShell:
+
+```powershell
+.\scripts\start-demo.ps1
+```
+
+Web mặc định ở http://127.0.0.1:15173. Nếu trùng cổng, truyền `-WebPort 15174`. Script dùng Compose project riêng `ctms21-tourism`, đợi backend qua kiểm tra health sau Flyway, nạp lịch vào DB `ctms21_tourism`, rồi dựng web có banner Dữ liệu mô phỏng. Volume demo được giữ giữa các lần chạy. Chạy lại cùng ngày không nhân đôi chuyến. Chạy vào ngày khác bổ sung các ngày còn thiếu. Lệnh Docker Compose thông thường không tự nạp dữ liệu du lịch.
+
+## Chạy lại trên DB cô lập từng bước
 
 Từ worktree riêng, dùng tên container mới, không trùng container đang chạy. Ví dụ PowerShell:
 

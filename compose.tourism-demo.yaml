@@ -1,0 +1,17 @@
+services:
+  db:
+    environment:
+      POSTGRES_DB: ctms21_tourism
+      POSTGRES_USER: ctms21_demo
+      POSTGRES_PASSWORD: local_tourism_demo_only
+
+  backend:
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/ctms21_tourism
+      SPRING_DATASOURCE_USERNAME: ctms21_demo
+      SPRING_DATASOURCE_PASSWORD: local_tourism_demo_only
+
+  web:
+    build:
+      args:
+        VITE_TOURISM_DEMO: 'true'

@@ -3,7 +3,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN npm run lint && npm run typecheck && npm test && npm run build
+RUN npm run lint && npm run typecheck && npm test
+ARG VITE_TOURISM_DEMO=false
+RUN npm run build
 
 FROM nginx:stable-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
