@@ -2,6 +2,17 @@
 
 Baseline: origin/main 802b3ac. Fixture mới [pa5_tourism_demo.sql](../../src/backend/src/test/resources/fixtures/pa5_tourism_demo.sql) dành riêng cho PostgreSQL 16 cô lập có tên DB ctms21_tourism, sau Flyway V1–V12. Giữ fixture PA5 cũ phục vụ hồi quy. Không dùng dữ liệu này làm lịch khai thác thực tế.
 
+## Trạng thái local ngày 20/12/2026
+
+- Trên nhánh `fix/remove-tourism-demo-banner`, banner đã được gỡ khỏi code React cùng CSS và cấu hình build `VITE_TOURISM_DEMO` dành riêng cho banner.
+- Riêng stack Docker project `ctms21-tourism` tại http://127.0.0.1:15173, đã kiểm tra DB `ctms21_tourism` và cập nhật tên hiển thị trong một transaction. Bỏ tiền tố `Dữ liệu mô phỏng - ` ở `route.route_name` (9 dòng) và `vehicle.vehicle_type` (27 dòng). Ví dụ `Dữ liệu mô phỏng - Limousine 16` thành `Limousine 16`. Trigger bảo vệ cấu trúc xe được tạm vô hiệu hóa trong transaction và bật lại trước khi commit; đối chiếu xác nhận các cột khác và dữ liệu chuyến, lịch, giá, ghế, booking, vé giữ nguyên.
+- Tên hiển thị trên stack 15173 đã được rút gọn, nhưng toàn bộ lịch, xe, ghế và giá vẫn là dữ liệu mẫu. Seed SQL giữ nguyên và khi nạp vào DB mới vẫn tạo tên có tiền tố. Việc gỡ banner trong code và đổi tên trong DB local là hai thay đổi riêng biệt.
+
+Kiểm thử thực tế trên stack 15173 sau khi chỉnh tên:
+
+- `npm test -- --run src/App.tourism-live.test.tsx` (chép tạm từ `docs/test/pa5-tourism-live.test.tsx`): 2/2 ca pass với StopCombobox hiện tại, API thật, không có banner, không có tiền tố ở thẻ kết quả và mở được sơ đồ 16 ghế.
+- API thật và Chrome headless xác nhận Miền Đông → Đà Lạt ngày 21/12/2026 trả 3 chuyến, lần lượt 06:00 (245.000đ), 13:00 (275.000đ), 22:30 (305.000đ). Chuyến 13:00 là Limousine 16, có đủ 16 ghế trên sơ đồ. Các thẻ đều hiển thị tên tuyến và loại xe đã bỏ tiền tố. Kiểm tra chỉ đọc; không giữ ghế hoặc tạo booking.
+
 ## Điểm đón trả và nguồn đối chiếu
 
 Tên địa danh dùng theo cách gọi du lịch quen thuộc. Địa chỉ được chọn đủ nhận diện điểm vật lý, giữ tên địa danh ngay cả khi địa giới hành chính thay đổi. Lộ trình liên tỉnh, lịch, xe, sơ đồ ghế và giá là dữ liệu mô phỏng. Nguồn chỉ đối chiếu sự tồn tại, tên và địa chỉ điểm.
@@ -63,7 +74,7 @@ Mở Docker Desktop và chạy từ thư mục gốc repo trong PowerShell:
 .\scripts\start-demo.ps1
 ```
 
-Web mặc định ở http://127.0.0.1:15173. Nếu trùng cổng, truyền `-WebPort 15174`. Script dùng Compose project riêng `ctms21-tourism`, đợi backend qua kiểm tra health sau Flyway, nạp lịch vào DB `ctms21_tourism`, rồi dựng web có banner Dữ liệu mô phỏng. Mỗi lần chạy, script xóa volume PostgreSQL của project `ctms21-tourism`, tạo lại database và nạp bộ dữ liệu du lịch cho 14 ngày tính từ ngày mai. Dữ liệu phát sinh trong lần demo trước sẽ bị xóa, kể cả đơn đặt vé. Database của project Compose thông thường dùng volume riêng. Lệnh Docker Compose thông thường không tự nạp dữ liệu du lịch.
+Web mặc định ở http://127.0.0.1:15173. Nếu trùng cổng, truyền `-WebPort 15174`. Script dùng Compose project riêng `ctms21-tourism`, đợi backend qua kiểm tra health sau Flyway, nạp lịch vào DB `ctms21_tourism`, rồi dựng web. Mỗi lần chạy, script xóa volume PostgreSQL của project `ctms21-tourism`, tạo lại database và nạp bộ dữ liệu du lịch cho 14 ngày tính từ ngày mai. Dữ liệu phát sinh trong lần demo trước sẽ bị xóa, kể cả đơn đặt vé. Database của project Compose thông thường dùng volume riêng. Lệnh Docker Compose thông thường không tự nạp dữ liệu du lịch.
 
 ## Chạy lại trên DB cô lập từng bước
 
@@ -99,11 +110,11 @@ python -X utf8 docs/test/pa5-tourism-demo-smoke.py
 
 Script smoke tạo account, booking và vé mô phỏng mới qua API, dùng IPN ký với khóa chỉ dành cho test. Không gửi yêu cầu tới VNPay. Khi chạy lại ngày khác seed thêm ngày vào cuối khoảng lịch, giữ trip và booking cũ. Seed dùng khóa transaction, ID ổn định và bỏ qua hàng đã có trước khi kích hoạt guard V6/V7. Dùng DB mới để reset lịch hoặc dữ liệu đã được sửa.
 
-Web dùng bộ lọc không dấu, bỏ khoảng trắng và dấu câu rồi chọn một tên điểm trong danh mục. Request gửi fromStopId/toStopId theo UUID của bến, cùng boardingDate. Lựa chọn mới đi qua API search → detail → seat-availability → booking. Có thể dùng backend port 8080 nếu port này còn trống và chỉ trỏ đến DB demo trên, vì Vite proxy hiện trỏ localhost:8080. Trong terminal frontend đặt biến VITE_TOURISM_DEMO=true trước khi chạy dev hoặc build để gắn banner trên mọi trang.
+Web dùng bộ lọc không dấu, bỏ khoảng trắng và dấu câu rồi chọn một tên điểm trong danh mục. Request gửi fromStopId/toStopId theo UUID của bến, cùng boardingDate. Lựa chọn mới đi qua API search → detail → seat-availability → booking. Có thể dùng backend port 8080 nếu port này còn trống và chỉ trỏ đến DB demo trên, vì Vite proxy hiện trỏ localhost:8080.
 
 Không đổi contract HTTP, migration Flyway, dependency, cấu hình CI hay fixture hồi quy.
 
-## Kết quả kiểm thử trực tiếp
+## Lịch sử kiểm thử trực tiếp trước khi gỡ banner
 
 - Flyway V1–V12 trên DB mới, seed lần đầu 15 điểm, 9 tuyến, 23 route_stop, 27 xe/schedule, 666 ghế vật lý, 378 trip, 966 trip_stop và 588 leg_fare.
 - Seed lần hai cùng ngày không thêm hàng nghiệp vụ. Kiểm tra khoảng thời gian xe giao nhau trả về 0.
@@ -114,16 +125,9 @@ Không đổi contract HTTP, migration Flyway, dependency, cấu hình CI hay fi
 - Frontend: Node 24.19.0, npm 11.6.2. npm ci --offline, npm run lint, npm run typecheck, npm test, VITE_TOURISM_DEMO=true npm run build đều thành công. Vitest 23 file, 158 test. Lần thử ban đầu phát hiện trùng nhãn input với ô tìm nhanh trên header, đã sửa nhãn và chạy lại.
 - Chạy thêm hai ca UI jsdom với Vite proxy thật nối backend PostgreSQL demo; nhập Da Lat/Lagi, chọn bến thật, xem ba chuyến, mở chi tiết và sơ đồ ghế S01. Kiểm tra banner cùng hai ca này, 2/2 pass. Công cụ trình duyệt và native UI không kết nối được, nên chưa kiểm chứng bằng thao tác trên trình duyệt thật.
 
-### Lặp lại kiểm tra frontend/API trực tiếp
+## Lặp lại kiểm tra frontend/API trực tiếp
 
-Tại backend đặt SERVER_PORT=8080 nếu rảnh, bảo đảm datasource chỉ là demo. Không cần bật VNPay cho ca UI công khai. Trong terminal frontend:
-
-```powershell
-$env:VITE_TOURISM_DEMO='true'
-npm.cmd run dev -- --host 127.0.0.1 --port 15173 --strictPort
-```
-
-Trong terminal khác từ root, dùng Node theo .nvmrc. Sau khi web và API chạy, chép ca kiểm thử trực tiếp vào thư mục source tạm để Vitest nhận đúng import, rồi xóa file tạm sau lần chạy.
+Sử dụng stack `ctms21-tourism` đang chạy tại http://127.0.0.1:15173, đã chỉnh tên local như trên. Kiểm tra danh mục và lịch ngày 21/12/2026 còn có thể tìm kiếm trước khi chạy ca này; nếu kiểm thử dữ liệu nạp cho ngày khác, điều chỉnh ngày lên xe của ca kiểm thử theo lịch thực tế. Không cần bật VNPay cho ca UI công khai. Từ root, dùng Node theo .nvmrc, chép ca kiểm thử trực tiếp vào thư mục source tạm để Vitest nhận đúng import, rồi xóa file tạm sau lần chạy.
 
 ```powershell
 Copy-Item docs/test/pa5-tourism-live.test.tsx src/frontend/src/App.tourism-live.test.tsx

@@ -4406,35 +4406,6 @@
   flex: 1;
 }
 
-.tourism-demo-banner {
-  margin: 0;
-  padding: 0.5rem 1rem;
-  text-align: center;
-  color: #713f12;
-  background: #fef3c7;
-  font-weight: 600;
-}
-
-.main-home:has(> .tourism-demo-banner) {
-  padding-top: calc(var(--nav-offset) + 20px);
-}
-
-.main-home > .tourism-demo-banner + .sk-hero {
-  padding-top: 18px;
-}
-
-@media (max-width: 960px) {
-  .main-home > .tourism-demo-banner + .sk-hero {
-    padding-top: 28px;
-  }
-}
-
-@media (max-width: 640px) {
-  .main-home > .tourism-demo-banner + .sk-hero {
-    padding-top: 20px;
-  }
-}
-
 .auth-page-section {
   display: flex;
   flex-direction: column;
