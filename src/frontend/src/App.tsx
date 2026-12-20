@@ -18,6 +18,7 @@ import { paymentStorage, recoverPayment } from './features/booking/bookingApi'
 import { UserProfilePage } from './features/profile/UserProfilePage'
 import { getAvatarPreset, getInitials, useUserProfile } from './features/profile/userProfileStore'
 import { StaffTripStatusPage } from './features/staff/StaffTripStatusPage'
+import type { UpcomingItem } from './features/staff/upcomingDepartures/upcomingDeparturesApi'
 import { UpcomingDeparturesPage } from './features/staff/upcomingDepartures/UpcomingDeparturesPage'
 import { StaffCheckInPage } from './features/staff/checkIn/StaffCheckInPage'
 import type { SeatAvailability } from './shared/api/journeyTypes'
@@ -43,10 +44,16 @@ function AppShell() {
   const [guideOpen, setGuideOpen] = useState(false)
   const [menu, setMenu] = useState<'navigation' | 'account' | null>(null)
   const header = useRef<HTMLElement>(null)
-  const [staffTripSelection, setStaffTripSelection] = useState<{ tripId: string; accountId: string } | null>(null)
+  const [staffTripSelection, setStaffTripSelection] = useState<{ tripId: string; trip: UpcomingItem; accountId: string } | null>(null)
   const [checkInLookupEntry, setCheckInLookupEntry] = useState(0)
   // Trip picked in S01 "Chọn chuyến"; Soát vé (S03) opens on it, only for the same signed-in account.
-  const [checkInTrip, setCheckInTrip] = useState<{ tripId: string; accountId: string } | null>(null)
+  const [checkInTrip, setCheckInTrip] = useState<{ tripId: string; trip: UpcomingItem; accountId: string } | null>(null)
+  const [previousRoute, setPreviousRoute] = useState(navigation.route)
+  if (previousRoute !== navigation.route) {
+    setPreviousRoute(navigation.route)
+    if (previousRoute === 'staff-checkin') setCheckInTrip(null)
+    if (previousRoute === 'staff-trip-status') setStaffTripSelection(null)
+  }
   const checkInTripId = checkInTrip && checkInTrip.accountId === session.user?.accountId ? checkInTrip.tripId : null
   const main = useRef<HTMLElement>(null)
   const guideModalRef = useRef<HTMLDivElement>(null)
@@ -61,6 +68,7 @@ function AppShell() {
 
   async function handleLogout() {
     setCheckInTrip(null)
+    setStaffTripSelection(null)
     setLoggingOut(true)
     setMenu(null)
     try {
@@ -626,7 +634,7 @@ function AppShell() {
         {effectiveRoute === 'staff-trip-status' && (
           <RouteGuard allowedRoles={['STAFF']} returnToRoute="staff-trip-status">
             <StaffTripStatusPage
-              initialTripId={staffTripSelection?.accountId === session.user?.accountId ? staffTripSelection?.tripId : undefined}
+              initialTrip={staffTripSelection?.accountId === session.user?.accountId ? staffTripSelection?.trip : undefined}
               onBrowseTrips={() => {
                 setStaffTripSelection(null)
                 navigation.navigate('staff-departures')
@@ -637,14 +645,14 @@ function AppShell() {
         {effectiveRoute === 'staff-departures' && (
           <RouteGuard allowedRoles={['STAFF']} returnToRoute="staff-departures">
             <UpcomingDeparturesPage
-              onOpenTripStatus={tripId => {
+              onOpenTripStatus={(tripId, trip) => {
                 if (!session.user) return
-                setStaffTripSelection({ tripId, accountId: session.user.accountId })
+                setStaffTripSelection({ tripId, trip, accountId: session.user.accountId })
                 navigation.navigate('staff-trip-status')
               }}
-              onOpenCheckIn={tripId => {
+              onOpenCheckIn={trip => {
                 if (!session.user) return
-                setCheckInTrip({ tripId, accountId: session.user.accountId })
+                setCheckInTrip({ tripId: trip.tripId, trip, accountId: session.user.accountId })
                 navigation.navigate('staff-checkin')
               }}
               onAccessLost={status => {
@@ -660,6 +668,7 @@ function AppShell() {
             <StaffCheckInPage
               key={checkInLookupEntry}
               initialTripId={checkInTripId}
+              initialTrip={checkInTripId ? checkInTrip?.trip : undefined}
               onAccessLost={status => {
                 if (status === 403) {
                   void session.syncSession()

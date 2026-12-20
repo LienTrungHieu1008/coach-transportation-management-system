@@ -130,7 +130,7 @@ describe('public journey connected to API', () => {
     await screen.findByText('403')
     expect(fetcher.mock.calls.some(c => String(c[0]).includes('/api/v1/admin/routes'))).toBe(false)
   })
-  it('keeps Staff in S01 when choosing and opens S04 for the last selected trip', async () => {
+  it.each(['Cập nhật trạng thái', 'Soát vé chuyến này'])('keeps Staff in S01 and opens %s for the last selected trip', async action => {
     const base = fetcher.getMockImplementation()!
     const departure = {
       tripId: details.tripId,
@@ -170,11 +170,17 @@ describe('public journey connected to API', () => {
     fireEvent.click(second)
     expect(second.getAttribute('aria-pressed')).toBe('true')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cập nhật trạng thái' }))
+    fireEvent.click(within(screen.getByRole('region', { name: 'Chuyến sắp khởi hành' })).getByRole('button', { name: action }))
+    if (action === 'Soát vé chuyến này') {
+      expect(window.location.hash).toBe('#staff-checkin')
+      expect(await screen.findByText('Đã chọn chuyến')).toBeTruthy()
+      expect(screen.getByRole('status').textContent).toContain('DEMO-002')
+      return
+    }
     expect(window.location.hash).toBe('#staff-trip-status')
-    expect(screen.getByLabelText<HTMLInputElement>('Trip ID (UUID)').value).toBe(details.tripId)
+    expect(fetcher.mock.calls.some(([url]) => url === `/api/v1/trips/${details.tripId}`)).toBe(true)
     await screen.findByRole('button', { name: 'Khởi hành' })
-    expect(screen.getByRole('heading', { name: details.route!.name })).toBeTruthy()
+    expect(screen.getAllByRole('heading', { name: details.route!.name }).length).toBeGreaterThan(0)
   })
 
   it('lets Staff open Soát vé from the menu for lookup and from S01 on the selected Trip', async () => {
@@ -196,7 +202,7 @@ describe('public journey connected to API', () => {
         return response({ accountId: 'staff', fullName: 'Test Staff', role: 'STAFF' })
       }
       if (input.includes('/api/v1/staff/upcoming-departures')) {
-        // Echo the requested window like the backend: S01 uses one day, the S03 Trip picker today and tomorrow.
+        // Echo the requested window like the backend.
         const query = new URL(input, 'http://localhost').searchParams
         return response({
           items: [departure, { ...departure, tripId: secondTripId, tripCode: 'DEMO-001' }],
@@ -220,14 +226,17 @@ describe('public journey connected to API', () => {
 
     expect(window.location.hash).toBe('#staff-checkin')
     expect((await screen.findByRole('tab', { name: /Soát vé & check-in/ })).getAttribute('aria-selected')).toBe('true')
-    await waitFor(() => expect(document.querySelector<HTMLSelectElement>('#s03-trip')?.value).toBe(secondTripId))
+    const checkIn = () => within(screen.getByRole('tabpanel', { name: /Soát vé & check-in/ }))
+    const selected = await checkIn().findByRole('button', { pressed: true })
+    expect(selected.closest('article')?.textContent).toContain('DEMO-001')
     expect(fetcher.mock.calls.some(([input]) => String(input).includes('check-in'))).toBe(false)
 
     fireEvent.click(screen.getByRole('button', { name: 'Soát vé' }))
     expect(window.location.hash).toBe('#staff-checkin')
     expect(screen.getByRole('tab', { name: /Tra cứu Booking/ }).getAttribute('aria-selected')).toBe('true')
     fireEvent.click(screen.getByRole('tab', { name: /Soát vé & check-in/ }))
-    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: /Chuyến/ }).value).toBe('')
+    expect(await checkIn().findAllByRole('button', { name: 'Chọn chuyến' })).toHaveLength(2)
+    expect(checkIn().queryByRole('button', { pressed: true })).toBeNull()
   })
 
   it.each(['ADMINISTRATOR', 'PASSENGER'])('hides Soát vé from %s and blocks the direct link', async role => {

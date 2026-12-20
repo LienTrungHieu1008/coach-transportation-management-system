@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { csrfManager } from '../../../shared/api/httpClient'
 import { SessionContext, type SessionContextValue } from '../../../shared/session/sessionContext'
@@ -38,7 +38,15 @@ let routes: [RegExp, Handler][] = []
 const fetcher = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
   const url = new URL(String(input), 'http://localhost')
   if (url.pathname === '/api/session/csrf') return json({ token: 'test-token', headerName: 'X-CSRF-TOKEN' })
-  if (url.pathname === '/api/v1/staff/upcoming-departures') return problem(503, 'UNAVAILABLE')
+  if (url.pathname === '/api/v1/staff/upcoming-departures') return json({
+    items: [tripId, otherTripId].map((id, index) => ({ tripId: id, tripCode: `PICK-${index + 1}`,
+      route: { routeId: firstStop, routeCode: 'HN-DL', routeName: 'Hà Nội – Đà Lạt' },
+      firstStopDepartureTime: `2026-11-20T0${index + 1}:00:00Z`,
+      vehicle: { vehicleId: lastStop, vehicleCode: 'BUS', licensePlate: `29B-000.0${index + 1}` },
+      status: 'Scheduled', ticketStatisticsAvailable: true, confirmedIssuedTicketCount: 1, checkedInTicketCount: 0 })),
+    filters: { fromDate: url.searchParams.get('fromDate'), toDate: url.searchParams.get('toDate'), routeId: null, status: null },
+    serverTime: '2026-11-20T00:00:00Z',
+  })
   const route = routes.find(([pattern]) => pattern.test(`${init.method ?? 'GET'} ${url.pathname}`))
   if (!route) throw new Error(`Unexpected ${init.method ?? 'GET'} ${url.pathname}`)
   return route[1](url, init)
@@ -66,12 +74,17 @@ const checkInPanel = () => within(document.getElementById('staff-ci-panel-checki
 const lookupPanel = () => within(document.getElementById('staff-ci-panel-lookup') as HTMLElement)
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-20T00:00:00Z'))
   csrfManager.clearToken()
   routes = []
   fetcher.mockClear()
   vi.stubGlobal('fetch', fetcher)
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 describe('S02 — Staff booking/ticket lookup', () => {
   it('looks up by booking reference and shows the selected record read-only, without payment-provider data', async () => {
@@ -206,7 +219,7 @@ describe('S03/C01 — Staff check-in', () => {
     fireEvent.change(panel.getByLabelText('Nhập mã vé'), { target: { value: 'TK-AAA1' } })
     fireEvent.click(panel.getByRole('button', { name: 'Kiểm tra vé' }))
     fireEvent.click(await panel.findByRole('button', { name: 'Không xác nhận' }))
-    expect(panel.getByRole('status').textContent).toContain('Vé giữ nguyên trạng thái')
+    expect(within(panel.getByLabelText('Kết quả soát vé')).getByRole('status').textContent).toContain('Vé giữ nguyên trạng thái')
     expect(calls(/^POST/)).toHaveLength(0)
   })
 
@@ -253,13 +266,45 @@ describe('S03/C01 — Staff check-in', () => {
     expect(panel.queryByRole('button', { name: 'Xác nhận check-in' })).toBeNull()
   })
 
-  it('requires a valid Trip ID and ticket code before calling C01', async () => {
+  it('asks Staff to choose a trip and validates the ticket code before calling C01', async () => {
     renderPage()
     fireEvent.click(screen.getByRole('tab', { name: /Soát vé & check-in/ }))
     const panel = checkInPanel()
-    fireEvent.change(panel.getByLabelText('Mã chuyến (UUID)'), { target: { value: 'abc' } })
+    expect(panel.getByText('Chọn chuyến trước khi kiểm tra vé')).toBeTruthy()
+    expect(panel.getByText('Hành khách đưa').textContent).toContain('1')
     fireEvent.click(panel.getByRole('button', { name: 'Kiểm tra vé' }))
     await waitFor(() => expect(panel.getAllByRole('alert')).toHaveLength(2))
+    expect(panel.getByText('Chọn chuyến trước khi kiểm tra vé').getAttribute('role')).toBe('alert')
+    expect(panel.queryByText(/UUID/i)).toBeNull()
+    fireEvent.change(panel.getByLabelText('Nhập mã vé'), { target: { value: 'TK-AAA1' } })
+    fireEvent.click(panel.getByRole('button', { name: 'Kiểm tra vé' }))
+    expect(panel.getByRole('alert').textContent).toBe('Chọn chuyến trước khi kiểm tra vé')
     expect(calls(/staff\/trips/)).toHaveLength(0)
   })
+})
+
+it('clears ticket and ignores pending eligibility after choosing another trip', async () => {
+  let release: (value: Response) => void = () => undefined
+  routes = [[/check-in-eligibility$/, () => new Promise<Response>(resolve => { release = resolve })]]
+  renderPage()
+  fireEvent.click(screen.getByRole('tab', { name: /Soát vé & check-in/ }))
+  const panel = checkInPanel()
+  const [a, b] = await panel.findAllByRole('button', { name: 'Chọn chuyến' })
+  fireEvent.click(a)
+  fireEvent.change(panel.getByLabelText('Nhập mã vé'), { target: { value: 'TK-AAA1' } })
+  fireEvent.click(panel.getByRole('button', { name: 'Kiểm tra vé' }))
+  await waitFor(() => expect(calls(/check-in-eligibility/)).toHaveLength(1))
+  fireEvent.click(b)
+  expect(panel.getByLabelText<HTMLInputElement>('Nhập mã vé').value).toBe('')
+  await act(async () => release(json(eligibility())))
+  expect(panel.queryByRole('button', { name: 'Xác nhận check-in' })).toBeNull()
+  expect(panel.getByText('Chờ mã vé')).toBeTruthy()
+  routes = [[/check-in-eligibility$/, () => json(eligibility({ tripId: otherTripId }))]]
+  fireEvent.change(panel.getByLabelText('Nhập mã vé'), { target: { value: 'TK-AAA1' } })
+  fireEvent.click(panel.getByRole('button', { name: 'Kiểm tra vé' }))
+  await panel.findByRole('button', { name: 'Xác nhận check-in' })
+  expect(calls(/check-in-eligibility/).at(-1)?.[0]).toContain(otherTripId)
+  fireEvent.click(a)
+  expect(panel.queryByRole('button', { name: 'Xác nhận check-in' })).toBeNull()
+  expect(panel.getByLabelText<HTMLInputElement>('Nhập mã vé').value).toBe('')
 })
