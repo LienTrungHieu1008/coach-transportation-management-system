@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AdminBookingPage } from './features/admin/AdminBookingPage'
 import { AdminRouteStopPage } from './features/admin/AdminRouteStopPage'
 import { AdminScheduleTripPage } from './features/admin/AdminScheduleTripPage'
@@ -28,6 +28,8 @@ import { useNavigation } from './shared/navigation/navigationContext'
 import { RouteGuard } from './shared/navigation/RouteGuard'
 import { SessionProvider } from './shared/session/SessionProvider'
 import { useSession } from './shared/session/sessionContext'
+
+import { formatRoleLabel } from './shared/session/sessionTypes'
 
 const FOCUSABLE_SELECTOR =
   'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
@@ -200,6 +202,18 @@ function AppShell() {
         document.getElementById(focusId)?.focus()
       }
     })
+  }
+
+  function handleQuickOriginSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const term = quickQuery.trim().toLowerCase()
+    if (term && journey.catalogue.data?.length) {
+      const matched = journey.catalogue.data.find(s => s.name.toLowerCase().includes(term))
+      if (matched) {
+        journey.setDraftCriteria({ ...journey.draftCriteria, fromStopId: matched.id })
+      }
+    }
+    scrollToHomeSection('search-trip', 'from-stop')
   }
 
   function handleSubmitSearch() {
