@@ -1,8 +1,8 @@
 import { HoldTimer } from './BookingJourney'
-import { label, selectPayment } from './bookingApi'
+import { routeTitle, label, selectPayment } from './bookingApi'
 import { useCountdown } from './useCountdown'
 import { JourneyIcon } from '../journey/JourneyIcon'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { bookingHandoffApi, classifyHoldError } from '../../shared/booking/bookingHandoffApi'
 import { useBookingDraft } from '../../shared/booking/bookingDraftContext'
 import {
@@ -44,11 +44,12 @@ export function BookingHoldHandoffPage({ onReturnToSeats }: { onReturnToSeats: (
   const [busy, setBusy] = useState<'idle' | 'preview' | 'confirm'>('idle')
   const [errorState, setErrorState] = useState<HoldErrorState | null>(null)
 
-  // Default the first seat's travellerName to the logged-in Passenger's fullName if empty.
+  const initialized = useRef(false)
   useEffect(() => {
-    if (!draft || !session.user) return
-    const first = draft.seats[0]
-    if (first && !first.travellerName.trim()) {
+    const first = draft?.seats[0]
+    if (initialized.current || !first || !session.user) return
+    initialized.current = true
+    if (!first.travellerName.trim()) {
       updateTravellerName(first.physicalSeatId, session.user.fullName)
     }
   }, [draft, session.user, updateTravellerName])
@@ -206,7 +207,7 @@ export function BookingHoldHandoffPage({ onReturnToSeats }: { onReturnToSeats: (
       <div className="detail-heading">
         <div>
           <span className="section-kicker">Xem lại và giữ ghế</span>
-          <h1>{draft.routeName}</h1>
+          <h1>{routeTitle(draft.routeName)}</h1>
           <p>
             {draft.fromStopName} <JourneyIcon name="arrowRight" /> {draft.toStopName}
           </p>

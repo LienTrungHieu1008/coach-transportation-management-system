@@ -28,7 +28,7 @@ public class BookingRepository {
     }
 
     public record HistoryBooking(UUID id, UUID tripId, UUID fromStopId, UUID toStopId, String reference,
-            String status, long amount, Instant createdAt, Instant expiresAt, Instant boardingTime, Instant alightingTime) {}
+            String status, long amount, Instant createdAt, Instant expiresAt, Instant boardingTime, Instant alightingTime, String contactPhone) {}
     public record HistorySeat(UUID bookingId, UUID seatId, String label, String travellerName, long fareAmountVnd,
             String ticketCode, String ticketStatus, Instant issuedAt, Instant checkedInAt) {}
 
@@ -82,7 +82,7 @@ public class BookingRepository {
         return new HistoryBooking(r.getObject("booking_id", UUID.class), r.getObject("trip_id", UUID.class),
                 r.getObject("from_stop_id", UUID.class), r.getObject("to_stop_id", UUID.class), r.getString("booking_reference"),
                 r.getString("status"), r.getLong("total_amount_vnd"), historyTime(r, "hold_created_at"),
-                historyTime(r, "expires_at"), historyTime(r, "boarding_time"), historyTime(r, "alighting_time"));
+                historyTime(r, "expires_at"), historyTime(r, "boarding_time"), historyTime(r, "alighting_time"), r.getString("contact_phone"));
     }
 
     private static Instant historyTime(java.sql.ResultSet r, String column) throws java.sql.SQLException {

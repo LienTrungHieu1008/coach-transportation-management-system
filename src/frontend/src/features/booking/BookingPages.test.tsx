@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import App from '../../App'
 import { response } from '../../test/journeyFixtures'
-import { selectPayment } from './bookingApi'
+import { attemptKey, checkoutState, returnKey, selectPayment, type Payment } from './bookingApi'
 
 const accountId = '00000000-0000-0000-0000-000000000101'
 const bookingId = '00000000-0000-0000-0000-000000000999'
@@ -28,8 +28,9 @@ function mockApi() {
       ...summary, serverTime, attempts: [], tickets: [], refunds: [],
       reconciliation: [{ reason: 'LATE', status: 'ReviewRequired', affectedAmountVnd: 100000 }],
     })
+    if (url.pathname.endsWith('/payments/REF121/booking')) return response({ bookingId })
     if (url.pathname.endsWith(bookingId)) return response({
-      booking: summary, serverTime, seats: [], refunds: [], reconciliation: [],
+      booking: summary, contactPhone: '0900000012', serverTime, seats: [], refunds: [], reconciliation: [],
     })
     if (url.pathname.endsWith('/bookings')) return response({ items: [summary], serverTime, totalItems: 1 })
     return response({ items: [], serverTime })
@@ -57,4 +58,30 @@ it('reads the saved booking on return and shows late money without a valid ticke
   expect(screen.queryByRole('heading', { name: 'Vé đã phát hành' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Thanh toán qua VNPay' })).toBeNull()
   window.history.replaceState(null, '', '/')
+})
+
+it('resolves a returned reference without using the last selected order', async () => {
+  window.history.replaceState(null, '', '/?paymentRef=REF121#my-bookings')
+  selectPayment(accountId, 'another-order')
+  const fetcher = mockApi()
+  render(<App />)
+  expect(await screen.findByText(/0900000012/)).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Chọn chuyến khác' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Tiếp tục thanh toán' })).toBeNull()
+  expect(fetcher.mock.calls.map(([url]) => url)).toContain('/api/v1/bookings/' + bookingId)
+  expect(location.search).toBe('')
+})
+
+it('only offers the saved pending attempt while the hold is valid', () => {
+  const result: Payment = {
+    ...summary, bookingStatus: 'Pending', paymentStatus: 'Pending', serverTime,
+    attempts: [{ reference: 'R1', attemptId: 'a', attemptOrdinal: 1, amountVnd: 100000, status: 'Pending' }],
+    refunds: [], reconciliation: [], tickets: [],
+  }
+  sessionStorage.setItem(attemptKey(accountId, bookingId), 'key')
+  expect(checkoutState(result, accountId, bookingId, 5000).payable).toBeFalsy()
+  sessionStorage.setItem(returnKey(accountId, 'R1'), bookingId)
+  expect(checkoutState(result, accountId, bookingId, 5000).payable).toBeTruthy()
+  expect(checkoutState(result, accountId, bookingId, 0).payable).toBeFalsy()
+  expect(checkoutState({ ...result, paymentStatus: 'Unknown' }, accountId, bookingId, 5000).payable).toBeFalsy()
 })

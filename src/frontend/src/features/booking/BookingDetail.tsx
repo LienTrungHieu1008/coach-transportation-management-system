@@ -1,8 +1,14 @@
-import { Badge, BookingJourney } from './BookingJourney'
+import { Badge, BookingJourney, HoldTimer } from './BookingJourney'
 import { JourneyIcon } from '../journey/JourneyIcon'
 import { useEffect, useRef, useState } from 'react'
 import { ApiClientError } from '../../shared/api/httpClient'
-import { cancel, label, message, money, quoteCancellation, time, type Detail, type Quote } from './bookingApi'
+import { useNavigation } from '../../shared/navigation/navigationContext'
+import { useSession } from '../../shared/session/sessionContext'
+import { useCountdown } from './useCountdown'
+import {
+  routeTitle, cancel, checkoutState, label, message, money, payment, quoteCancellation, reconcile,
+  selectPayment, time, type Detail, type Payment, type Quote,
+} from './bookingApi'
 
 export function BookingDetail({ data, reload }: { data: Detail; reload: () => void }) {
   const { booking, seats } = data
@@ -51,17 +57,97 @@ export function BookingDetail({ data, reload }: { data: Detail; reload: () => vo
     if (booking.bookingStatus === 'Cancelled') dialog.current?.close()
   }, [booking.bookingStatus])
 
+  const { navigate } = useNavigation()
+  const { user } = useSession()
+  const [status, setStatus] = useState<Payment>()
+  const [paymentError, setPaymentError] = useState('')
+  const left = useCountdown({ expiresAt: booking.expiresAt, serverTime: data.serverTime })
+  const expired = booking.bookingStatus === 'Expired' || (booking.bookingStatus === 'Pending' && !left)
+  const { waiting, payable } = checkoutState(booking.bookingStatus === 'Pending' ? status : undefined, user?.accountId ?? '', booking.bookingId, left)
+
+  useEffect(() => {
+    if (booking.bookingStatus !== 'Pending') return
+    const request = new AbortController()
+    let timer: number | undefined
+    const end = Date.now() + 60000
+    async function check() {
+      try {
+        const value = await payment(booking.bookingId, request.signal)
+        if (request.signal.aborted) return
+        setStatus(value)
+        setPaymentError('')
+        if (value.bookingStatus !== booking.bookingStatus || value.paymentStatus !== booking.paymentStatus) {
+          reload()
+        } else if (Date.now() < end && ['Pending', 'Unknown'].includes(value.paymentStatus ?? '')) {
+          timer = window.setTimeout(check, 3000)
+        }
+      } catch (error) {
+        if (!request.signal.aborted) setPaymentError(message(error))
+      }
+    }
+    void check()
+    return () => { request.abort(); window.clearTimeout(timer) }
+  }, [booking, reload])
+
+  async function copy(code: string) {
+    try {
+      await navigator.clipboard.writeText(code)
+      setCopied('Đã sao chép')
+    } catch {
+      setCopied('Không thể sao chép. Hãy chọn mã thủ công.')
+    }
+  }
+
+  async function refresh() {
+    setBusy(true)
+    try {
+      if (waiting) await reconcile(booking.bookingId, new AbortController().signal)
+      reload()
+    } catch (error) { setPaymentError(message(error)) }
+    finally { setBusy(false) }
+  }
+
   return <>
-    <div className="bk-summary">
-      <h2>{booking.journey.routeName}</h2>
-      <span>{booking.seatCount} ghế</span>
-      <strong>{money(booking.totalAmountVnd)}</strong>
-      <p>{label(booking.paymentStatus)}</p>
-      <PaymentNotes refunds={data.refunds} reconciliation={data.reconciliation} />
+    <header className="bk-box bk-overview">
+      <Badge status={expired ? 'Expired' : booking.bookingStatus} />
+      <h1>{routeTitle(booking.journey.routeName)}</h1>
+      <BookingJourney booking={booking} />
+      <div className="booking-actions">
+        <span>Mã đặt chỗ <code className="inline-code">{booking.bookingReference}</code></span>
+        <button className="outline-button" onClick={() => void copy(booking.bookingReference)}>Sao chép</button>
+        <span role="status">{copied}</span>
+      </div>
+    </header>
+    <div className="booking-cards">
+      <section className="bk-box">
+        <h2>Hành khách và ghế</h2>
+        <p>Số điện thoại liên hệ · {data.contactPhone || 'Chưa có thông tin'}</p>
+        {seats.map(seat => <div className="bk-traveller" key={seat.physicalSeatId}>
+          <b>{seat.label}</b><span>{seat.travellerName}</span><strong>{money(seat.fareAmountVnd)}</strong>
+        </div>)}
+      </section>
+      <section className="bk-box">
+        <h2>Thanh toán · {money(booking.totalAmountVnd)}</h2>
+        <p role="status">{waiting ? 'Đang chờ xác nhận thanh toán' : label(booking.paymentStatus)}</p>
+        <PaymentNotes refunds={data.refunds} reconciliation={data.reconciliation} />
+        {booking.bookingStatus === 'Pending' && !expired && <HoldTimer left={left} />}
+        {expired && <p>Đã hết hạn giữ ghế. Vui lòng chọn lại chuyến.</p>}
+        {paymentError && <p role="alert">{paymentError}</p>}
+        <div className="booking-actions">
+          {expired && <button className="primary-button" onClick={() => navigate('home')}>Chọn chuyến khác</button>}
+          {payable && user && !paymentError && <button className="primary-button" onClick={() => {
+            selectPayment(user.accountId, booking.bookingId)
+            navigate('payment')
+          }}>{status?.paymentStatus === 'Failed' ? 'Thanh toán lại' : 'Tiếp tục thanh toán'}</button>}
+          {(waiting || paymentError) && <button disabled={busy} className="outline-button" onClick={() => void refresh()}>Kiểm tra lại thanh toán</button>}
+          {booking.bookingStatus === 'Pending' && !expired && !waiting && status && status.attempts.length >= 3 && <p>Đã hết lượt thanh toán.</p>}
+        </div>
+      </section>
     </div>
     <h2>Vé điện tử</h2>
+    {!seats.some(seat => seat.ticket) && <p>Chưa phát hành vé.</p>}
     <div className="booking-cards">
-      {seats.map(seat => <article className="bk-ticket" key={seat.physicalSeatId}>
+      {seats.filter(seat => seat.ticket).map(seat => <article className="bk-ticket" key={seat.physicalSeatId}>
         <div className="bk-ticket-top">
           <header><b>BusTrip</b><span>Vé điện tử</span></header>
           <BookingJourney booking={booking} />
@@ -76,16 +162,15 @@ export function BookingDetail({ data, reload }: { data: Detail; reload: () => vo
           <p>Phát hành lúc {time(seat.ticket.issuedAt)}</p>
           {seat.ticket.checkedInAt && <p>Check-in lúc {time(seat.ticket.checkedInAt)}</p>}
           <button className="outline-button" type="button" onClick={() => {
-            void navigator.clipboard.writeText(seat.ticket!.ticketCode)
-              .then(() => setCopied('Đã sao chép mã vé.'), () => setCopied('Không thể sao chép. Bạn có thể chọn mã vé thủ công.'))
+            void copy(seat.ticket!.ticketCode)
           }}>Sao chép mã vé ghế {seat.label}</button>
         </> : <p>Chưa phát hành vé</p>}
         </div>
       </article>)}
     </div>
-    <p role="status">{copied}</p>
+
     {notice && !open && <p role="status">{notice}</p>}
-    {(booking.bookingStatus === 'Pending' || booking.bookingStatus === 'Confirmed') &&
+    {!expired && (booking.bookingStatus === 'Pending' || booking.bookingStatus === 'Confirmed') &&
       <button ref={trigger} type="button" className="outline-button" onClick={() => {
         setNotice('')
         dialog.current?.showModal()
@@ -96,7 +181,7 @@ export function BookingDetail({ data, reload }: { data: Detail; reload: () => vo
       onCancel={event => { if (active.current) event.preventDefault() }}
       onClose={() => { setOpen(false); trigger.current?.focus() }}>
       <h2 id="cancel-title"><JourneyIcon name="alert" /> Hủy đặt chỗ</h2>
-      <strong>{booking.journey.routeName}</strong>
+      <strong>{routeTitle(booking.journey.routeName)}</strong>
       <p>{time(booking.boardingTime)}</p>
       <p>Toàn bộ ghế {seats.map(seat => seat.label).join(', ')} sẽ được hủy.</p>
       {notice && open && <p role="alert">{notice}</p>}

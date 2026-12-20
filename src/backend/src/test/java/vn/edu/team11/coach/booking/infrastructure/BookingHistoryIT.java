@@ -199,12 +199,14 @@ class BookingHistoryIT {
     }
     @Test void ownedHistoryAndTwoTicketsUseSnapshots() throws Exception {
         UUID id=booking(ACCOUNT,2); confirm(id);
+        jdbc.update("update booking set contact_phone=? where booking_id=?", "0900000012",id);
         var before=history.detail(REQUESTER,id);
         jdbc.update("update identity_account set full_name='Changed contact' where account_id=?",ACCOUNT);
         jdbc.update("update vehicle set is_active=false");
         jdbc.update("update trip set status='Completed'");
         var after=history.detail(REQUESTER,id);
         assertThat(after).isEqualTo(before);
+        assertThat(after.contactPhone()).isEqualTo("0900000012");
         assertThat(after.booking().paymentStatus()).isEqualTo("Succeeded");
         assertThat(after.booking().boardingTime().getOffset().getTotalSeconds()).isEqualTo(7*3600);
         assertThat(after.seats()).hasSize(2).extracting(s -> s.ticket().ticketCode()).doesNotHaveDuplicates();

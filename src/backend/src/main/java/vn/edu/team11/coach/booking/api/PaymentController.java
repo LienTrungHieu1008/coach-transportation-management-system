@@ -48,7 +48,7 @@ public class PaymentController {
         URI url = URI.create(configured);
         boolean loopback = "localhost".equals(url.getHost()) || "127.0.0.1".equals(url.getHost());
         if (url.getHost() == null || url.getRawUserInfo() != null || url.getRawQuery() != null
-                || !"payment".equals(url.getFragment())
+                || (!"payment".equals(url.getFragment()) && !"my-bookings".equals(url.getFragment()))
                 || !("https".equals(url.getScheme()) || (loopback && "http".equals(url.getScheme())))) {
             throw new IllegalArgumentException("Invalid booking payment UI URL");
         }
@@ -100,11 +100,19 @@ public class PaymentController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("RspCode", code, "Message", message));
     }
 
+    @GetMapping("/api/v1/payments/{reference}/booking")
+    public ResponseEntity<Map<String, UUID>> booking(Authentication auth, @PathVariable String reference) {
+        var id = service.bookingFor(passenger(auth), reference);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("bookingId", id));
+    }
+
     @GetMapping("/api/v1/payments/vnpay/return")
     public ResponseEntity<?> returned(@RequestParam MultiValueMap<String, String> query) {
-        service.verifyReturn(query);
+        var reference = service.verifyReturn(query);
         if (returnPage != null) {
-            return ResponseEntity.status(303).location(returnPage).cacheControl(CacheControl.noStore())
+            var target = URI.create(returnPage.toASCIIString().split("#", 2)[0]
+                    + "?paymentRef=" + reference + "#my-bookings");
+            return ResponseEntity.status(303).location(target).cacheControl(CacheControl.noStore())
                     .header("Referrer-Policy", "no-referrer").build();
         }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("status", "CHECK_PAYMENT_STATUS"));
