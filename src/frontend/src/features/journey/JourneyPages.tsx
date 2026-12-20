@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import type { SearchCriteria, SeatAvailability, StopOption, TripDetails, TripSearchItem, TripSearchPage } from '../../shared/api/journeyTypes'
 import { MAX_BOOKING_SEATS, type SelectedSeatDraft } from '../../shared/booking/bookingHandoffTypes'
 import { JourneyIcon } from './JourneyIcon'
+import { StopCombobox } from './StopCombobox'
+import { findMatchingStop } from './stopSearch'
 import { describeError } from './journeyErrors'
 import { useSeatAvailability, type SeatSelection } from './useSeatAvailability'
 import { vietnamDate, type JourneyPage, type LoadState } from './useJourneyState'
@@ -279,26 +281,26 @@ function Loading({ text }: { text: string }) {
   )
 }
 
-function stopSearchKey(value: string) {
-  return value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]/g, '')
-}
-
-function matchingStops(stops: StopOption[], query: string, selectedId: string) {
-  const key = stopSearchKey(query)
-  return stops.filter(stop => stop.id === selectedId || stopSearchKey(stop.name).includes(key))
-}
-
-export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, onOpenGuide }: {
+export function HomePage({
+  criteria,
+  setCriteria,
+  catalogue,
+  onSubmit,
+  onRetry,
+  onOpenGuide,
+  isAuthenticated = false,
+  preferredBoardingStop = '',
+}: {
   criteria: SearchCriteria
   setCriteria: (criteria: SearchCriteria) => void
   catalogue: LoadState<StopOption[]>
   onSubmit: () => void
   onRetry: () => void
   onOpenGuide?: () => void
+  isAuthenticated?: boolean
+  preferredBoardingStop?: string
 }) {
   const [message, setMessage] = useState('')
-  const [fromQuery, setFromQuery] = useState('')
-  const [toQuery, setToQuery] = useState('')
   const [openFaqIndex, setOpenFaqIndex] = useState<number>(0)
   const [activeRouteIndex, setActiveRouteIndex] = useState(0)
   const [faqQuestion, setFaqQuestion] = useState('')
@@ -349,15 +351,11 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
   }
 
   function resetCriteria() {
-    setFromQuery('')
-    setToQuery('')
     setCriteria({ fromStopId: '', toStopId: '', boardingDate: minDate })
     setMessage('')
   }
 
   function swapStops() {
-    setFromQuery(toQuery)
-    setToQuery(fromQuery)
     setCriteria({
       ...criteria,
       fromStopId: criteria.toStopId,
@@ -366,11 +364,37 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
     setMessage('')
   }
 
+  function applyPreferredBoardingStop() {
+    const preferred = preferredBoardingStop.trim()
+    if (!preferred) {
+      setMessage('Bạn chưa nhập điểm xuất phát quen thuộc trong Trang cá nhân.')
+      return
+    }
+
+    const matched = findMatchingStop(stops, preferred)
+
+    if (!matched) {
+      setMessage(`Không tìm thấy điểm phục vụ phù hợp với "${preferred}".`)
+      return
+    }
+
+    setCriteria({ ...criteria, fromStopId: matched.id })
+    setMessage('')
+  }
+
   function focusSearchForm() {
     const section = document.getElementById('search-trip')
     section?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     const input = document.getElementById('from-stop')
     input?.focus()
+  }
+
+  function focusFeaturedRoutes() {
+    const coastalIdx = featuredRoutes.findIndex(item => item.image === '/images/skilens-coastal-route.jpg')
+    if (coastalIdx >= 0) {
+      setActiveRouteIndex(coastalIdx)
+    }
+    document.getElementById('work')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
   const stops = catalogue.data ?? []
@@ -392,21 +416,19 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
                 <div className="field">
                   <label htmlFor="from-stop">
                     <JourneyIcon name="bus" className="field-label-icon" />
-                    Điểm đón
+                    Điểm xuất phát
                   </label>
-                  <span id="from-stop-hint" className="stop-filter-hint">Gõ để lọc, rồi chọn bến</span>
-                  <input type="search" className="stop-filter-input" aria-label="Lọc điểm đón" aria-describedby="from-stop-hint" placeholder="Nhập tên bến..." value={fromQuery} onChange={e => { setFromQuery(e.target.value); setCriteria({ ...criteria, fromStopId: '' }) }} />
-                  <div className="select-wrap">
-                    <select
-                      id="from-stop"
-                      value={criteria.fromStopId}
-                      onChange={e => setCriteria({ ...criteria, fromStopId: e.target.value })}
-                      disabled={catalogue.loading}
-                    >
-                      <option value="">Chọn điểm đón</option>
-                      {matchingStops(stops, fromQuery, criteria.fromStopId).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                    </select>
-                  </div>
+                  <StopCombobox
+                    id="from-stop"
+                    label="Điểm xuất phát"
+                    placeholder="Chọn điểm xuất phát"
+                    value={criteria.fromStopId}
+                    stops={stops}
+                    disabled={catalogue.loading}
+                    otherStopId={criteria.toStopId}
+                    iconName="bus"
+                    onChange={fromStopId => setCriteria({ ...criteria, fromStopId })}
+                  />
                 </div>
 
                 <div className="field-swap-wrap">
@@ -427,19 +449,17 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
                     <JourneyIcon name="pin" className="field-label-icon" />
                     Điểm trả
                   </label>
-                  <span id="to-stop-hint" className="stop-filter-hint">Gõ để lọc, rồi chọn bến</span>
-                  <input type="search" className="stop-filter-input" aria-label="Lọc điểm trả" aria-describedby="to-stop-hint" placeholder="Nhập tên bến..." value={toQuery} onChange={e => { setToQuery(e.target.value); setCriteria({ ...criteria, toStopId: '' }) }} />
-                  <div className="select-wrap">
-                    <select
-                      id="to-stop"
-                      value={criteria.toStopId}
-                      onChange={e => setCriteria({ ...criteria, toStopId: e.target.value })}
-                      disabled={catalogue.loading}
-                    >
-                      <option value="">Chọn điểm trả</option>
-                      {matchingStops(stops, toQuery, criteria.toStopId).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                    </select>
-                  </div>
+                  <StopCombobox
+                    id="to-stop"
+                    label="Điểm trả"
+                    placeholder="Chọn điểm trả"
+                    value={criteria.toStopId}
+                    stops={stops}
+                    disabled={catalogue.loading}
+                    otherStopId={criteria.fromStopId}
+                    iconName="pin"
+                    onChange={toStopId => setCriteria({ ...criteria, toStopId })}
+                  />
                 </div>
 
                 <div className="field date-field">
@@ -463,6 +483,22 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
                   <span>Ngày lên xe theo giờ Việt Nam. Giá và tình trạng chuyến được xác minh khi tra cứu.</span>
                 </p>
                 <div className="search-button-group">
+                  {isAuthenticated && (
+                    <button
+                      type="button"
+                      className="outline-button reset-button preferred-stop-btn"
+                      disabled={catalogue.loading || !stops.length}
+                      title={
+                        preferredBoardingStop.trim()
+                          ? `Áp dụng: ${preferredBoardingStop.trim()}`
+                          : 'Chưa cài đặt trong Trang cá nhân'
+                      }
+                      onClick={applyPreferredBoardingStop}
+                    >
+                      <JourneyIcon name="pin" />
+                      <span>Điểm xuất phát quen thuộc</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="outline-button reset-button"
@@ -521,8 +557,8 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
             <button
               type="button"
               className="sk-video-preview"
-              onClick={onOpenGuide ?? focusSearchForm}
-              aria-label="Mở hướng dẫn tra cứu hành trình"
+              onClick={focusFeaturedRoutes}
+              aria-label="Xem cung đường biển Đà Nẵng - Huế trong phần Những cung đường nổi bật"
             >
               <img
                 src="/images/skilens-coastal-route.jpg"
@@ -534,8 +570,7 @@ export function HomePage({ criteria, setCriteria, catalogue, onSubmit, onRetry, 
                 <JourneyIcon name="play" />
               </span>
               <span className="sk-video-caption">
-                <span className="volt-dot" aria-hidden="true" />
-                Khám phá hành trình · UTC+7
+                Cung đường biển Đà Nẵng - Huế
               </span>
             </button>
           </div>

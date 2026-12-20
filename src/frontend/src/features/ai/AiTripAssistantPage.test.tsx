@@ -178,7 +178,7 @@ describe('UC-P11 AI Trip Assistant UI', () => {
     const alert = await screen.findByRole('alert')
     expect(within(alert).getByRole('heading', { name: /quá thời gian/ })).toBeTruthy()
     fireEvent.click(within(alert).getByRole('button', { name: /Tìm chuyến thủ công/ }))
-    await screen.findByLabelText('Điểm đón')
+    await screen.findByLabelText('Điểm xuất phát')
   })
 
   it('shows rate-limit fallback with retry-after seconds on HTTP 429', async () => {

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><title>BusTrip</title><g transform="translate(-26.75 -24.96) scale(1.195)" fill="none">
+  
+  <!-- Upper B bowl with inner counter (even-odd) -->
+  <path
+    fill="#FFFFFF"
+    fill-rule="evenodd"
+    d="M72 38H146C174 38 190 54 190 78C190 95 182 108 168 114C158 106 144 102 128 102C104 102 82 110 60 118V50C60 43.4 65.4 38 72 38ZM96 70V104C107 100.5 118 98 130 98C144 98 154 92 154 83C154 74.5 147 70 136 70H96Z"
+  />
+  <!-- Coach body + lower-right B bowl with negative-space side window and windshield -->
+  <path
+    fill="#FFFFFF"
+    fill-rule="evenodd"
+    d="M60 128C82 120 105 112 129 112C156 112 178 122 190 139C196 148 199 158 199 170C199 196 181 215 154 218C136 196 105 178 60 172V128ZM60 138V154C82 154 102 157 122 162C127 163.5 131 160 130 155L125 129C124 124 120 122 115 122.5C96 124.5 78 130 60 138ZM138 125L145 159C146 164 150 167 156 167H174C179 167 182 163 181 158C177 141 165 127 146 123C141 122 137 122.5 138 125Z"
+  />
+  <!-- Lower-left B foot (below the sweeping highway arc) -->
+  <path
+    fill="#FFFFFF"
+    d="M60 184C88 189 109 201 123 218H72C65.4 218 60 212.6 60 206V184Z"
+  />
+  <!-- Signature volt-lime headlight dot -->
+  <circle cx="155" cy="186" r="8.5" fill="#D2ED3B" />
+</g></svg>

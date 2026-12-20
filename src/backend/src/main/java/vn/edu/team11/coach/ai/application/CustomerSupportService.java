@@ -7,11 +7,14 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
@@ -44,6 +47,12 @@ public final class CustomerSupportService {
     private static final Pattern EMBEDDED_BOOKING_REF_PATTERN = Pattern.compile("(?i)\\b(BK-[A-Za-z0-9-]{2,61})\\b");
     private static final Pattern ACTION_INTENT_HINT = Pattern.compile(
             "(?iu)\\b(đặt\\s+giúp|giữ\\s+ghế\\s+giúp|giữ\\s+giúp|đổi\\s+ghế|hủy\\s+giúp|hủy\\s+đặt\\s+chỗ\\s+này|hủy\\s+vé\\s+này|thanh\\s+toán\\s+giúp|xác\\s+nhận\\s+thanh\\s+toán|xuất\\s+vé\\s+giúp|hoàn\\s+tiền\\s+giúp)\\b");
+    private static final Pattern DIGITS_PATTERN = Pattern.compile("\\d+");
+    private static final Pattern TECH_CODE_PATTERN = Pattern.compile("(?i)\\b(?:UC|BR)-[A-Z0-9-]+\\b");
+    private static final Pattern URL_PATTERN = Pattern.compile("(?i)(?:https?://|www\\.)");
+    private static final Pattern FORBIDDEN_PROMISE_PATTERN = Pattern.compile(
+            "(?iu)(đã\\s+(?:đặt\\s+vé|giữ\\s+ghế|giữ\\s+chỗ|thanh\\s+toán|hủy\\s+vé|hủy\\s+đặt\\s+chỗ|hoàn\\s+tiền|xuất\\s+vé)|(?:cam\\s+kết|đảm\\s+bảo|chắc\\s+chắn)\\s+còn\\s+ghế)");
+    private static final Pattern HUNDRED_PERCENT_PATTERN = Pattern.compile("100\\s*%");
 
     private final AiRequestLimiter requestLimiter;
     private final InputSanitizer inputSanitizer;
@@ -155,14 +164,21 @@ public final class CustomerSupportService {
             return answerPublicTrip(requestId, normalizedTripId, deadline);
         }
 
-        // 4. Classify natural-language question via backend LlmGateway.
+        // 4. Classify natural-language question via backend LlmGateway (with approved FAQs for natural grounded replies).
         if (isDeadlineExceeded(deadline)) {
             return timeoutFallback(requestId, defaultFallbackUc);
         }
+        List<FaqEntry> approvedFaqsForPrompt = List.of();
+        try {
+            approvedFaqsForPrompt = faqRepository.findAllApproved();
+        } catch (RuntimeException ex) {
+            LOG.warn("Unable to preload approved FAQs for prompt: requestId={}", requestId);
+        }
+
         LlmGenerationResult classificationResult;
         try {
             classificationResult = llmGateway.generateText(
-                    promptBuilder.buildClassificationSystemInstruction(),
+                    promptBuilder.buildClassificationSystemInstruction(approvedFaqsForPrompt),
                     safeInput,
                     deadline);
         } catch (AiProviderAccessException ex) {
@@ -199,7 +215,8 @@ public final class CustomerSupportService {
 
         // 6. Dispatch by classified intent.
         return switch (intent.category()) {
-            case GENERAL_POLICY -> answerPolicy(requestId, intent.topic(), deadline);
+            case GENERAL_POLICY -> answerPolicy(requestId, intent.topic(), intent.replyMessage(), deadline);
+            case SMALL_TALK -> answerSmallTalk(requestId, intent.replyMessage());
             case TRIP_FACT -> answerPublicTrip(requestId, intent.tripReference(), deadline);
             case BOOKING_STATUS -> answerOwnedBooking(requestId, intent.bookingReference(), requester, deadline);
             case ACTION_REQUEST -> actionNotAllowedFallback(requestId, intent.requestedAction());
@@ -210,26 +227,51 @@ public final class CustomerSupportService {
                     FallbackReason.POLICY_UNKNOWN,
                     "POLICY_GUARD",
                     "BR-P12-04",
-                    "Mục hỗ trợ khách hàng chỉ giải đáp chính sách, thông tin chuyến đã biết và trạng thái đặt chỗ của bạn. Để tìm hoặc gợi ý chuyến xe phù hợp, vui lòng dùng chức năng Tìm chuyến (UC-P04) hoặc Gợi ý chuyến bằng AI (UC-P11).",
+                    isSafeNaturalReplyWithoutNumbers(intent.replyMessage())
+                            ? intent.replyMessage().trim()
+                            : "Mục hỗ trợ khách hàng chỉ giải đáp chính sách, thông tin chuyến đã biết và trạng thái đặt chỗ của bạn. Để tìm hoặc gợi ý chuyến xe phù hợp, vui lòng dùng chức năng Tìm chuyến hoặc Gợi ý chuyến bằng AI.",
                     "UC-P04",
                     null,
                     null);
-            case OUT_OF_SCOPE -> noApprovedPolicyFallback(requestId);
+            case OUT_OF_SCOPE -> noApprovedPolicyFallback(
+                    requestId,
+                    isSafeNaturalReplyWithoutNumbers(intent.replyMessage())
+                            ? ensureSentenceEnding(intent.replyMessage().trim())
+                            : "Hiện chưa có nội dung chính sách hoặc thông tin được phê duyệt để trả lời câu hỏi này.");
             case UNCLEAR -> new CustomerSupportOutcome.Clarification(
                     requestId,
                     FallbackReason.INVALID_CRITERIA,
                     "SUPPORT_CLASSIFIER",
                     "UC-P12-A1",
-                    "Câu hỏi chưa đủ rõ để xác định chủ đề hỗ trợ. Vui lòng nêu rõ hơn về chính sách (đặt vé, giữ ghế, thanh toán, hủy/hoàn tiền, check-in), mã chuyến xe hoặc mã đặt chỗ bạn cần tra cứu.",
+                    isSafeNaturalReply(intent.replyMessage())
+                            ? intent.replyMessage().trim()
+                            : "Câu hỏi chưa đủ rõ để xác định chủ đề hỗ trợ. Vui lòng nêu rõ hơn về chính sách (đặt vé, giữ ghế, thanh toán, hủy/hoàn tiền, check-in), mã chuyến xe hoặc mã đặt chỗ bạn cần tra cứu.",
                     intent.understoodSummary(),
                     null,
                     "UC-P04");
         };
     }
 
+    private static CustomerSupportOutcome answerSmallTalk(String requestId, String aiReply) {
+        String reply = isSafeNaturalReply(aiReply)
+                ? aiReply.trim()
+                : "Chào bạn! Mình có thể hỗ trợ giải đáp các chính sách đặt vé, giữ ghế, thanh toán, hủy/hoàn tiền, check-in hoặc tra cứu thông tin chuyến xe và đặt chỗ. Bạn cần hỏi gì nào?";
+        return new CustomerSupportOutcome.Success(
+                requestId,
+                "AI_CONVERSATION",
+                "small-talk",
+                null,
+                null,
+                reply,
+                null,
+                null,
+                null);
+    }
+
     private CustomerSupportOutcome answerPolicy(
             String requestId,
             SupportTopic topic,
+            String naturalReply,
             Instant deadline) {
         if (topic == null) {
             return noApprovedPolicyFallback(requestId);
@@ -256,7 +298,9 @@ public final class CustomerSupportService {
         }
 
         FaqEntry faq = approvedFaq.get();
-        String groundedAnswer = formatApprovedFaqAnswer(faq);
+        String groundedAnswer = isGroundedPolicyReply(naturalReply, faq)
+                ? naturalReply.trim()
+                : formatApprovedFaqAnswer(faq);
         String sourceRef = faq.topic().code() + ":" + faq.version() + " (" + faq.sourceRef() + ")";
         return new CustomerSupportOutcome.Success(
                 requestId,
@@ -270,10 +314,65 @@ public final class CustomerSupportService {
                 null);
     }
 
+    private static boolean isSafeNaturalReply(String reply) {
+        if (!hasText(reply)) {
+            return false;
+        }
+        String trimmed = reply.trim();
+        return !InputSanitizer.containsSensitiveContact(trimmed)
+                && !URL_PATTERN.matcher(trimmed).find()
+                && !TECH_CODE_PATTERN.matcher(trimmed).find()
+                && !FORBIDDEN_PROMISE_PATTERN.matcher(trimmed).find();
+    }
+
+    private static boolean isSafeNaturalReplyWithoutNumbers(String reply) {
+        return isSafeNaturalReply(reply) && !DIGITS_PATTERN.matcher(reply).find();
+    }
+
+    private static boolean isGroundedPolicyReply(String naturalReply, FaqEntry faq) {
+        if (!isSafeNaturalReply(naturalReply)) {
+            return false;
+        }
+        String trimmed = naturalReply.trim();
+        Set<String> allowedNumbers = extractDigitTokens(faq.content());
+        for (String number : extractDigitTokens(trimmed)) {
+            if (!allowedNumbers.contains(number)) {
+                return false;
+            }
+        }
+        if (faq.topic() == SupportTopic.CANCELLATION_REFUND
+                && HUNDRED_PERCENT_PATTERN.matcher(trimmed).find()) {
+            String lower = trimmed.toLowerCase(Locale.ROOT);
+            if (!lower.contains("nhà xe") && !lower.contains("hủy chuyến")) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static Set<String> extractDigitTokens(String text) {
+        Set<String> tokens = new HashSet<>();
+        if (text == null || text.isEmpty()) {
+            return tokens;
+        }
+        Matcher matcher = DIGITS_PATTERN.matcher(text);
+        while (matcher.find()) {
+            tokens.add(matcher.group());
+        }
+        return tokens;
+    }
+
+    private static String ensureSentenceEnding(String text) {
+        if (text.endsWith(".") || text.endsWith("!") || text.endsWith("?")) {
+            return text;
+        }
+        return text + ".";
+    }
+
     private static String formatApprovedFaqAnswer(FaqEntry faq) {
-        return faq.title() + " (" + faq.sourceRef() + "):\n"
-                + faq.content()
-                + "\n\nLưu ý: Đây là nội dung chính sách đã phê duyệt (chỉ đọc). Trợ lý không đặt vé, giữ ghế, thanh toán hay cam kết số ghế trống.";
+        return faq.title() + ":\n"
+                + faq.content().trim()
+                + "\n\nLưu ý: Trợ lý chỉ cung cấp thông tin chính sách đã phê duyệt, không tự đặt vé, giữ ghế, thanh toán hay cam kết số ghế trống.";
     }
 
     private CustomerSupportOutcome answerPublicTrip(
@@ -301,7 +400,7 @@ public final class CustomerSupportService {
                     FallbackReason.INVALID_CRITERIA,
                     "TRIP_REFERENCE_VALIDATOR",
                     "UC-P12-A1",
-                    "Mã chuyến xe chưa đúng định dạng UUID hợp lệ. Vui lòng kiểm tra lại mã chuyến trong trang Tìm chuyến (UC-P04) và nhập lại.",
+                    "Mã chuyến xe chưa đúng định dạng UUID hợp lệ. Vui lòng kiểm tra lại mã chuyến trong trang Tìm chuyến và nhập lại.",
                     "Mã chuyến xe bạn nhập chưa hợp lệ.",
                     "TRIP_ID",
                     "UC-P04");
@@ -318,19 +417,19 @@ public final class CustomerSupportService {
             if (ex.getCode() == TripQueryErrorCode.TRIP_NOT_FOUND) {
                 return noApprovedPolicyFallback(
                         requestId,
-                        "Không tìm thấy thông tin công khai cho mã chuyến xe đã cung cấp. Vui lòng kiểm tra lại mã chuyến hoặc tìm chuyến hiện có tại UC-P04.");
+                        "Không tìm thấy thông tin công khai cho mã chuyến xe đã cung cấp. Vui lòng kiểm tra lại mã chuyến hoặc dùng chức năng Tìm chuyến.");
             }
             LOG.warn("Public trip facts read failed: requestId={} code={}", requestId, ex.getCode());
             return dataRetrievalFailureFallback(
                     requestId,
                     "UC-P04",
-                    "Hiện không thể truy xuất dữ liệu chuyến xe để xác minh thông tin. Hệ thống không hiển thị trạng thái chưa xác thực; vui lòng thử lại sau hoặc dùng UC-P04.");
+                    "Hiện không thể truy xuất dữ liệu chuyến xe để xác minh thông tin. Hệ thống không hiển thị trạng thái chưa xác thực; vui lòng thử lại sau hoặc dùng chức năng Tìm chuyến.");
         } catch (RuntimeException ex) {
             LOG.warn("Unexpected trip facts read failure: requestId={}", requestId);
             return dataRetrievalFailureFallback(
                     requestId,
                     "UC-P04",
-                    "Hiện không thể truy xuất dữ liệu chuyến xe để xác minh thông tin. Vui lòng thử lại sau hoặc dùng UC-P04.");
+                    "Hiện không thể truy xuất dữ liệu chuyến xe để xác minh thông tin. Vui lòng thử lại sau hoặc dùng chức năng Tìm chuyến.");
         }
 
         if (isDeadlineExceeded(deadline)) {
@@ -364,7 +463,7 @@ public final class CustomerSupportService {
                     FallbackReason.LOGIN_REQUIRED,
                     "IDENTITY_SESSION",
                     "UC-P12-A4",
-                    "Bạn cần đăng nhập tài khoản Hành khách (UC-P02) để xem thông tin đặt chỗ cá nhân. Câu hỏi chính sách chung vẫn có thể hỏi công khai.",
+                    "Bạn cần đăng nhập tài khoản Hành khách để xem thông tin đặt chỗ cá nhân. Câu hỏi chính sách chung vẫn có thể hỏi công khai.",
                     "UC-P02",
                     null,
                     null);
@@ -405,7 +504,7 @@ public final class CustomerSupportService {
                     FallbackReason.INVALID_CRITERIA,
                     "BOOKING_REFERENCE_VALIDATOR",
                     "UC-P12-A1",
-                    "Mã đặt chỗ chưa đúng định dạng hợp lệ (chỉ gồm chữ, số và dấu gạch nối, tối đa 64 ký tự). Vui lòng kiểm tra lại trong mục Đặt chỗ của tôi (UC-P06).",
+                    "Mã đặt chỗ chưa đúng định dạng hợp lệ (chỉ gồm chữ, số và dấu gạch nối, tối đa 64 ký tự). Vui lòng kiểm tra lại trong mục Đặt chỗ của tôi.",
                     "Mã đặt chỗ bạn nhập chưa hợp lệ.",
                     "BOOKING_REFERENCE",
                     "UC-P06");
@@ -489,7 +588,7 @@ public final class CustomerSupportService {
                 yield dataRetrievalFailureFallback(
                         requestId,
                         "UC-P06",
-                        "Hiện không thể truy xuất dữ liệu đặt chỗ từ dịch vụ Booking. Hệ thống không hiển thị trạng thái chưa xác thực; vui lòng thử lại sau hoặc xem trong Đặt chỗ của tôi (UC-P06).");
+                        "Hiện không thể truy xuất dữ liệu đặt chỗ từ dịch vụ Booking. Hệ thống không hiển thị trạng thái chưa xác thực; vui lòng thử lại sau hoặc xem trong Đặt chỗ của tôi.");
             }
         };
     }
@@ -503,7 +602,7 @@ public final class CustomerSupportService {
                 FallbackReason.BOOKING_INACCESSIBLE,
                 "BOOKING_QUERY_PORT",
                 "UC-P12-A5",
-                "Không tìm thấy đặt chỗ thuộc quyền truy cập của tài khoản hiện tại. Vui lòng kiểm tra lại mã đặt chỗ trong mục Đặt chỗ của tôi (UC-P06).",
+                "Không tìm thấy đặt chỗ thuộc quyền truy cập của tài khoản hiện tại. Vui lòng kiểm tra lại mã đặt chỗ trong mục Đặt chỗ của tôi.",
                 "UC-P06",
                 null,
                 null);
@@ -511,6 +610,7 @@ public final class CustomerSupportService {
 
     private static CustomerSupportOutcome.Fallback actionNotAllowedFallback(String requestId, String requestedAction) {
         String suggestedUc = resolveActionUseCase(requestedAction);
+        String actionLabel = resolveActionLabel(requestedAction);
         return new CustomerSupportOutcome.Fallback(
                 requestId,
                 200,
@@ -518,10 +618,22 @@ public final class CustomerSupportService {
                 FallbackReason.ACTION_NOT_ALLOWED,
                 "POLICY_GUARD",
                 "UC-P12-A6",
-                "Trợ lý AI chỉ hỗ trợ tra cứu thông tin và giải đáp chính sách (chỉ đọc), không thể đặt vé, giữ ghế, đổi ghế, thanh toán, xuất vé hay hủy/hoàn tiền thay bạn. Vui lòng thực hiện trực tiếp tại chức năng tương ứng (" + suggestedUc + ").",
+                "Trợ lý AI chỉ hỗ trợ tra cứu thông tin và giải đáp chính sách (chỉ đọc), không thể đặt vé, giữ ghế, đổi ghế, thanh toán, xuất vé hay hủy/hoàn tiền thay bạn. Vui lòng thực hiện trực tiếp tại chức năng " + actionLabel + ".",
                 suggestedUc,
                 null,
                 null);
+    }
+
+    private static String resolveActionLabel(String requestedAction) {
+        if (requestedAction == null) {
+            return "Tìm chuyến";
+        }
+        return switch (requestedAction.trim().toUpperCase(Locale.ROOT)) {
+            case "BOOK_SEAT", "HOLD_SEAT", "CHANGE_SEAT" -> "chọn ghế và giữ chỗ";
+            case "PAY", "ISSUE_TICKET" -> "thanh toán";
+            case "CANCEL_BOOKING", "REFUND" -> "hủy đặt chỗ";
+            default -> "Đặt chỗ của tôi";
+        };
     }
 
     private static String resolveActionUseCase(String requestedAction) {
@@ -546,7 +658,7 @@ public final class CustomerSupportService {
         String contact = contactConfig.getConfiguredContact().orElse(null);
         String fullMessage = contact != null
                 ? baseMessage + " Vui lòng liên hệ kênh hỗ trợ chính thức của nhà xe: " + contact + "."
-                : baseMessage + " Kênh liên hệ chính thức của nhà xe hiện chưa được cấu hình trên hệ thống demo; bạn có thể tra cứu trực tiếp tại Tìm chuyến (UC-P04) hoặc Đặt chỗ của tôi (UC-P06).";
+                : baseMessage + " Kênh liên hệ chính thức của nhà xe hiện chưa được cấu hình trên hệ thống demo; bạn có thể tra cứu trực tiếp tại Tìm chuyến hoặc Đặt chỗ của tôi.";
         return new CustomerSupportOutcome.Fallback(
                 requestId,
                 200,
@@ -696,7 +808,7 @@ public final class CustomerSupportService {
                     .append(String.join(", ", facts.bookingReasons().stream().map(CustomerSupportService::formatBookingReason).toList()))
                     .append(". ");
         }
-        sb.append("Trợ lý không cam kết số ghế trống; vui lòng kiểm tra sơ đồ ghế trực tiếp tại UC-P07.");
+        sb.append("Trợ lý không cam kết số ghế trống; vui lòng kiểm tra sơ đồ ghế trực tiếp trên trang chi tiết chuyến.");
         return sb.toString().trim();
     }
 

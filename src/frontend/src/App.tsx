@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AdminBookingPage } from './features/admin/AdminBookingPage'
 import { AdminRouteStopPage } from './features/admin/AdminRouteStopPage'
 import { AdminScheduleTripPage } from './features/admin/AdminScheduleTripPage'
@@ -15,8 +15,11 @@ import { MyBookingsPage } from './features/booking/MyBookingsPage'
 import { PaymentPage } from './features/booking/PaymentPage'
 import { paymentStorage, recoverPayment } from './features/booking/bookingApi'
 import { FeatureSlotPage } from './features/slots/FeatureSlotPage'
+import { UserProfilePage } from './features/profile/UserProfilePage'
+import { getAvatarPreset, getInitials, useUserProfile } from './features/profile/userProfileStore'
 import { StaffTripStatusPage } from './features/staff/StaffTripStatusPage'
 import { UpcomingDeparturesPage } from './features/staff/upcomingDepartures/UpcomingDeparturesPage'
+import { StaffCheckInPage } from './features/staff/checkIn/StaffCheckInPage'
 import type { SeatAvailability } from './shared/api/journeyTypes'
 import { BookingDraftProvider } from './shared/booking/BookingDraftProvider'
 import { useBookingDraft } from './shared/booking/bookingDraftContext'
@@ -26,7 +29,6 @@ import { useNavigation } from './shared/navigation/navigationContext'
 import { RouteGuard } from './shared/navigation/RouteGuard'
 import { SessionProvider } from './shared/session/SessionProvider'
 import { useSession } from './shared/session/sessionContext'
-import { formatRoleLabel } from './shared/session/sessionTypes'
 
 const FOCUSABLE_SELECTOR =
   'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
@@ -43,15 +45,22 @@ function AppShell() {
   const searchInput = useRef<HTMLInputElement>(null)
   const [quickQuery, setQuickQuery] = useState('')
   const [staffTripSelection, setStaffTripSelection] = useState<{ tripId: string; accountId: string } | null>(null)
+  // Trip picked in S01 "Chọn chuyến"; Soát vé (S03) opens on it, only for the same signed-in account.
+  const [checkInTrip, setCheckInTrip] = useState<{ tripId: string; accountId: string } | null>(null)
+  const checkInTripId = checkInTrip && checkInTrip.accountId === session.user?.accountId ? checkInTrip.tripId : null
   const main = useRef<HTMLElement>(null)
   const guideModalRef = useRef<HTMLDivElement>(null)
   const guideTriggerRef = useRef<HTMLElement | null>(null)
+  const { profile: userProfile, displayName: userDisplayName } = useUserProfile(session.user)
+  const avatarPreset = getAvatarPreset(userProfile.avatarPresetId)
+  const userInitials = getInitials(userDisplayName)
 
   useEffect(() => {
     if (session.user && !recoverPayment(session.user.accountId)) sessionStorage.removeItem(paymentStorage)
   }, [session.user])
 
   async function handleLogout() {
+    setCheckInTrip(null)
     setLoggingOut(true)
     setMenu(null)
     try {
@@ -194,18 +203,6 @@ function AppShell() {
     })
   }
 
-  function handleQuickOriginSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const term = quickQuery.trim().toLowerCase()
-    if (term && journey.catalogue.data?.length) {
-      const matched = journey.catalogue.data.find(s => s.name.toLowerCase().includes(term))
-      if (matched) {
-        journey.setDraftCriteria({ ...journey.draftCriteria, fromStopId: matched.id })
-      }
-    }
-    scrollToHomeSection('search-trip', 'from-stop')
-  }
-
   function handleSubmitSearch() {
     journey.submitSearch()
     navigation.navigate('results')
@@ -286,6 +283,8 @@ function AppShell() {
     effectiveRoute === 'results' ||
     effectiveRoute === 'details' ||
     effectiveRoute === 'seats'
+
+  const isBrandOnLight = effectiveRoute !== 'home'
 
   return (
     <div className="app-shell">
@@ -411,17 +410,21 @@ function AppShell() {
                 <button className="site-account" type="button" aria-label="Tài khoản"
                   aria-controls="account-panel" aria-expanded={menu === 'account'}
                   onClick={() => setMenu(menu === 'account' ? null : 'account')}>
-                  <span aria-hidden="true">{session.user.fullName.trim().split(/\s+/).slice(-2).map(part => part[0]).join('').toUpperCase()}</span>
-                  <b>{session.user.fullName}</b>
+                  <span aria-hidden="true" style={{ background: avatarPreset.background, color: avatarPreset.color }}>{userProfile.avatarDataUrl ? <img src={userProfile.avatarDataUrl} alt="" style={{ width: "100%", height: "100%", borderRadius: "50%", objectFit: "cover" }} /> : userInitials}</span>
+                  <b>{userDisplayName}</b>
                   <JourneyIcon name="chevronDown" />
                 </button>
                 {menu === 'account' && <div id="account-panel">
-                  <strong>{session.user.fullName}</strong>
+                  <strong>{userDisplayName}</strong>
                   <small>{formatRoleLabel(session.user.role)}</small>
                   {session.hasRole('PASSENGER') && <button type="button" onClick={() => {
                     setMenu(null)
                     navigation.navigate('my-bookings')
                   }}><JourneyIcon name="seat" /> Đặt chỗ của tôi</button>}
+                  <button type="button" onClick={() => {
+                    setMenu(null)
+                    navigation.navigate('profile')
+                  }}><JourneyIcon name="user" /> Trang cá nhân</button>
                   <button type="button" disabled={loggingOut} onClick={() => void handleLogout()}>
                     <JourneyIcon name="logout" />{loggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
                   </button>
@@ -476,6 +479,8 @@ function AppShell() {
             onSubmit={handleSubmitSearch}
             onRetry={() => journey.retry('catalogue')}
             onOpenGuide={openGuide}
+            isAuthenticated={Boolean(session.user)}
+            preferredBoardingStop={userProfile.preferredBoardingStop}
           />
         )}
         {effectiveRoute === 'results' && journey.submittedCriteria && (
@@ -554,6 +559,9 @@ function AppShell() {
                 setStaffTripSelection({ tripId, accountId: session.user.accountId })
                 navigation.navigate('staff-trip-status')
               }}
+              onSelectTrip={tripId => {
+                if (session.user) setCheckInTrip({ tripId, accountId: session.user.accountId })
+              }}
               onAccessLost={status => {
                 if (status === 403) {
                   void session.syncSession()
@@ -564,7 +572,14 @@ function AppShell() {
         )}
         {effectiveRoute === 'staff-checkin' && (
           <RouteGuard allowedRoles={['STAFF', 'ADMINISTRATOR']} returnToRoute="staff-checkin">
-            <FeatureSlotPage routeId="staff-checkin" />
+            <StaffCheckInPage
+              initialTripId={checkInTripId}
+              onAccessLost={status => {
+                if (status === 403) {
+                  void session.syncSession()
+                }
+              }}
+            />
           </RouteGuard>
         )}
         {effectiveRoute === 'admin-dashboard' && (
@@ -587,6 +602,17 @@ function AppShell() {
             onSelectTrip={handleSelectTrip}
             onOpenManualSearch={() => navigateJourney('home')}
           />
+        )}
+        {effectiveRoute === 'profile' && (
+          <RouteGuard returnToRoute="profile" title="Đăng nhập để xem trang cá nhân">
+            <UserProfilePage
+              key={session.user?.accountId ?? 'anon'}
+              stops={journey.catalogue.data ?? []}
+              onSelectPreferredStop={stopId =>
+                journey.setDraftCriteria({ ...journey.draftCriteria, fromStopId: stopId })
+              }
+            />
+          </RouteGuard>
         )}
       </main>
 
@@ -720,6 +746,10 @@ function AppShell() {
               <li>
                 <span className="modal-bullet" aria-hidden="true"><JourneyIcon name="check" /></span>
                 <span>Chọn điểm đón, điểm trả và ngày lên xe phù hợp với nhu cầu của bạn.</span>
+              </li>
+               <li>
+                <span className="modal-bullet" aria-hidden="true"><JourneyIcon name="check" /></span>
+                <span>Bạn có thể chọn điểm đón quen thuộc bằng cách vào <strong>Trang cá nhân → Tùy chọn & Thông báo → Điểm xuất phát quen thuộc.</strong></span>
               </li>
               <li>
                 <span className="modal-bullet" aria-hidden="true"><JourneyIcon name="check" /></span>

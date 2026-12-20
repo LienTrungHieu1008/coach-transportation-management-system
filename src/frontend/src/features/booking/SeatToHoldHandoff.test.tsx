@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../App'
 import { csrfManager } from '../../shared/api/httpClient'
@@ -47,11 +47,17 @@ const bookingPayload = {
 }
 
 async function navigateToSeatsAndPickA1() {
-  await within(screen.getByLabelText('Điểm đón')).findByRole('option', { name: 'Demo Stop C' })
-  fireEvent.change(screen.getByLabelText('Điểm đón'), { target: { value: stops[0].id } })
-  fireEvent.change(screen.getByLabelText('Điểm trả'), { target: { value: stops[1].id } })
+  const fromInput = screen.getByLabelText<HTMLInputElement>('Điểm xuất phát')
+  await waitFor(() => expect(fromInput.disabled).toBe(false))
+  fireEvent.focus(fromInput)
+  fireEvent.mouseDown(await screen.findByRole('option', { name: new RegExp(stops[0].name) }))
+
+  const toInput = screen.getByLabelText<HTMLInputElement>('Điểm trả')
+  fireEvent.focus(toInput)
+  fireEvent.mouseDown(await screen.findByRole('option', { name: new RegExp(stops[1].name) }))
+
   fireEvent.change(screen.getByLabelText('Ngày lên xe'), { target: { value: '2026-11-20' } })
-  fireEvent.submit(screen.getByLabelText('Điểm đón').closest('form')!)
+  fireEvent.submit(fromInput.closest('form')!)
 
   fireEvent.click(await screen.findByRole('button', { name: /Xem chi tiết/ }))
   fireEvent.click(await screen.findByRole('button', { name: /Xem tình trạng ghế/ }))
@@ -245,7 +251,8 @@ describe('P07 → P08 seat-to-hold handoff with session, CSRF, and role guard', 
     })
 
     render(<App />)
-    await within(screen.getByLabelText('Điểm đón')).findByRole('option', { name: 'Demo Stop C' })
+    const fromInput = screen.getByLabelText<HTMLInputElement>('Điểm xuất phát')
+    await waitFor(() => expect(fromInput.disabled).toBe(false))
     await waitFor(() => expect(window.location.hash).toBe('#home'))
   })
 

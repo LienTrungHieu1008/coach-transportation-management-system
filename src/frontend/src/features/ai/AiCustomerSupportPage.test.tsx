@@ -79,6 +79,39 @@ describe('AiCustomerSupportPage (UC-P12)', () => {
     expect(screen.getByText(/cancellation_refund:faq-pa5-v1.0/)).toBeTruthy()
   })
 
+  it('renders natural AI conversation greetings without exposing technical small-talk sourceRef', async () => {
+    fetcher.mockImplementation(async (input: string) => {
+      if (input === '/api/session/csrf') {
+        return jsonResponse({ headerName: 'X-CSRF-TOKEN', token: 'csrf-greeting' })
+      }
+      if (input === '/api/v1/ai/support') {
+        return jsonResponse({
+          requestId: 'req-greeting-1',
+          status: 'Success',
+          sourceType: 'AI_CONVERSATION',
+          sourceRef: 'small-talk',
+          topic: null,
+          topicLabel: null,
+          answer: 'Chào bạn nha! Mình có thể giúp gì cho bạn về BusTrip hôm nay?',
+        })
+      }
+      return jsonResponse({}, 404)
+    })
+
+    renderSupportPage(null)
+
+    fireEvent.change(screen.getByLabelText(/Câu hỏi của bạn/), {
+      target: { value: 'hello' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi câu hỏi' }))
+
+    expect(
+      await screen.findByText(/Chào bạn nha! Mình có thể giúp gì cho bạn về BusTrip hôm nay\?/),
+    ).toBeTruthy()
+    expect(screen.getByText('Trợ lý AI · Hội thoại tự nhiên')).toBeTruthy()
+    expect(screen.queryByText(/Nguồn: small-talk/)).toBeNull()
+  })
+
   it('prompts UC-P02 login on 401 LOGIN_REQUIRED and preserves returnTo=ai-assistant', async () => {
     fetcher.mockImplementation(async (input: string) => {
       if (input === '/api/session/csrf') {
