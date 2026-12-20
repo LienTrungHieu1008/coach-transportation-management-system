@@ -12,6 +12,8 @@ const searchable = (value: string) => value.normalize('NFD').replace(/\p{Diacrit
 export type UpcomingDeparturesPageProps = {
   onSelectTrip?: (tripId: string) => void
   onOpenTripStatus?: (tripId: string) => void
+  /** Opens S03 check-in on the selected Trip. */
+  onOpenCheckIn?: (tripId: string) => void
   onAccessLost?: (status: 401 | 403) => void
 }
 
@@ -38,7 +40,7 @@ function errorMessage(error: unknown): string {
   return 'Không thể kết nối dịch vụ. Hãy thử lại.'
 }
 
-export function UpcomingDeparturesPage({ onSelectTrip, onOpenTripStatus, onAccessLost }: UpcomingDeparturesPageProps) {
+export function UpcomingDeparturesPage({ onSelectTrip, onOpenTripStatus, onOpenCheckIn, onAccessLost }: UpcomingDeparturesPageProps) {
   const [draft, setDraft] = useState<UpcomingFilters>(() => {
     const today = vietnamToday()
     return { fromDate: today, toDate: today, routeId: null, status: null }
@@ -206,7 +208,10 @@ export function UpcomingDeparturesPage({ onSelectTrip, onOpenTripStatus, onAcces
             <p><strong>{selectedTrip.tripCode ?? 'Chưa có mã chuyến'}</strong> · {selectedTrip.route.routeName} · <strong>{departure(selectedTrip.firstStopDepartureTime)}</strong> (giờ Việt Nam)</p>
             <p className="staff-departures-selection-meta">{selectedTrip.vehicle.vehicleCode} · {selectedTrip.vehicle.licensePlate} · {statusLabels[selectedTrip.status]}</p>
           </div>
-          {onOpenTripStatus && <button type="button" onClick={() => onOpenTripStatus(selectedTrip.tripId)}>Cập nhật trạng thái</button>}
+          {(onOpenCheckIn || onOpenTripStatus) && <div className="staff-departures-selection-actions">
+            {onOpenCheckIn && <button type="button" onClick={() => onOpenCheckIn(selectedTrip.tripId)}>Soát vé chuyến này</button>}
+            {onOpenTripStatus && <button type="button" onClick={() => onOpenTripStatus(selectedTrip.tripId)}>Cập nhật trạng thái</button>}
+          </div>}
         </div>}
         {view.data.items.length === 0 ? <div className="staff-departures-state"><h2>Không có chuyến phù hợp</h2><p>Hãy đổi bộ lọc hoặc làm mới danh sách.</p><button onClick={retry}>Thử lại</button></div>
           : <div className="staff-departures-list">

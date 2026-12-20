@@ -145,6 +145,84 @@ describe('public journey connected to API', () => {
     expect(screen.getByRole('heading', { name: details.route!.name })).toBeTruthy()
   })
 
+  it('lets Staff open Soát vé from the menu for lookup and from S01 on the selected Trip', async () => {
+    const base = fetcher.getMockImplementation()!
+    const departure = {
+      tripId: details.tripId,
+      tripCode: 'DEMO-002',
+      route: { routeId: details.route!.id, routeCode: 'DEMO', routeName: details.route!.name },
+      firstStopDepartureTime: details.stops[0].plannedDepartureTime,
+      vehicle: { vehicleId: details.vehicle!.id, vehicleCode: 'BUS-01', licensePlate: '47B-123.45' },
+      status: details.status,
+      confirmedIssuedTicketCount: null,
+      checkedInTicketCount: null,
+      ticketStatisticsAvailable: false,
+    }
+    const secondTripId = '22222222-2222-4222-8222-222222222222'
+    fetcher.mockImplementation(async (input: string) => {
+      if (input.includes('/api/v1/auth/session')) {
+        return response({ accountId: 'staff', fullName: 'Test Staff', role: 'STAFF' })
+      }
+      if (input.includes('/api/v1/staff/upcoming-departures')) {
+        // Echo the requested window like the backend: S01 uses one day, the S03 Trip picker today and tomorrow.
+        const query = new URL(input, 'http://localhost').searchParams
+        return response({
+          items: [departure, { ...departure, tripId: secondTripId, tripCode: 'DEMO-001' }],
+          filters: { fromDate: query.get('fromDate'), toDate: query.get('toDate'), routeId: null, status: null },
+          serverTime: details.serverTime,
+        })
+      }
+      return base(input)
+    })
+    render(<App />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Soát vé' }))
+    expect(window.location.hash).toBe('#staff-checkin')
+    expect((await screen.findByRole('tab', { name: /Tra cứu Booking/ })).getAttribute('aria-selected')).toBe('true')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chuyến sắp khởi hành' }))
+    const [, second] = await screen.findAllByRole('button', { name: 'Chọn chuyến' })
+    expect(screen.queryByRole('button', { name: 'Soát vé chuyến này' })).toBeNull()
+    fireEvent.click(second)
+    fireEvent.click(await screen.findByRole('button', { name: 'Soát vé chuyến này' }))
+
+    expect(window.location.hash).toBe('#staff-checkin')
+    expect((await screen.findByRole('tab', { name: /Soát vé & check-in/ })).getAttribute('aria-selected')).toBe('true')
+    await waitFor(() => expect(document.querySelector<HTMLSelectElement>('#s03-trip')?.value).toBe(secondTripId))
+    expect(fetcher.mock.calls.some(([input]) => String(input).includes('check-in'))).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Soát vé' }))
+    expect(window.location.hash).toBe('#staff-checkin')
+    expect(screen.getByRole('tab', { name: /Tra cứu Booking/ }).getAttribute('aria-selected')).toBe('true')
+    fireEvent.click(screen.getByRole('tab', { name: /Soát vé & check-in/ }))
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: /Chuyến/ }).value).toBe('')
+  })
+
+  it.each(['ADMINISTRATOR', 'PASSENGER'])('hides Soát vé from %s and blocks the direct link', async role => {
+    const base = fetcher.getMockImplementation()!
+    fetcher.mockImplementation(async (input: string) =>
+      input.includes('/api/v1/auth/session')
+        ? response({ accountId: 'account', fullName: 'User', role })
+        : base(input))
+    window.history.replaceState(null, '', '/#staff-checkin')
+    render(<App />)
+    await screen.findByText('403')
+    expect(screen.getByRole('heading', { name: 'Không có quyền truy cập' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Soát vé' })).toBeNull()
+    expect(screen.queryByRole('tablist', { name: 'Chức năng soát vé' })).toBeNull()
+    expect(fetcher.mock.calls.some(([input]) => String(input).includes('/api/v1/staff/'))).toBe(false)
+  })
+
+  it('asks an anonymous visitor to sign in before Soát vé and keeps the return route', async () => {
+    window.history.replaceState(null, '', '/#staff-checkin')
+    render(<App />)
+    await screen.findByText('401')
+    expect(screen.queryByRole('button', { name: 'Soát vé' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập để tiếp tục' }))
+    expect(window.location.hash).toBe('#login')
+    expect(screen.getByText(/Sau khi đăng nhập, bạn sẽ quay lại màn hình/).textContent).toContain('Soát vé & check-in')
+  })
+
   it('blocks a Passenger from opening S01 directly', async () => {
     const base = fetcher.getMockImplementation()!
     fetcher.mockImplementation(async (input: string) =>

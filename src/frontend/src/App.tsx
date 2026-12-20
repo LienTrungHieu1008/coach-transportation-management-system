@@ -43,6 +43,7 @@ function AppShell() {
   const [menu, setMenu] = useState<'navigation' | 'account' | null>(null)
   const header = useRef<HTMLElement>(null)
   const [staffTripSelection, setStaffTripSelection] = useState<{ tripId: string; accountId: string } | null>(null)
+  const [checkInLookupEntry, setCheckInLookupEntry] = useState(0)
   // Trip picked in S01 "Chọn chuyến"; Soát vé (S03) opens on it, only for the same signed-in account.
   const [checkInTrip, setCheckInTrip] = useState<{ tripId: string; accountId: string } | null>(null)
   const checkInTripId = checkInTrip && checkInTrip.accountId === session.user?.accountId ? checkInTrip.tripId : null
@@ -341,12 +342,14 @@ function AppShell() {
                   Chuyến sắp khởi hành
                 </button>
               )}
-              {session.hasRole('STAFF', 'ADMINISTRATOR') && (
+              {session.hasRole('STAFF') && (
                 <button
                   type="button"
                   className={`sk-nav-link ${effectiveRoute === 'staff-checkin' ? 'nav-active' : ''}`}
                   onClick={() => {
                     setMenu(null)
+                    setCheckInTrip(null)
+                    setCheckInLookupEntry(entry => entry + 1)
                     navigation.navigate('staff-checkin')
                   }}
                 >
@@ -626,8 +629,10 @@ function AppShell() {
                 setStaffTripSelection({ tripId, accountId: session.user.accountId })
                 navigation.navigate('staff-trip-status')
               }}
-              onSelectTrip={tripId => {
-                if (session.user) setCheckInTrip({ tripId, accountId: session.user.accountId })
+              onOpenCheckIn={tripId => {
+                if (!session.user) return
+                setCheckInTrip({ tripId, accountId: session.user.accountId })
+                navigation.navigate('staff-checkin')
               }}
               onAccessLost={status => {
                 if (status === 403) {
@@ -638,8 +643,9 @@ function AppShell() {
           </RouteGuard>
         )}
         {effectiveRoute === 'staff-checkin' && (
-          <RouteGuard allowedRoles={['STAFF', 'ADMINISTRATOR']} returnToRoute="staff-checkin">
+          <RouteGuard allowedRoles={['STAFF']} returnToRoute="staff-checkin">
             <StaffCheckInPage
+              key={checkInLookupEntry}
               initialTripId={checkInTripId}
               onAccessLost={status => {
                 if (status === 403) {
