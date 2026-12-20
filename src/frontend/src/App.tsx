@@ -303,19 +303,19 @@ function AppShell() {
               </span>
               <span className="brand-copy">
                 <b>BusTrip</b>
-                <small>H├ánh tr├¼nh cß╗ºa bß║ín</small>
+                <small>Hành trình của bạn</small>
               </span>
             </a>
           </div>
 
           <div className={`sk-nav-pill ${isNavigationMenuOpen ? 'is-open' : ''}`}>
-            <nav className="main-nav sk-nav-links" aria-label="─Éiß╗üu h╞░ß╗¢ng ch├¡nh">
+            <nav className="main-nav sk-nav-links" aria-label="Điều hướng chính">
               <button
                 type="button"
                 className={`sk-nav-link ${isJourneyActive ? 'nav-active' : ''}`}
                 onClick={() => navigateJourney('home')}
               >
-                T├¼m chuyß║┐n
+                Tìm chuyến
               </button>
               {session.hasRole('PASSENGER') && (
                 <button
@@ -326,7 +326,7 @@ function AppShell() {
                     navigation.navigate('my-bookings')
                   }}
                 >
-                  ─Éß║╖t chß╗ù cß╗ºa t├┤i
+                  Đặt chỗ của tôi
                 </button>
               )}
               {session.hasRole('STAFF') && (
@@ -338,7 +338,7 @@ function AppShell() {
                     navigation.navigate('staff-departures')
                   }}
                 >
-                  Chuyß║┐n sß║»p khß╗ƒi h├ánh
+                  Chuyến sắp khởi hành
                 </button>
               )}
               {session.hasRole('STAFF', 'ADMINISTRATOR') && (
@@ -350,7 +350,7 @@ function AppShell() {
                     navigation.navigate('staff-checkin')
                   }}
                 >
-                  So├ít v├⌐
+                  Soát vé
                 </button>
               )}
               {session.hasRole('STAFF') && (
@@ -363,7 +363,7 @@ function AppShell() {
                     navigation.navigate('staff-trip-status')
                   }}
                 >
-                  Trß║íng th├íi chuyß║┐n
+                  Trạng thái chuyến
                 </button>
               )}
               {session.hasRole('ADMINISTRATOR') && (
@@ -375,7 +375,7 @@ function AppShell() {
                     navigation.navigate('admin-dashboard')
                   }}
                 >
-                  Quß║ún trß╗ï
+                  Quản trị
                 </button>
               )}
               {session.hasRole('ADMINISTRATOR') && (
@@ -387,7 +387,7 @@ function AppShell() {
                     navigation.navigate('admin-bookings')
                   }}
                 >
-                  ─Éß║╖t chß╗ù
+                  Đặt chỗ
                 </button>
               )}
               {session.hasRole('ADMINISTRATOR') && (
@@ -399,7 +399,7 @@ function AppShell() {
                     navigation.navigate('admin-routes')
                   }}
                 >
-                  Tuyß║┐n v├á trß║ím
+                  Tuyến và trạm
                 </button>
               )}
             </nav>
@@ -415,7 +415,7 @@ function AppShell() {
                     aria-controls="header-user-menu"
                     onClick={() => setMenu(isUserMenuOpen ? null : 'account')}
                   >
-                    <span className="user-menu-greeting">Xin ch├áo, {userDisplayName}!</span>
+                    <span className="user-menu-greeting">Xin chào, {userDisplayName}!</span>
                     <span
                       className="user-avatar"
                       aria-hidden="true"
@@ -449,7 +449,7 @@ function AppShell() {
                     <div
                       id="header-user-menu"
                       className="user-menu-dropdown"
-                      aria-label="Menu t├ái khoß║ún"
+                      aria-label="Menu tài khoản"
                     >
                       <button
                         type="button"
@@ -460,7 +460,7 @@ function AppShell() {
                         }}
                       >
                         <JourneyIcon name="user" />
-                        <span>Trang c├í nh├ón</span>
+                        <span>Trang cá nhân</span>
                       </button>
                       <button
                         type="button"
@@ -472,7 +472,7 @@ function AppShell() {
                         }}
                       >
                         <JourneyIcon name="logout" />
-                        <span>{loggingOut ? '─Éang ─æ─âng xuß║ÑtΓÇª' : '─É─âng xuß║Ñt'}</span>
+                        <span>{loggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}</span>
                       </button>
                     </div>
                   )}
@@ -492,7 +492,7 @@ function AppShell() {
                     })
                   }}
                 >
-                  <span>─É─âng nhß║¡p</span>
+                  <span>Đăng nhập</span>
                   <span className="sk-action-icon" aria-hidden="true">
                     <JourneyIcon name="user" />
                   </span>
