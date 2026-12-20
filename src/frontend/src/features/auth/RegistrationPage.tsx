@@ -63,7 +63,7 @@ export function RegistrationPage() {
       navigation.navigate('login', { replace: true })
     } catch (error) {
       if (error instanceof ApiClientError && error.status === 403) {
-        setErrorMessage('Yêu cầu đăng ký bị từ chối (lỗi quyền hoặc mã bảo vệ phiên CSRF).')
+        setErrorMessage('Yêu cầu đăng ký không hợp lệ. Vui lòng tải lại trang và thử lại.')
       } else if (error instanceof ApiClientError && error.body) {
         setErrorMessage(error.body.message)
         setFieldErrors(error.body.fieldErrors)
