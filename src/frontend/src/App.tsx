@@ -1,3 +1,4 @@
+import { AdminVehiclePage } from './features/admin/AdminVehiclePage'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AdminBookingPage } from './features/admin/AdminBookingPage'
 import { AdminRouteStopPage } from './features/admin/AdminRouteStopPage'
@@ -396,6 +397,18 @@ function AppShell() {
             {session.hasRole('ADMINISTRATOR') && (
               <button
                 type="button"
+                aria-current={effectiveRoute === 'admin-vehicles' ? 'page' : undefined}
+                onClick={() => {
+                  setMenu(null)
+                  navigation.navigate('admin-vehicles')
+                }}
+              >
+                <JourneyIcon name="bus" /> Quản lý xe
+              </button>
+            )}
+            {session.hasRole('ADMINISTRATOR') && (
+              <button
+                type="button"
                 aria-current={effectiveRoute === 'admin-routes' ? 'page' : undefined}
                 onClick={() => {
                   setMenu(null)
@@ -602,6 +615,11 @@ function AppShell() {
         {effectiveRoute === 'admin-bookings' && (
           <RouteGuard allowedRoles={['ADMINISTRATOR']} returnToRoute="admin-bookings">
             <AdminBookingPage />
+          </RouteGuard>
+        )}
+        {effectiveRoute === 'admin-vehicles' && (
+          <RouteGuard allowedRoles={['ADMINISTRATOR']} returnToRoute="admin-vehicles">
+            <AdminVehiclePage />
           </RouteGuard>
         )}
         {effectiveRoute === 'admin-routes' && (
