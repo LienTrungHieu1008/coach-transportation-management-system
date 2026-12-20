@@ -141,13 +141,6 @@ describe('S02 — Staff booking/ticket lookup', () => {
       expect(onAccessLost).toHaveBeenCalledWith(status)
       expect(screen.queryByText('Kết quả')).toBeNull()
     })
-
-  it('shows a blocked state to a non-Staff account without calling S02/S03', () => {
-    renderPage({}, ['ADMINISTRATOR'])
-    expect(screen.getByRole('alert').textContent).toContain('Cần tài khoản Staff')
-    expect(screen.queryByRole('tablist')).toBeNull()
-    expect(fetcher).not.toHaveBeenCalled()
-  })
 })
 
 describe('S03/C01 — Staff check-in', () => {

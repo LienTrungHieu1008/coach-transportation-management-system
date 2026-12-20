@@ -134,7 +134,16 @@ export function AdminVehiclePage() {
     finally { setBusy(false) }
   }
 
+  const changes = selected ? {
+    ...(form.vehicleCode !== selected.vehicleCode ? { vehicleCode: form.vehicleCode } : {}),
+    ...(form.licensePlate !== selected.licensePlate ? { licensePlate: form.licensePlate } : {}),
+    ...(active !== selected.isActive ? { isActive: active } : {}),
+    ...(form.templateCode !== selected.templateCode && !selected.everAssignedToTrip ? { templateCode: form.templateCode } : {}),
+  } : null
+  const canSave = changes === null || Object.keys(changes).length > 0
+
   async function save() {
+    if (!canSave) return
     if (selected && !window.confirm(active !== selected.isActive && !active
       ? 'Ngừng hoạt động xe? Xe sẽ không thể được gán chuyến mới. Các chuyến và vé hiện có được giữ lại.'
       : 'Xác nhận lưu thay đổi xe?')) return
@@ -142,11 +151,8 @@ export function AdminVehiclePage() {
     setFormError('')
     setMessage('')
     try {
-      const detail = selected
-        ? await vehicleApi.update(selected.vehicleId, {
-          vehicleCode: form.vehicleCode, licensePlate: form.licensePlate, isActive: active,
-          ...(form.templateCode !== selected.templateCode && !selected.everAssignedToTrip ? { templateCode: form.templateCode } : {}),
-        })
+      const detail = selected && changes
+        ? await vehicleApi.update(selected.vehicleId, changes)
         : await vehicleApi.create(form)
       showDetail(detail)
       setVehicles(current => current.some(vehicle => vehicle.vehicleId === detail.vehicleId)
@@ -226,7 +232,7 @@ export function AdminVehiclePage() {
                     onChange={event => setActive(event.target.checked)} /> Hoạt động</label>
                     : <p>Xe mới sẽ được đưa vào hoạt động.</p>}
                   <div className="admin-actions">
-                    <button type="submit">{busy ? 'Đang xử lý…' : 'Lưu xe'}</button>
+                    <button type="submit" disabled={!canSave}>{busy ? 'Đang xử lý…' : 'Lưu xe'}</button>
                     {selected && !selected.everAssignedToTrip && <button type="button" onClick={() => void remove()}>Xóa xe</button>}
                   </div>
                 </fieldset>

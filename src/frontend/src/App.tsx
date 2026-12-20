@@ -1,8 +1,8 @@
-import { AdminVehiclePage } from './features/admin/AdminVehiclePage'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AdminBookingPage } from './features/admin/AdminBookingPage'
 import { AdminRouteStopPage } from './features/admin/AdminRouteStopPage'
 import { AdminScheduleTripPage } from './features/admin/AdminScheduleTripPage'
+import { AdminVehiclePage } from './features/admin/AdminVehiclePage'
 import { AiAssistantHubPage } from './features/ai/AiAssistantHubPage'
 import { AiChatbotWidget } from './features/ai/AiChatbotWidget'
 import { AuthSlotPage } from './features/auth/AuthSlotPage'
@@ -30,7 +30,6 @@ import { RouteGuard } from './shared/navigation/RouteGuard'
 import { SessionProvider } from './shared/session/SessionProvider'
 import { useSession } from './shared/session/sessionContext'
 
-import { formatRoleLabel } from './shared/session/sessionTypes'
 
 const FOCUSABLE_SELECTOR =
   'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
@@ -42,11 +41,10 @@ function AppShell() {
   const bookingDraft = useBookingDraft()
   const [loggingOut, setLoggingOut] = useState(false)
   const [guideOpen, setGuideOpen] = useState(false)
-  const [menu, setMenu] = useState<'navigation' | 'account' | 'search' | null>(null)
+  const [menu, setMenu] = useState<'navigation' | 'account' | null>(null)
   const header = useRef<HTMLElement>(null)
-  const searchInput = useRef<HTMLInputElement>(null)
-  const [quickQuery, setQuickQuery] = useState('')
   const [staffTripSelection, setStaffTripSelection] = useState<{ tripId: string; accountId: string } | null>(null)
+  const [checkInLookupEntry, setCheckInLookupEntry] = useState(0)
   // Trip picked in S01 "Chọn chuyến"; Soát vé (S03) opens on it, only for the same signed-in account.
   const [checkInTrip, setCheckInTrip] = useState<{ tripId: string; accountId: string } | null>(null)
   const checkInTripId = checkInTrip && checkInTrip.accountId === session.user?.accountId ? checkInTrip.tripId : null
@@ -125,19 +123,15 @@ function AppShell() {
   }, [guideOpen])
 
   useEffect(() => {
-    const updateShadow = () => header.current?.classList.toggle('is-scrolled', window.scrollY > 0)
     const close = () => setMenu(null)
     let width = window.innerWidth
     function onResize() {
       if (width !== window.innerWidth) close()
       width = window.innerWidth
     }
-    updateShadow()
-    window.addEventListener('scroll', updateShadow, { passive: true })
     window.addEventListener('hashchange', close)
     window.addEventListener('resize', onResize)
     return () => {
-      window.removeEventListener('scroll', updateShadow)
       window.removeEventListener('hashchange', close)
       window.removeEventListener('resize', onResize)
     }
@@ -145,7 +139,6 @@ function AppShell() {
 
   useEffect(() => {
     if (!menu) return
-    if (menu === 'search') searchInput.current?.focus()
     if (menu === 'navigation') header.current?.querySelector<HTMLButtonElement>('nav button')?.focus()
     function dismiss(event: Event) {
       if (!header.current?.contains(event.target as Node)) setMenu(null)
@@ -203,18 +196,6 @@ function AppShell() {
         document.getElementById(focusId)?.focus()
       }
     })
-  }
-
-  function handleQuickOriginSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const term = quickQuery.trim().toLowerCase()
-    if (term && journey.catalogue.data?.length) {
-      const matched = journey.catalogue.data.find(s => s.name.toLowerCase().includes(term))
-      if (matched) {
-        journey.setDraftCriteria({ ...journey.draftCriteria, fromStopId: matched.id })
-      }
-    }
-    scrollToHomeSection('search-trip', 'from-stop')
   }
 
   function handleSubmitSearch() {
@@ -297,6 +278,9 @@ function AppShell() {
     effectiveRoute === 'results' ||
     effectiveRoute === 'details' ||
     effectiveRoute === 'seats'
+  const isBrandOnLight = effectiveRoute !== 'home'
+  const isNavigationMenuOpen = menu === 'navigation'
+  const isUserMenuOpen = Boolean(session.user) && menu === 'account'
 
 
   return (
@@ -305,167 +289,241 @@ function AppShell() {
         Đến nội dung chính
       </a>
 
-      <header ref={header} className="site-header" data-menu={menu} data-role={session.user?.role}>
-        <div className="wrap site-bar">
-          <a className="site-brand" href="#home" onClick={event => {
-            event.preventDefault()
-            navigateJourney('home')
-          }}>
-            <JourneyIcon name="bus" /> BusTrip
-          </a>
-          <nav id="site-navigation" className="site-links" aria-label="Điều hướng chính">
-            <button
-              type="button"
-              aria-current={isJourneyActive ? 'page' : undefined}
-              onClick={() => navigateJourney('home')}
+      <header ref={header} className={`sk-nav-wrapper ${isBrandOnLight ? 'is-on-light' : ''}`}>
+        <div className="sk-nav-inner">
+          <div className="sk-brand-dock">
+            <a
+              className="brand"
+              href="#home"
+              onClick={e => {
+                e.preventDefault()
+                navigateJourney('home')
+              }}
             >
-              <JourneyIcon name="bus" /> Tìm chuyến
-            </button>
-            {session.hasRole('PASSENGER') && (
+              <span className="brand-mark" aria-hidden="true">
+                <JourneyIcon name="bus" />
+              </span>
+              <span className="brand-copy">
+                <b>BusTrip</b>
+                <small>Hành trình của bạn</small>
+              </span>
+            </a>
+          </div>
+
+          <div className={`sk-nav-pill ${isNavigationMenuOpen ? 'is-open' : ''}`}>
+            <nav className="main-nav sk-nav-links" aria-label="Điều hướng chính">
               <button
                 type="button"
-                aria-current={effectiveRoute === 'my-bookings' ? 'page' : undefined}
-                onClick={() => {
-                  setMenu(null)
-                  navigation.navigate('my-bookings')
-                }}
+                className={`sk-nav-link ${isJourneyActive ? 'nav-active' : ''}`}
+                onClick={() => navigateJourney('home')}
               >
-                <JourneyIcon name="seat" /> Đặt chỗ của tôi
+                Tìm chuyến
               </button>
-            )}
-            {session.hasRole('STAFF') && (
-              <button
-                type="button"
-                aria-current={effectiveRoute === 'staff-departures' ? 'page' : undefined}
-                onClick={() => {
-                  setMenu(null)
-                  navigation.navigate('staff-departures')
-                }}
-              >
-                <JourneyIcon name="calendar" /> Chuyến sắp khởi hành
-              </button>
-            )}
-            {session.hasRole('STAFF', 'ADMINISTRATOR') && (
-              <button
-                type="button"
-                aria-current={effectiveRoute === 'staff-checkin' ? 'page' : undefined}
-                onClick={() => {
-                  setMenu(null)
-                  navigation.navigate('staff-checkin')
-                }}
-              >
-                <JourneyIcon name="check" /> Soát vé
-              </button>
-            )}
-            {session.hasRole('STAFF') && (
-              <button
-                type="button"
-                aria-current={effectiveRoute === 'staff-trip-status' ? 'page' : undefined}
-                onClick={() => {
-                  setMenu(null)
-                  setStaffTripSelection(null)
-                  navigation.navigate('staff-trip-status')
-                }}
-              >
-                <JourneyIcon name="clock" /> Trạng thái chuyến
-              </button>
-            )}
-            {session.hasRole('ADMINISTRATOR') && (
-              <button
-                type="button"
-                aria-current={effectiveRoute === 'admin-dashboard' ? 'page' : undefined}
-                onClick={() => {
-                  setMenu(null)
-                  navigation.navigate('admin-dashboard')
-                }}
-              >
-                <JourneyIcon name="steering" /> Quản trị
-              </button>
-            )}
-            {session.hasRole('ADMINISTRATOR') && (
-              <button
-                type="button"
-                aria-current={effectiveRoute === 'admin-bookings' ? 'page' : undefined}
-                onClick={() => {
-                  setMenu(null)
-                  navigation.navigate('admin-bookings')
-                }}
-              >
-                <JourneyIcon name="seat" /> Đặt chỗ
-              </button>
-            )}
-            {session.hasRole('ADMINISTRATOR') && (
-              <button
-                type="button"
-                aria-current={effectiveRoute === 'admin-vehicles' ? 'page' : undefined}
-                onClick={() => {
-                  setMenu(null)
-                  navigation.navigate('admin-vehicles')
-                }}
-              >
-                <JourneyIcon name="bus" /> Quản lý xe
-              </button>
-            )}
-            {session.hasRole('ADMINISTRATOR') && (
-              <button
-                type="button"
-                aria-current={effectiveRoute === 'admin-routes' ? 'page' : undefined}
-                onClick={() => {
-                  setMenu(null)
-                  navigation.navigate('admin-routes')
-                }}
-              >
-                <JourneyIcon name="pin" /> Tuyến và trạm
-              </button>
-            )}
-          </nav>
-          <div className="site-actions">
-            <button type="button" className="site-search-toggle" aria-controls="quick-search"
-              aria-expanded={menu === 'search'} aria-label="Tìm điểm đón"
-              onClick={() => setMenu(menu === 'search' ? null : 'search')}>
-              <JourneyIcon name="search" />
-            </button>
-            <form id="quick-search" role="search" aria-label="Tìm điểm đón" onSubmit={handleQuickOriginSearch}>
-              <JourneyIcon name="search" />
-              <input ref={searchInput} type="search" value={quickQuery} placeholder="Tìm điểm đón"
-                aria-label="Tìm điểm đón" onChange={event => setQuickQuery(event.target.value)} />
-            </form>
-            {session.user ? (
-              <>
-                <button className="site-account" type="button" aria-label="Tài khoản"
-                  aria-controls="account-panel" aria-expanded={menu === 'account'}
-                  onClick={() => setMenu(menu === 'account' ? null : 'account')}>
-                  <span aria-hidden="true" style={{ background: avatarPreset.background, color: avatarPreset.color }}>{userProfile.avatarDataUrl ? <img src={userProfile.avatarDataUrl} alt="" style={{ width: "100%", height: "100%", borderRadius: "50%", objectFit: "cover" }} /> : userInitials}</span>
-                  <b>{userDisplayName}</b>
-                  <JourneyIcon name="chevronDown" />
-                </button>
-                {menu === 'account' && <div id="account-panel">
-                  <strong>{userDisplayName}</strong>
-                  <small>{formatRoleLabel(session.user.role)}</small>
-                  {session.hasRole('PASSENGER') && <button type="button" onClick={() => {
+              {session.hasRole('PASSENGER') && (
+                <button
+                  type="button"
+                  className={`sk-nav-link ${effectiveRoute === 'my-bookings' ? 'nav-active' : ''}`}
+                  onClick={() => {
                     setMenu(null)
                     navigation.navigate('my-bookings')
-                  }}><JourneyIcon name="seat" /> Đặt chỗ của tôi</button>}
-                  <button type="button" onClick={() => {
+                  }}
+                >
+                  Đặt chỗ của tôi
+                </button>
+              )}
+              {session.hasRole('STAFF') && (
+                <button
+                  type="button"
+                  className={`sk-nav-link ${effectiveRoute === 'staff-departures' ? 'nav-active' : ''}`}
+                  onClick={() => {
                     setMenu(null)
-                    navigation.navigate('profile')
-                  }}><JourneyIcon name="user" /> Trang cá nhân</button>
-                  <button type="button" disabled={loggingOut} onClick={() => void handleLogout()}>
-                    <JourneyIcon name="logout" />{loggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
+                    navigation.navigate('staff-departures')
+                  }}
+                >
+                  Chuyến sắp khởi hành
+                </button>
+              )}
+              {session.hasRole('STAFF') && (
+                <button
+                  type="button"
+                  className={`sk-nav-link ${effectiveRoute === 'staff-checkin' ? 'nav-active' : ''}`}
+                  onClick={() => {
+                    setMenu(null)
+                    setCheckInTrip(null)
+                    setCheckInLookupEntry(entry => entry + 1)
+                    navigation.navigate('staff-checkin')
+                  }}
+                >
+                  Soát vé
+                </button>
+              )}
+              {session.hasRole('STAFF') && (
+                <button
+                  type="button"
+                  className={`sk-nav-link ${effectiveRoute === 'staff-trip-status' ? 'nav-active' : ''}`}
+                  onClick={() => {
+                    setMenu(null)
+                    setStaffTripSelection(null)
+                    navigation.navigate('staff-trip-status')
+                  }}
+                >
+                  Trạng thái chuyến
+                </button>
+              )}
+              {session.hasRole('ADMINISTRATOR') && (
+                <button
+                  type="button"
+                  className={`sk-nav-link ${effectiveRoute === 'admin-dashboard' ? 'nav-active' : ''}`}
+                  onClick={() => {
+                    setMenu(null)
+                    navigation.navigate('admin-dashboard')
+                  }}
+                >
+                  Quản trị
+                </button>
+              )}
+              {session.hasRole('ADMINISTRATOR') && (
+                <button
+                  type="button"
+                  className={`sk-nav-link ${effectiveRoute === 'admin-bookings' ? 'nav-active' : ''}`}
+                  onClick={() => {
+                    setMenu(null)
+                    navigation.navigate('admin-bookings')
+                  }}
+                >
+                  Đặt chỗ
+                </button>
+              )}
+              {session.hasRole('ADMINISTRATOR') && (
+                <button
+                  type="button"
+                  className={`sk-nav-link ${effectiveRoute === 'admin-vehicles' ? 'nav-active' : ''}`}
+                  onClick={() => {
+                    setMenu(null)
+                    navigation.navigate('admin-vehicles')
+                  }}
+                >
+                  Quản lý xe
+                </button>
+              )}
+              {session.hasRole('ADMINISTRATOR') && (
+                <button
+                  type="button"
+                  className={`sk-nav-link ${effectiveRoute === 'admin-routes' ? 'nav-active' : ''}`}
+                  onClick={() => {
+                    setMenu(null)
+                    navigation.navigate('admin-routes')
+                  }}
+                >
+                  Tuyến và trạm
+                </button>
+              )}
+            </nav>
+
+            <div className="session-controls">
+              {session.user ? (
+                <div className="user-menu">
+                  <button
+                    type="button"
+                    className={`user-menu-trigger ${isUserMenuOpen ? 'is-open' : ''}`}
+                    aria-label="Tài khoản"
+                    aria-expanded={isUserMenuOpen}
+                    aria-controls="header-user-menu"
+                    onClick={() => setMenu(isUserMenuOpen ? null : 'account')}
+                  >
+                    <span className="user-menu-greeting">Xin chào, {userDisplayName}!</span>
+                    <span
+                      className="user-avatar"
+                      aria-hidden="true"
+                      style={
+                        userProfile.avatarDataUrl
+                          ? undefined
+                          : { background: avatarPreset.background, color: avatarPreset.color }
+                      }
+                    >
+                      {userProfile.avatarDataUrl ? (
+                        <img src={userProfile.avatarDataUrl} alt="" />
+                      ) : (
+                        <span>{userInitials}</span>
+                      )}
+                    </span>
+                    <svg
+                      className="user-menu-chevron"
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
                   </button>
-                </div>}
-              </>
-            ) : effectiveRoute !== 'login' && (
-              <button type="button" className="site-login" onClick={() => {
-                setMenu(null)
-                navigation.navigate('login', { returnTo: effectiveRoute === 'register' ? null : effectiveRoute })
-              }}>Đăng nhập</button>
-            )}
-            <button className="site-menu-toggle" type="button" aria-controls="site-navigation"
-              aria-label={menu === 'navigation' ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
-              aria-expanded={menu === 'navigation'}
-              onClick={() => setMenu(menu === 'navigation' ? null : 'navigation')}>
-              <JourneyIcon name={menu === 'navigation' ? 'close' : 'menu'} />
+
+                  {isUserMenuOpen && (
+                    <div
+                      id="header-user-menu"
+                      className="user-menu-dropdown"
+                      aria-label="Menu tài khoản"
+                    >
+                      <button
+                        type="button"
+                        className="user-menu-item"
+                        onClick={() => {
+                          setMenu(null)
+                          navigation.navigate('profile')
+                        }}
+                      >
+                        <JourneyIcon name="user" />
+                        <span>Trang cá nhân</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="user-menu-item is-danger"
+                        disabled={loggingOut}
+                        onClick={() => {
+                          setMenu(null)
+                          void handleLogout()
+                        }}
+                      >
+                        <JourneyIcon name="logout" />
+                        <span>{loggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : effectiveRoute !== 'login' ? (
+                <button
+                  type="button"
+                  aria-label="Đăng nhập"
+                  className="sk-action sk-action-light sk-nav-cta session-btn"
+                  onClick={() => {
+                    setMenu(null)
+                    navigation.navigate('login', {
+                      returnTo:
+                        effectiveRoute === 'register'
+                          ? null
+                          : effectiveRoute,
+                    })
+                  }}
+                >
+                  <span>Đăng nhập</span>
+                  <span className="sk-action-icon" aria-hidden="true">
+                    <JourneyIcon name="user" />
+                  </span>
+                </button>
+              ) : null}
+            </div>
+
+            <button
+              type="button"
+              className="sk-menu-toggle"
+              aria-label={isNavigationMenuOpen ? '─É├│ng menu ─æiß╗üu h╞░ß╗¢ng' : 'Mß╗ƒ menu ─æiß╗üu h╞░ß╗¢ng'}
+              aria-expanded={isNavigationMenuOpen}
+              onClick={() => setMenu(isNavigationMenuOpen ? null : 'navigation')}
+            >
+              <JourneyIcon name={isNavigationMenuOpen ? 'close' : 'menu'} />
             </button>
           </div>
         </div>
@@ -584,8 +642,10 @@ function AppShell() {
                 setStaffTripSelection({ tripId, accountId: session.user.accountId })
                 navigation.navigate('staff-trip-status')
               }}
-              onSelectTrip={tripId => {
-                if (session.user) setCheckInTrip({ tripId, accountId: session.user.accountId })
+              onOpenCheckIn={tripId => {
+                if (!session.user) return
+                setCheckInTrip({ tripId, accountId: session.user.accountId })
+                navigation.navigate('staff-checkin')
               }}
               onAccessLost={status => {
                 if (status === 403) {
@@ -596,8 +656,9 @@ function AppShell() {
           </RouteGuard>
         )}
         {effectiveRoute === 'staff-checkin' && (
-          <RouteGuard allowedRoles={['STAFF', 'ADMINISTRATOR']} returnToRoute="staff-checkin">
+          <RouteGuard allowedRoles={['STAFF']} returnToRoute="staff-checkin">
             <StaffCheckInPage
+              key={checkInLookupEntry}
               initialTripId={checkInTripId}
               onAccessLost={status => {
                 if (status === 403) {

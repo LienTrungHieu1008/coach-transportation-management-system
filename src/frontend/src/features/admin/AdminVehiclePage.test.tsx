@@ -84,7 +84,7 @@ it('creates from the API catalog, previews coordinates, and reopens the persiste
   fireEvent.click(screen.getByLabelText('Hoạt động'))
   fireEvent.click(screen.getByRole('button', { name: 'Lưu xe' }))
   await waitFor(() => expect(writes[1]).toEqual({
-    method: 'PATCH', body: { vehicleCode: 'BUS2', licensePlate: '29A-123.45', isActive: false },
+    method: 'PATCH', body: { vehicleCode: 'BUS2', isActive: false },
   }))
   await screen.findByText('Đã lưu xe.')
   expect(screen.getByText('Ngừng hoạt động')).toBeTruthy()
@@ -94,17 +94,23 @@ it('creates from the API catalog, previews coordinates, and reopens the persiste
 })
 
 it('uses saved detail to lock template and hide deletion for assigned vehicles', async () => {
-  const writes = mockApi([{ ...vehicle, everAssignedToTrip: true }])
+  const savedVehicle = { ...vehicle, everAssignedToTrip: true }
+  const writes = mockApi([savedVehicle])
   vi.spyOn(window, 'confirm').mockReturnValue(true)
   render(<AdminVehiclePage />)
   fireEvent.click(await screen.findByRole('button', { name: /29A-123.45/ }))
   await screen.findByText('SAVED-01')
   expect(screen.getByLabelText('Mẫu ghế').hasAttribute('disabled')).toBe(true)
   expect(screen.queryByRole('button', { name: 'Xóa xe' })).toBeNull()
+  const saveButton = screen.getByRole<HTMLButtonElement>('button', { name: 'Lưu xe' })
+  expect(saveButton.disabled).toBe(true)
+  // Another Admin deactivates the vehicle after this screen loaded its details.
+  savedVehicle.isActive = false
   fireEvent.change(screen.getByLabelText('Biển số'), { target: { value: '51A-123.45' } })
   fireEvent.click(screen.getByRole('button', { name: 'Lưu xe' }))
   await screen.findByText('Đã lưu xe.')
-  expect(writes[0]).toEqual({ method: 'PATCH', body: { vehicleCode: 'BUS1', licensePlate: '51A-123.45', isActive: true } })
+  expect(writes[0]).toEqual({ method: 'PATCH', body: { licensePlate: '51A-123.45' } })
+  expect(screen.getByLabelText<HTMLInputElement>('Hoạt động').checked).toBe(false)
 })
 
 it('shows duplicate plate failure on the form and preserves input', async () => {
@@ -186,7 +192,7 @@ it('changes an unassigned vehicle to SLEEPER_34 and renders both decks from API 
   fireEvent.click(screen.getByRole('button', { name: 'Lưu xe' }))
   await screen.findByText('Đã lưu xe.')
   expect(writes).toEqual([{ method: 'PATCH', body: {
-    vehicleCode: 'BUS1', licensePlate: '29A-123.45', templateCode: 'SLEEPER_34', isActive: true,
+    templateCode: 'SLEEPER_34',
   } }])
   expect(screen.getByRole('heading', { name: 'Sơ đồ ghế · 34 chỗ' })).toBeTruthy()
   expect(within(screen.getByLabelText('Sơ đồ ghế')).getAllByText(/^[LU]\d{2}$/)).toHaveLength(34)
@@ -203,7 +209,7 @@ it('edits a legacy vehicle without resubmitting its unsupported template code', 
   fireEvent.click(screen.getByRole('button', { name: 'Lưu xe' }))
   await screen.findByText('Đã lưu xe.')
   expect(writes).toEqual([{ method: 'PATCH', body: {
-    vehicleCode: 'LEGACY-UPDATED', licensePlate: '29A-123.45', isActive: true,
+    vehicleCode: 'LEGACY-UPDATED',
   } }])
   expect(screen.getByText('SAVED-01')).toBeTruthy()
 })
