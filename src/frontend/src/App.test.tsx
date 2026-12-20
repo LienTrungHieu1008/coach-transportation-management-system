@@ -631,10 +631,10 @@ describe('public journey connected to API', () => {
     expect(screen.queryByRole('button', { name: /Xem chi tiết/ })).toBeNull()
     expect(within(screen.getByLabelText('Điểm xuất phát').closest('form')!).getByRole('button', { name: /Tìm chuyến/ })).toBeTruthy()
   })
-  it('keeps header quick search, supports typing in stop fields, and traps focus in the guide modal', async () => {
+  it('omits header quick search, supports typing in stop fields, and traps focus in the guide modal', async () => {
     render(<App />)
     await waitForStops()
-    expect(screen.getByRole('searchbox', { name: 'Tìm điểm đón' })).toBeTruthy()
+    expect(screen.queryByRole('searchbox', { name: 'Tìm điểm đón' })).toBeNull()
     expect(screen.queryByText('Hành khách · Xem công khai')).toBeNull()
 
     const fromInput = screen.getByLabelText<HTMLInputElement>('Điểm xuất phát')
