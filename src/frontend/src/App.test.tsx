@@ -22,12 +22,25 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetcher)
 })
 afterEach(() => { vi.useRealTimers(); window.history.replaceState(null, '', '/') })
+async function waitForStops() {
+  const input = screen.getByLabelText<HTMLInputElement>('Điểm xuất phát')
+  await waitFor(() => expect(input.disabled).toBe(false))
+  fireEvent.focus(input)
+  await screen.findByRole('option', { name: /Demo Stop C/ })
+  fireEvent.keyDown(input, { key: 'Escape' })
+}
+async function pickStop(label: string, stopName: string) {
+  const input = screen.getByLabelText(label)
+  fireEvent.focus(input)
+  const option = await screen.findByRole('option', { name: new RegExp(stopName) })
+  fireEvent.mouseDown(option)
+}
 async function search() {
-  await within(screen.getByLabelText('Điểm đón')).findByRole('option', { name: 'Demo Stop C' })
-  fireEvent.change(screen.getByLabelText('Điểm đón'), { target: { value: stops[0].id } })
-  fireEvent.change(screen.getByLabelText('Điểm trả'), { target: { value: stops[1].id } })
+  await waitForStops()
+  await pickStop('Điểm xuất phát', stops[0].name)
+  await pickStop('Điểm trả', stops[1].name)
   fireEvent.change(screen.getByLabelText('Ngày lên xe'), { target: { value: '2026-11-20' } })
-  fireEvent.submit(screen.getByLabelText('Điểm đón').closest('form')!)
+  fireEvent.submit(screen.getByLabelText('Điểm xuất phát').closest('form')!)
 }
 async function openDetails() {
   await search()
@@ -42,12 +55,15 @@ describe('public journey connected to API', () => {
       ? response({ items: [{ ...stops[0], name: 'TP.HCM - Bến xe Miền Đông' }, { ...stops[1], name }, stops[2]], serverTime: details.serverTime })
       : base(input))
     render(<App />)
-    const destination = screen.getByLabelText('Điểm trả')
-    await within(destination).findByRole('option', { name })
-    fireEvent.change(screen.getByLabelText('Lọc điểm trả'), { target: { value: query } })
-    expect(within(destination).queryByRole('option', { name: stops[2].name })).toBeNull()
-    fireEvent.change(destination, { target: { value: stops[1].id } })
-    fireEvent.change(screen.getByLabelText('Điểm đón'), { target: { value: stops[0].id } })
+    const destination = screen.getByLabelText<HTMLInputElement>('Điểm trả')
+    await waitFor(() => expect(destination.disabled).toBe(false))
+    fireEvent.focus(destination)
+    fireEvent.change(destination, { target: { value: query } })
+    expect(screen.queryByRole('option', { name: stops[2].name })).toBeNull()
+    fireEvent.mouseDown(await screen.findByRole('option', { name: (_accessibleName, option) => option?.textContent?.includes(name) ?? false }))
+    const origin = screen.getByLabelText('Điểm xuất phát')
+    fireEvent.focus(origin)
+    fireEvent.mouseDown(await screen.findByRole('option', { name: /TP.HCM - Bến xe Miền Đông/ }))
     fireEvent.change(screen.getByLabelText('Ngày lên xe'), { target: { value: '2026-11-20' } })
     fireEvent.submit(destination.closest('form')!)
     await screen.findByRole('button', { name: /Xem chi tiết/ })
@@ -61,7 +77,7 @@ describe('public journey connected to API', () => {
   it.each(['/administrator', '/administration'])('keeps %s on the public journey', async path => {
     window.history.replaceState(null, '', path)
     render(<App />)
-    await within(screen.getByLabelText('Điểm đón')).findByRole('option', { name: 'Demo Stop C' })
+    await waitForStops()
     expect(screen.queryByRole('heading', { name: 'Quản lý tuyến và điểm dừng' })).toBeNull()
   })
   it('guards A02 for anonymous users', async () => {
@@ -468,7 +484,7 @@ describe('public journey connected to API', () => {
   })
   it('loads three Stops and hides Schedule and prototype controls', async () => {
     render(<App />)
-    await within(screen.getByLabelText('Điểm đón')).findByRole('option', { name: 'Demo Stop C' })
+    await waitForStops()
     expect(screen.queryByRole('button', { name: 'Lịch trình' })).toBeNull()
     expect(screen.queryByText(/Preview nhánh/)).toBeNull()
   })
@@ -482,10 +498,11 @@ describe('public journey connected to API', () => {
     await screen.findByRole('button', { name: /Xem tình trạng ghế/ })
   })
   it('rejects identical Stops before calling search API', async () => {
-    render(<App />); await within(screen.getByLabelText('Điểm đón')).findByRole('option', { name: 'Demo Stop C' })
-    fireEvent.change(screen.getByLabelText('Điểm đón'), { target: { value: stops[0].id } })
-    fireEvent.change(screen.getByLabelText('Điểm trả'), { target: { value: stops[0].id } })
-    fireEvent.submit(screen.getByLabelText('Điểm đón').closest('form')!)
+    render(<App />)
+    await waitForStops()
+    await pickStop('Điểm xuất phát', stops[0].name)
+    await pickStop('Điểm trả', stops[0].name)
+    fireEvent.submit(screen.getByLabelText('Điểm xuất phát').closest('form')!)
     expect(screen.getByRole('alert').textContent).toContain('khác nhau')
     expect(fetcher.mock.calls.some(c => String(c[0]).includes('/trips?'))).toBe(false)
   })
@@ -518,8 +535,8 @@ describe('public journey connected to API', () => {
     expect(alert.textContent).not.toContain('Boarding Stop')
     expect(within(alert).queryByRole('button', { name: 'Thử lại' })).toBeNull()
     fireEvent.click(within(alert).getByRole('button', { name: 'Sửa tiêu chí tìm kiếm' }))
-    expect(screen.getByLabelText<HTMLSelectElement>('Điểm đón').value).toBe(stops[0].id)
-    expect(screen.getByLabelText<HTMLSelectElement>('Điểm trả').value).toBe(stops[1].id)
+    expect(screen.getByLabelText<HTMLInputElement>('Điểm xuất phát').value).toBe(stops[0].name)
+    expect(screen.getByLabelText<HTMLInputElement>('Điểm trả').value).toBe(stops[1].name)
   })
   it('B01: names invalid fields once in Vietnamese', async () => {
     const base = fetcher.getMockImplementation()!
@@ -540,7 +557,7 @@ describe('public journey connected to API', () => {
     const alert = await screen.findByRole('alert')
     expect(within(alert).getByRole('heading', { name: 'Chuyến không còn khả dụng' })).toBeTruthy()
     fireEvent.click(within(alert).getByRole('button', { name: 'Về trang tìm chuyến' }))
-    expect(screen.getByLabelText('Điểm đón')).toBeTruthy()
+    expect(screen.getByLabelText('Điểm xuất phát')).toBeTruthy()
   })
   it('B02: a 409 on seats hides the seat map and offers details or another trip', async () => {
     const base = fetcher.getMockImplementation()!
@@ -567,7 +584,7 @@ describe('public journey connected to API', () => {
     expect(screen.queryByLabelText(/: Còn trống$/)).toBeNull()
     expect(screen.getByRole('button', { name: 'Chọn chuyến khác' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Đổi điểm đón, điểm trả' }))
-    expect(screen.getByLabelText<HTMLSelectElement>('Điểm đón').value).toBe(stops[0].id)
+    expect(screen.getByLabelText<HTMLInputElement>('Điểm xuất phát').value).toBe(stops[0].name)
   })
   it('keeps the retryable seat state for a transient 503', async () => {
     const base = fetcher.getMockImplementation()!
@@ -612,12 +629,21 @@ describe('public journey connected to API', () => {
     fireEvent.click(screen.getByRole('button', { name: /Quay lại/ }))
     await act(async () => resolve?.(response(page)))
     expect(screen.queryByRole('button', { name: /Xem chi tiết/ })).toBeNull()
-    expect(within(screen.getByLabelText('Điểm đón').closest('form')!).getByRole('button', { name: /Tìm chuyến/ })).toBeTruthy()
+    expect(within(screen.getByLabelText('Điểm xuất phát').closest('form')!).getByRole('button', { name: /Tìm chuyến/ })).toBeTruthy()
   })
-  it('labels the quick origin input as Tìm điểm đón and traps focus in the guide modal', async () => {
+  it('keeps header quick search, supports typing in stop fields, and traps focus in the guide modal', async () => {
     render(<App />)
-    await within(screen.getByLabelText('Điểm đón')).findByRole('option', { name: 'Demo Stop C' })
+    await waitForStops()
     expect(screen.getByRole('searchbox', { name: 'Tìm điểm đón' })).toBeTruthy()
+    expect(screen.queryByText('Hành khách · Xem công khai')).toBeNull()
+
+    const fromInput = screen.getByLabelText<HTMLInputElement>('Điểm xuất phát')
+    fireEvent.focus(fromInput)
+    fireEvent.change(fromInput, { target: { value: 'Stop B' } })
+    expect(screen.getByRole('option', { name: /Demo Stop B/ })).toBeTruthy()
+    expect(screen.queryByRole('option', { name: /Demo Stop A/ })).toBeNull()
+    fireEvent.keyDown(fromInput, { key: 'Enter' })
+    expect(fromInput.value).toBe('Demo Stop B')
 
     const trigger = screen.getByRole('button', { name: /Hướng dẫn tra cứu$/ })
     trigger.focus()
@@ -638,5 +664,12 @@ describe('public journey connected to API', () => {
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(document.activeElement).toBe(trigger)
+
+    const scrollIntoView = vi.fn()
+    const workSection = document.getElementById('work')!
+    workSection.scrollIntoView = scrollIntoView
+    fireEvent.click(screen.getByRole('button', { name: /cung đường biển Đà Nẵng - Huế/i }))
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
+    expect(screen.getByRole('heading', { name: 'Cung Đường Biển Đà Nẵng – Huế' })).toBeTruthy()
   })
 })

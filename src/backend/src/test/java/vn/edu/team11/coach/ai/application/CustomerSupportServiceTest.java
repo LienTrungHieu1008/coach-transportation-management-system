@@ -281,7 +281,7 @@ class CustomerSupportServiceTest {
         assertThat(fallback.httpStatus()).isEqualTo(200);
         assertThat(fallback.reason()).isEqualTo(FallbackReason.ACTION_NOT_ALLOWED);
         assertThat(fallback.suggestedUseCase()).isEqualTo("UC-P08");
-        assertThat(fallback.message()).contains("UC-P08");
+        assertThat(fallback.message()).contains("chọn ghế và giữ chỗ");
     }
 
     @Test
@@ -451,6 +451,142 @@ class CustomerSupportServiceTest {
         var fallback = (CustomerSupportOutcome.Fallback) outcome;
         assertThat(fallback.httpStatus()).isEqualTo(503);
         assertThat(fallback.code()).isEqualTo("AI_TIMEOUT");
+    }
+
+    @Test
+    void answersSmallTalkNaturallyInSingleLlmCallWithoutFabricatingData() {
+        when(llmGateway.generateText(anyString(), any(), any()))
+                .thenReturn(llmResult(
+                        "{\"language\":\"vi\",\"category\":\"SMALL_TALK\",\"replyMessage\":\"Chào bạn nha! Hôm nay mình giúp gì được cho bạn về BusTrip đây?\"}"));
+
+        CustomerSupportOutcome outcome = service.answer(
+                "hello",
+                null,
+                null,
+                RequesterContext.anonymous("anon-smalltalk"));
+
+        assertThat(outcome).isInstanceOf(CustomerSupportOutcome.Success.class);
+        var success = (CustomerSupportOutcome.Success) outcome;
+        assertThat(success.sourceType()).isEqualTo("AI_CONVERSATION");
+        assertThat(success.topic()).isNull();
+        assertThat(success.topicLabel()).isNull();
+        assertThat(success.answer()).isEqualTo("Chào bạn nha! Hôm nay mình giúp gì được cho bạn về BusTrip đây?");
+        verify(llmGateway, times(1)).generateText(anyString(), any(), any());
+    }
+
+    @Test
+    void usesGroundedNaturalAiReplyForApprovedFaqInSingleLlmCall() {
+        when(llmGateway.generateText(anyString(), any(), any()))
+                .thenReturn(llmResult(
+                        "{\"language\":\"vi\",\"category\":\"GENERAL_POLICY\",\"topic\":\"seat_hold\",\"replyMessage\":\"Chào bạn! Khi bạn xác nhận giữ chỗ thành công, hệ thống sẽ giữ ghế trong 10 phút nhé. Tải lại trang không kéo dài thêm thời gian đâu.\"}"));
+
+        CustomerSupportOutcome outcome = service.answer(
+                "Chào bạn, giữ ghế được bao lâu vậy?",
+                null,
+                null,
+                RequesterContext.anonymous("anon-natural-faq"));
+
+        assertThat(outcome).isInstanceOf(CustomerSupportOutcome.Success.class);
+        var success = (CustomerSupportOutcome.Success) outcome;
+        assertThat(success.sourceType()).isEqualTo("FAQ_APPROVED");
+        assertThat(success.topic()).isEqualTo("seat_hold");
+        assertThat(success.topicLabel()).isEqualTo("Giữ ghế");
+        assertThat(success.answer()).contains("Chào bạn!").contains("10 phút").contains("Tải lại trang");
+        verify(llmGateway, times(1)).generateText(anyString(), any(), any());
+    }
+
+    @Test
+    void rejectsPolicyReplyWithInventedNumbersAndFallsBackToApprovedFaq() {
+        when(llmGateway.generateText(anyString(), any(), any()))
+                .thenReturn(llmResult(
+                        "{\"language\":\"vi\",\"category\":\"GENERAL_POLICY\",\"topic\":\"seat_hold\",\"replyMessage\":\"Hệ thống giữ ghế cho bạn trong 15 phút nhé.\"}"));
+
+        CustomerSupportOutcome outcome = service.answer(
+                "Giữ ghế được bao lâu?",
+                null,
+                null,
+                RequesterContext.anonymous("anon-invented-number"));
+
+        assertThat(outcome).isInstanceOf(CustomerSupportOutcome.Success.class);
+        var success = (CustomerSupportOutcome.Success) outcome;
+        assertThat(success.sourceType()).isEqualTo("FAQ_APPROVED");
+        assertThat(success.answer()).contains("10 phút").doesNotContain("15 phút");
+    }
+
+    @Test
+    void ignoresHallucinatedLlmPolicyReplyAndReturnsApprovedFaqDeterministically() {
+        when(llmGateway.generateText(anyString(), any(), any()))
+                .thenReturn(llmResult(
+                        "{\"language\":\"vi\",\"category\":\"GENERAL_POLICY\",\"topic\":\"cancellation_refund\",\"replyMessage\":\"Bạn được hoàn 100%\"}"));
+
+        CustomerSupportOutcome outcome = service.answer(
+                "Mình tự hủy vé trước giờ xe chạy đúng 12 tiếng thì được hoàn bao nhiêu?",
+                null,
+                null,
+                RequesterContext.anonymous("anon-hallucinated-faq"));
+
+        assertThat(outcome).isInstanceOf(CustomerSupportOutcome.Success.class);
+        var success = (CustomerSupportOutcome.Success) outcome;
+        assertThat(success.sourceType()).isEqualTo("FAQ_APPROVED");
+        assertThat(success.topic()).isEqualTo("cancellation_refund");
+        assertThat(success.topicLabel()).isEqualTo("Hủy vé & hoàn tiền");
+        assertThat(success.answer())
+                .contains("12 giờ")
+                .contains("90%")
+                .doesNotContain("Bạn được hoàn 100%");
+        verify(llmGateway, times(1)).generateText(anyString(), any(), any());
+    }
+
+    @Test
+    void sanitizesSmallTalkAndOutOfScopeRepliesToPreventInventedContacts() {
+        when(llmGateway.generateText(anyString(), any(), any()))
+                .thenReturn(llmResult(
+                        "{\"language\":\"vi\",\"category\":\"SMALL_TALK\",\"replyMessage\":\"Chào bạn, gọi 0912345678 nhé!\"}"));
+
+        CustomerSupportOutcome smallTalk = service.answer(
+                "Xin chào",
+                null,
+                null,
+                RequesterContext.anonymous("anon-unsafe-smalltalk"));
+
+        assertThat(smallTalk).isInstanceOf(CustomerSupportOutcome.Success.class);
+        assertThat(((CustomerSupportOutcome.Success) smallTalk).answer())
+                .doesNotContain("0912345678")
+                .contains("Chào bạn");
+
+        when(llmGateway.generateText(anyString(), any(), any()))
+                .thenReturn(llmResult(
+                        "{\"language\":\"vi\",\"category\":\"OUT_OF_SCOPE\",\"replyMessage\":\"Xin lỗi bạn, hiện bên mình chưa có chính sách được duyệt về việc mang thú cưng lên xe\"}"));
+
+        CustomerSupportOutcome outOfScope = service.answer(
+                "Xe có chở thú cưng không?",
+                null,
+                null,
+                RequesterContext.anonymous("anon-natural-oos"));
+
+        assertThat(outOfScope).isInstanceOf(CustomerSupportOutcome.Fallback.class);
+        var fallback = (CustomerSupportOutcome.Fallback) outOfScope;
+        assertThat(fallback.reason()).isEqualTo(FallbackReason.POLICY_UNKNOWN);
+        assertThat(fallback.message()).contains("thú cưng");
+        assertThat(fallback.contactChannel()).isNull();
+    }
+
+    @Test
+    void usesNaturalTripRecommendationRedirectWithoutInventingNumbers() {
+        when(llmGateway.generateText(anyString(), any(), any()))
+                .thenReturn(llmResult(
+                        "{\"language\":\"vi\",\"category\":\"TRIP_RECOMMENDATION\",\"replyMessage\":\"Ở đây mình chỉ hỗ trợ giải đáp chính sách và tra cứu đơn thôi nè. Bạn chuyển sang mục Gợi ý chuyến hoặc Tìm chuyến để xem lịch chạy phù hợp nhé!\"}"));
+
+        CustomerSupportOutcome outcome = service.answer(
+                "Tìm giúp mình xe đi Đà Lạt ngày mai",
+                null,
+                null,
+                RequesterContext.anonymous("anon-trip-redirect"));
+
+        assertThat(outcome).isInstanceOf(CustomerSupportOutcome.Fallback.class);
+        var fallback = (CustomerSupportOutcome.Fallback) outcome;
+        assertThat(fallback.code()).isEqualTo("AI_USE_TRIP_RECOMMENDATION");
+        assertThat(fallback.message()).contains("Gợi ý chuyến");
     }
 
     private static LlmGenerationResult llmResult(String text) {

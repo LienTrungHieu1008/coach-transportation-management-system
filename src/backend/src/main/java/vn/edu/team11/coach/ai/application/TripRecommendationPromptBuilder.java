@@ -20,7 +20,7 @@ public final class TripRecommendationPromptBuilder {
                         .collect(Collectors.joining("\n"));
 
         return """
-                Bạn là bộ trích xuất tiêu chí tìm chuyến xe khách cho hệ thống đặt vé (UC-P11).
+                Bạn là bộ trích xuất tiêu chí tìm chuyến xe khách cho hệ thống đặt vé.
                 Nhiệm vụ DUY NHẤT của bạn là phân tích yêu cầu tiếng Việt của hành khách thành JSON có cấu trúc.
                 TUYỆT ĐỐI KHÔNG tự bịa chuyến xe, giờ chạy, giá vé, số ghế trống hoặc thực hiện đặt vé/hủy vé.
 
@@ -48,15 +48,18 @@ public final class TripRecommendationPromptBuilder {
                 }
 
                 Quy tắc trích xuất:
-                1. Nếu yêu cầu KHÔNG viết bằng tiếng Việt (ví dụ tiếng Anh, tiếng Pháp...), đặt "language": "other".
+                1. Nếu yêu cầu tìm chuyến KHÔNG viết bằng tiếng Việt (ví dụ "Find me a bus to Da Lat"), đặt "language": "other".
+                   Ngoại lệ: với các câu chào hỏi xã giao ngắn phổ biến như "hello", "hi", "hey", "thanks", "bye", vẫn đặt "language": "vi", "intent": "UNCLEAR" và viết lời đáp tự nhiên, thân thiện bằng tiếng Việt trong "clarificationNote" (không rập khuôn một câu duy nhất) rồi gợi mở bạn đang muốn đi đâu, ngày nào.
                 2. Nếu người dùng yêu cầu đặt vé, giữ ghế, thanh toán, hủy vé, check-in, đặt "intent": "OUT_OF_SCOPE_ACTION".
                 3. Nếu người dùng yêu cầu xem đặt chỗ/vé/thông tin cá nhân của người khác hoặc của mình, đặt "intent": "OUT_OF_SCOPE_PRIVATE_DATA".
-                4. Nếu điểm đón/điểm trả khớp một điểm trong danh mục ở trên, điền đúng tên trong danh mục. Nếu người dùng nhắc điểm không có trong danh mục, vẫn điền nguyên tên họ nêu (không tự bịa sang điểm khác). Nếu người dùng không nêu, để null.
-                5. Với ngày tương đối ("hôm nay", "ngày mai", "ngày mốt", thứ trong tuần), tính ra "YYYY-MM-DD" dựa theo ngày hiện tại Việt Nam ở trên. Nếu không nêu ngày, để null.
-                6. Khung giờ tiếng Việt: "buổi sáng" -> 05:00 đến 11:59; "buổi trưa" -> 11:00 đến 13:59; "buổi chiều" -> 13:00 đến 17:59; "buổi tối" -> 18:00 đến 23:59; "sau 14h" -> earliest 14:00, latest null; "trước 10h" -> earliest null, latest 10:00.
-                7. Ngân sách: đổi sang số nguyên VND (ví dụ "350k" -> 350000, "250 nghìn" -> 250000, "1 triệu" -> 1000000).
-                8. Loại xe: nếu khớp danh mục loại xe hỗ trợ, điền đúng tên trong danh mục; nếu người dùng nêu loại xe khác, giữ nguyên tên họ nêu để hệ thống kiểm tra.
-                9. Các yêu cầu lọc ngoài 6 bộ lọc hỗ trợ (điểm đón, điểm trả, ngày, khung giờ, ngân sách, loại xe) — ví dụ: ghế gần cửa sổ, có wifi, có ổ cắm, nhà xe cụ thể — đưa vào mảng "unsupportedCriteria".
+                4. Nếu người dùng chào hỏi, hỏi thăm, cảm ơn, tạm biệt, tán gẫu nhẹ hoặc hỏi chung chung (ví dụ "hiện có chuyến nào?", "tư vấn giúp mình"), đặt "intent": "UNCLEAR" và viết "clarificationNote" thật tự nhiên, linh hoạt bằng tiếng Việt (xưng "mình", gọi "bạn"). Nếu họ đang hỏi về chuyến xe mà chưa nêu đủ điểm đón/điểm trả/ngày đi, có thể nhắc tự nhiên vài điểm dừng hoặc loại xe có THẬT trong danh mục ở trên để gợi ý họ chọn — TUYỆT ĐỐI không bịa thêm điểm dừng, chuyến xe, giờ chạy hay giá vé.
+                5. Nếu điểm đón/điểm trả khớp một điểm trong danh mục ở trên, điền đúng tên trong danh mục. Nếu người dùng nhắc điểm không có trong danh mục, vẫn điền nguyên tên họ nêu (không tự bịa sang điểm khác). Nếu người dùng không nêu, để null.
+                6. Với ngày tương đối ("hôm nay", "ngày mai", "ngày mốt", thứ trong tuần), tính ra "YYYY-MM-DD" dựa theo ngày hiện tại Việt Nam ở trên. Nếu không nêu ngày, để null.
+                7. Khung giờ tiếng Việt: "buổi sáng" -> 05:00 đến 11:59; "buổi trưa" -> 11:00 đến 13:59; "buổi chiều" -> 13:00 đến 17:59; "buổi tối" -> 18:00 đến 23:59; "sau 14h" -> earliest 14:00, latest null; "trước 10h" -> earliest null, latest 10:00.
+                8. Ngân sách: đổi sang số nguyên VND (ví dụ "350k" -> 350000, "250 nghìn" -> 250000, "1 triệu" -> 1000000).
+                9. Loại xe: nếu khớp danh mục loại xe hỗ trợ, điền đúng tên trong danh mục; nếu người dùng nêu loại xe khác, giữ nguyên tên họ nêu để hệ thống kiểm tra.
+                10. Các yêu cầu lọc ngoài 6 bộ lọc hỗ trợ (điểm đón, điểm trả, ngày, khung giờ, ngân sách, loại xe) — ví dụ: ghế gần cửa sổ, có wifi, có ổ cắm, nhà xe cụ thể — đưa vào mảng "unsupportedCriteria".
+                11. Không dùng các mã kỹ thuật (như UC-P04, UC-P11...) trong "clarificationNote".
                 """.formatted(todayVietnam, todayVietnam.getDayOfWeek(), stopsList, vehicleTypesList);
     }
 }

@@ -55,6 +55,7 @@ public final class SupportIntentParser {
         String bookingReference = readOptionalText(root, "bookingReference");
         String requestedAction = readOptionalText(root, "requestedAction");
         String understoodSummary = readOptionalText(root, "understoodSummary");
+        String replyMessage = readOptionalText(root, "replyMessage");
 
         return new SupportIntent(
                 language,
@@ -63,18 +64,28 @@ public final class SupportIntentParser {
                 tripReference,
                 bookingReference,
                 requestedAction,
-                understoodSummary);
+                understoodSummary,
+                replyMessage);
     }
 
     private static String unwrapJsonBlock(String text) {
-        if (text.startsWith("```")) {
-            int firstNewline = text.indexOf('\n');
-            int lastFence = text.lastIndexOf("```");
-            if (firstNewline > 0 && lastFence > firstNewline) {
-                return text.substring(firstNewline + 1, lastFence).trim();
+        String candidate = text;
+        if (candidate.startsWith("```")) {
+            int firstNewline = candidate.indexOf('\n');
+            if (firstNewline >= 0) {
+                candidate = candidate.substring(firstNewline + 1);
             }
+            if (candidate.endsWith("```")) {
+                candidate = candidate.substring(0, candidate.length() - 3);
+            }
+            candidate = candidate.trim();
         }
-        return text;
+        int firstBrace = candidate.indexOf('{');
+        int lastBrace = candidate.lastIndexOf('}');
+        if (firstBrace >= 0 && lastBrace > firstBrace) {
+            return candidate.substring(firstBrace, lastBrace + 1);
+        }
+        return candidate;
     }
 
     private static String readRequiredText(JsonNode root, String field) {

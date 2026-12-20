@@ -523,7 +523,11 @@ export function AiCustomerSupportPage() {
                   ? 'Cần làm rõ thông tin'
                   : 'Thông báo phạm vi hỗ trợ'}
             </span>
-            <span>Nguồn: {response.sourceRef}</span>
+            <span>
+              {response.sourceType === 'AI_CONVERSATION'
+                ? 'Trợ lý AI · Hội thoại tự nhiên'
+                : `Nguồn: ${response.sourceRef}`}
+            </span>
           </div>
 
           <p className="support-answer-text">{response.answer}</p>

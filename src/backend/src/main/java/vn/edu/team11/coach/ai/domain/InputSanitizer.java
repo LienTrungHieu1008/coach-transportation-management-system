@@ -40,10 +40,10 @@ public final class InputSanitizer {
         if (trimmed.length() > SafeAiInput.MAX_LENGTH) {
             return new SafeInputResult.Rejected(FallbackReason.UNSAFE_INPUT, "INPUT_TOO_LONG");
         }
-        if (EMAIL_PATTERN.matcher(trimmed).find()) {
-            return new SafeInputResult.Rejected(FallbackReason.UNSAFE_INPUT, "CONTAINS_EMAIL");
-        }
-        if (PHONE_PATTERN.matcher(trimmed).find()) {
+        if (containsSensitiveContact(trimmed)) {
+            if (EMAIL_PATTERN.matcher(trimmed).find()) {
+                return new SafeInputResult.Rejected(FallbackReason.UNSAFE_INPUT, "CONTAINS_EMAIL");
+            }
             return new SafeInputResult.Rejected(FallbackReason.UNSAFE_INPUT, "CONTAINS_PHONE_NUMBER");
         }
 
@@ -55,5 +55,12 @@ public final class InputSanitizer {
         }
 
         return new SafeInputResult.Accepted(new SafeAiInput(trimmed));
+    }
+
+    public static boolean containsSensitiveContact(String text) {
+        if (text == null || text.isBlank()) {
+            return false;
+        }
+        return EMAIL_PATTERN.matcher(text).find() || PHONE_PATTERN.matcher(text).find();
     }
 }
