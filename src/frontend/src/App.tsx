@@ -14,7 +14,6 @@ import './features/journey/journey.css'
 import { MyBookingsPage } from './features/booking/MyBookingsPage'
 import { PaymentPage } from './features/booking/PaymentPage'
 import { paymentStorage, recoverPayment } from './features/booking/bookingApi'
-import { FeatureSlotPage } from './features/slots/FeatureSlotPage'
 import { UserProfilePage } from './features/profile/UserProfilePage'
 import { getAvatarPreset, getInitials, useUserProfile } from './features/profile/userProfileStore'
 import { StaffTripStatusPage } from './features/staff/StaffTripStatusPage'
@@ -284,7 +283,6 @@ function AppShell() {
     effectiveRoute === 'details' ||
     effectiveRoute === 'seats'
 
-  const isBrandOnLight = effectiveRoute !== 'home'
 
   return (
     <div className="app-shell">
