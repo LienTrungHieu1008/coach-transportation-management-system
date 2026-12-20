@@ -48,22 +48,40 @@ describe('Staff upcoming departures page', () => {
     fireEvent.click(within(rows[1]).getByRole('button', { name: 'Chọn chuyến' }))
     expect(onSelectTrip).toHaveBeenCalledWith(secondId)
     expect(screen.getByRole('status').textContent).toContain('REAL-002 · Sài Gòn – Đà Lạt · 10:00')
-    expect(within(rows[1]).getByRole('button', { name: '✓ Đã chọn' }).getAttribute('aria-pressed')).toBe('true')
-    expect(within(rows[0]).getByRole('button', { name: 'Chọn chuyến' }).getAttribute('aria-pressed')).toBe('false')
-    expect(rows[1].getAttribute('data-selected')).toBe('true')
-    expect(rows[0].getAttribute('data-selected')).toBe('false')
-    fireEvent.click(within(rows[0]).getByRole('button', { name: 'Chọn chuyến' }))
+    // Selecting collapses the list to the chosen Trip only.
+    let listed = screen.getAllByRole('article')
+    expect(listed).toHaveLength(1)
+    expect(within(listed[0]).getByText('REAL-002')).toBeTruthy()
+    expect(within(listed[0]).getByRole('button', { name: '✓ Đã chọn' }).getAttribute('aria-pressed')).toBe('true')
+    expect(listed[0].getAttribute('data-selected')).toBe('true')
+    expect(screen.getByText(/Đang xem chuyến đã chọn · 2 chuyến theo bộ lọc/)).toBeTruthy()
+    // Clearing shows the whole filtered list again, then another Trip can be chosen.
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ chọn chuyến' }))
+    expect(screen.queryByText('Đã chọn chuyến')).toBeNull()
+    listed = screen.getAllByRole('article')
+    expect(listed).toHaveLength(2)
+    expect(listed.map(row => row.getAttribute('data-selected'))).toEqual(['false', 'false'])
+    fireEvent.click(within(listed[0]).getByRole('button', { name: 'Chọn chuyến' }))
     expect(onSelectTrip).toHaveBeenLastCalledWith(firstId)
     expect(screen.getByRole('status').textContent).toContain('Chưa có mã chuyến · Sài Gòn – Đà Lạt · 09:00')
-    expect(within(rows[0]).getByRole('button', { name: '✓ Đã chọn' }).getAttribute('aria-pressed')).toBe('true')
-    expect(within(rows[1]).getByRole('button', { name: 'Chọn chuyến' }).getAttribute('aria-pressed')).toBe('false')
-    expect(rows[0].getAttribute('data-selected')).toBe('true')
-    expect(rows[1].getAttribute('data-selected')).toBe('false')
+    expect(screen.getAllByRole('article')).toHaveLength(1)
+    // Pressing the selected row's button also clears the selection.
+    fireEvent.click(screen.getByRole('button', { name: '✓ Đã chọn' }))
+    expect(screen.getAllByRole('article')).toHaveLength(2)
+    fireEvent.click(within(screen.getAllByRole('article')[0]).getByRole('button', { name: 'Chọn chuyến' }))
     fireEvent.change(screen.getByLabelText('Trạng thái chuyến'), { target: { value: 'Scheduled' } })
     fireEvent.click(screen.getByRole('button', { name: 'Áp dụng bộ lọc' }))
     await screen.findAllByRole('article')
     expect(screen.getByText('Đã chọn chuyến')).toBeTruthy()
+    expect(screen.getAllByRole('article')).toHaveLength(1)
     expect(screen.getAllByRole('article')[0].getAttribute('data-selected')).toBe('true')
+  })
+
+  it('has no free-text trip search box', async () => {
+    render(<UpcomingDeparturesPage />)
+    await screen.findByText('Sài Gòn – Đà Lạt')
+    expect(screen.queryByLabelText('Tìm chuyến')).toBeNull()
+    expect(screen.queryByPlaceholderText('Mã chuyến, tên/mã tuyến hoặc biển số')).toBeNull()
   })
 
   it('validates seven inclusive dates and requests a selected route UUID with status', async () => {
@@ -197,24 +215,16 @@ describe('Staff upcoming departures page', () => {
   })
 })
 
- it('finds trips by code, accented or unaccented route, route code and plate; clears hidden selection', async () => {
+ it('sorts by departure, collapses to the chosen Trip and opens check-in for it', async () => {
   const second = { ...base, tripId: secondId, tripCode: 'REAL-002', firstStopDepartureTime: '2026-11-20T03:00:00Z', vehicle: { ...base.vehicle, licensePlate: '29B-999.99' } }
   fetcher.mockImplementation((url: string) => Promise.resolve(json({ ...payload([second, base]), filters: requested(url) })))
   const open = vi.fn()
   render(<UpcomingDeparturesPage onOpenCheckIn={open} />)
   const rows = await screen.findAllByRole('article')
   expect(rows[0].textContent).toContain('09:00')
-  const search = screen.getByLabelText('Tìm chuyến')
-  for (const query of ['Đà Lạt', 'da lat', 'DEMO-ABC']) {
-    fireEvent.change(search, { target: { value: query } })
-    expect(screen.getAllByRole('article')).toHaveLength(2)
-  }
-  fireEvent.click(within(rows[0]).getByRole('button', { name: 'Chọn chuyến' }))
-  fireEvent.change(search, { target: { value: 'REAL-002' } })
-  expect(screen.queryByText('Đã chọn chuyến')).toBeNull()
+  fireEvent.click(within(rows[1]).getByRole('button', { name: 'Chọn chuyến' }))
   expect(screen.getAllByRole('article')).toHaveLength(1)
-  fireEvent.change(search, { target: { value: '29b-999.99' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Chọn chuyến' }))
+  expect(screen.getByRole('article').textContent).toContain('29B-999.99')
   fireEvent.click(screen.getByRole('button', { name: 'Soát vé chuyến này' }))
   expect(open).toHaveBeenCalledWith(second)
  })

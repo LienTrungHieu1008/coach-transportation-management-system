@@ -9,9 +9,6 @@ type RouteSuggestions = { fromDate: string; toDate: string; options: RouteOption
 
 const routeLabel = (route: RouteOption) => `${route.routeCode} · ${route.routeName}`
 const searchable = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/đ/g, 'd').trim()
-const matchesTrip = (item: UpcomingItem, query: string) =>
-  [item.tripCode ?? '', item.route.routeName, item.route.routeCode, item.vehicle.licensePlate]
-    .some(value => searchable(value).includes(searchable(query)))
 
 export type UpcomingDeparturesPageProps = {
   onSelectTrip?: (tripId: string) => void
@@ -73,8 +70,6 @@ export function UpcomingDeparturesPage({ onSelectTrip, onPickTrip, onClearTrip, 
     setSelectedTripId(null)
     clearCallback.current?.()
   }, [])
-  const [query, setQuery] = useState('')
-  const queryRef = useRef('')
   const [formError, setFormError] = useState<string | null>(null)
   const [refresh, setRefresh] = useState(0)
   const previousRequest = useRef({ submitted, refresh, refreshVersion })
@@ -116,9 +111,11 @@ export function UpcomingDeparturesPage({ onSelectTrip, onPickTrip, onClearTrip, 
 
   const currentSuggestions = suggestions?.fromDate === fromDate && suggestions.toDate === toDate ? suggestions : null
   const routeOptions = currentSuggestions?.options.filter(route => searchable(routeLabel(route)).includes(searchable(routeQuery))) ?? []
-  const visibleItems = view.kind === 'ready' ? view.data.items.filter(item => matchesTrip(item, query)).sort((a, b) => Date.parse(a.firstStopDepartureTime) - Date.parse(b.firstStopDepartureTime)) : []
+  const visibleItems = view.kind === 'ready' ? [...view.data.items].sort((a, b) => Date.parse(a.firstStopDepartureTime) - Date.parse(b.firstStopDepartureTime)) : []
   const selectedTrip = visibleItems.find(item => item.tripId === selectedTripId)
     ?? (outsideStatusFilter?.tripId === selectedTripId ? outsideStatusFilter : undefined)
+  // While a Trip is selected only that Trip is listed; clearing the selection shows the filtered list again.
+  const listedItems = selectedTrip ? [selectedTrip] : visibleItems
 
   useEffect(() => {
     if (denied.current) return
@@ -137,7 +134,7 @@ export function UpcomingDeparturesPage({ onSelectTrip, onPickTrip, onClearTrip, 
       if (!active || denied.current) return
       setView({ kind: 'ready', data })
       if (selectionRef.current) {
-        if (data.items.some(item => item.tripId === selectionRef.current && matchesTrip(item, queryRef.current))) {
+        if (data.items.some(item => item.tripId === selectionRef.current)) {
           selectionListed.current = true
           retainedSelection.current = null
           setOutsideStatusFilter(null)
@@ -153,7 +150,7 @@ export function UpcomingDeparturesPage({ onSelectTrip, onPickTrip, onClearTrip, 
           verifyingSelection = true
           const unfiltered = await getUpcomingDepartures({ ...submitted, status: null }, controller.signal)
           if (!active || denied.current || selectionRef.current !== requestedSelection) return
-          const trip = unfiltered.items.find(item => item.tripId === requestedSelection && matchesTrip(item, queryRef.current))
+          const trip = unfiltered.items.find(item => item.tripId === requestedSelection)
           if (trip && trip.status !== submitted.status) {
             retainedSelection.current = trip.tripId
             setOutsideStatusFilter(trip)
@@ -204,6 +201,7 @@ export function UpcomingDeparturesPage({ onSelectTrip, onPickTrip, onClearTrip, 
   }
 
   function select(tripId: string) {
+    if (tripId === selectedTripId) { clearSelection(); return }
     if (view.kind !== 'ready' || !view.data.items.some(item => item.tripId === tripId)) return
     retainedSelection.current = null
     setOutsideStatusFilter(null)
@@ -264,12 +262,6 @@ export function UpcomingDeparturesPage({ onSelectTrip, onPickTrip, onClearTrip, 
       {formError && <p className="staff-departures-form-error" role="alert">{formError}</p>}
     </form>
 
-    <div className="staff-departures-trip-search"><label htmlFor="s01-trip-search">Tìm chuyến</label><input id="s01-trip-search" type="search" placeholder="Mã chuyến, tên/mã tuyến hoặc biển số" value={query} onChange={event => {
-      const value = event.target.value
-      queryRef.current = value
-      setQuery(value)
-      if (selectedTrip && !matchesTrip(selectedTrip, value)) clearSelection()
-    }} /></div>
     <div className="staff-departures-results">
       {view.kind === 'loading' && <div className="staff-departures-state" role="status">Đang tải danh sách chuyến…</div>}
       {view.kind === 'error' && <div className="staff-departures-state" role="alert"><h2>Không tải được danh sách</h2><p>{view.message}</p><button onClick={retry}>Thử lại</button></div>}
@@ -278,7 +270,7 @@ export function UpcomingDeparturesPage({ onSelectTrip, onPickTrip, onClearTrip, 
         <p>{view.status === 401 ? 'Vui lòng đăng nhập lại bằng tài khoản Staff.' : 'Vui lòng dùng tài khoản Staff được cấp quyền.'}</p>
         <button onClick={retry}>Thử lại</button></div>}
       {view.kind === 'ready' && <>
-        <div className="staff-departures-summary"><p><strong>{visibleItems.length} chuyến</strong> <span>Cập nhật lúc {departure(view.data.serverTime)} (giờ hệ thống)</span></p><button onClick={retry}>Làm mới</button></div>
+        <div className="staff-departures-summary"><p><strong>{selectedTrip ? `Đang xem chuyến đã chọn · ${visibleItems.length} chuyến theo bộ lọc` : `${visibleItems.length} chuyến`}</strong> <span>Cập nhật lúc {departure(view.data.serverTime)} (giờ hệ thống)</span></p><button onClick={retry}>Làm mới</button></div>
         {selectedTrip && <div className="staff-departures-selection">
           <div role="status">
             <strong className="staff-departures-selection-label"><span aria-hidden="true">✓ </span>Đã chọn chuyến</strong>
@@ -286,17 +278,18 @@ export function UpcomingDeparturesPage({ onSelectTrip, onPickTrip, onClearTrip, 
             <p className="staff-departures-selection-meta">{selectedTrip.vehicle.vehicleCode} · {selectedTrip.vehicle.licensePlate} · {statusLabels[selectedTrip.status]}</p>
             {outsideStatusFilter?.tripId === selectedTrip.tripId && <p>Chuyến đang thao tác đã chuyển sang trạng thái ngoài bộ lọc.</p>}
           </div>
-          {(onOpenCheckIn || onOpenTripStatus) && <div className="staff-departures-selection-actions">
+          <div className="staff-departures-selection-actions">
             {onOpenCheckIn && <button type="button" onClick={() => onOpenCheckIn(selectedTrip)}>Soát vé chuyến này</button>}
             {onOpenTripStatus && <button type="button" onClick={() => onOpenTripStatus(selectedTrip.tripId, selectedTrip)}>Cập nhật trạng thái</button>}
-          </div>}
+            <button type="button" className="staff-departures-clear" onClick={clearSelection}>Bỏ chọn chuyến</button>
+          </div>
         </div>}
-        {visibleItems.length === 0 ? <div className="staff-departures-state"><h2>Không có chuyến phù hợp</h2><p>Hãy đổi bộ lọc hoặc làm mới danh sách.</p><button onClick={retry}>Thử lại</button></div>
+        {listedItems.length === 0 ? <div className="staff-departures-state"><h2>Không có chuyến phù hợp</h2><p>Hãy đổi bộ lọc hoặc làm mới danh sách.</p><button onClick={retry}>Thử lại</button></div>
           : <div className="staff-departures-list">
             <div className="staff-departures-columns" aria-hidden="true">
               <span>Giờ khởi hành</span><span>Mã chuyến</span><span>Tuyến</span><span>Xe được phân công</span><span>Trạng thái</span><span>Chọn chuyến</span>
             </div>
-            {visibleItems.map(item => <article className="staff-departures-trip" data-selected={item.tripId === selectedTripId} key={item.tripId}>
+            {listedItems.map(item => <article className="staff-departures-trip" data-selected={item.tripId === selectedTripId} key={item.tripId}>
               <div className="staff-departures-trip-time">
                 <span className="staff-departures-field-label">Khởi hành tại điểm đầu</span>
                 <time dateTime={item.firstStopDepartureTime}><strong>{departureTime.format(new Date(item.firstStopDepartureTime))}</strong><span>{departureDate.format(new Date(item.firstStopDepartureTime))}</span></time>
@@ -305,7 +298,8 @@ export function UpcomingDeparturesPage({ onSelectTrip, onPickTrip, onClearTrip, 
               <div className="staff-departures-trip-route"><span className="staff-departures-field-label">Tuyến</span><h2>{item.route.routeName}</h2><span>{item.route.routeCode}</span></div>
               <div className="staff-departures-trip-vehicle"><span className="staff-departures-field-label">Xe được phân công</span><strong>{item.vehicle.licensePlate}</strong><span>{item.vehicle.vehicleCode}</span></div>
               <div className="staff-departures-trip-status"><span className="staff-departures-field-label">Trạng thái chuyến</span><span className="staff-departures-status" data-status={item.status}>{statusLabels[item.status]}</span></div>
-              <button className="staff-departures-select" aria-pressed={item.tripId === selectedTripId} onClick={() => select(item.tripId)}>{item.tripId === selectedTripId ? '✓ Đã chọn' : 'Chọn chuyến'}</button>
+              <button className="staff-departures-select" aria-pressed={item.tripId === selectedTripId}
+                title={item.tripId === selectedTripId ? 'Bấm để bỏ chọn và xem lại toàn bộ danh sách' : undefined} onClick={() => select(item.tripId)}>{item.tripId === selectedTripId ? '✓ Đã chọn' : 'Chọn chuyến'}</button>
               <dl className="staff-departures-facts">
                 <div><dt>Vé đã phát hành</dt><dd>{count(item.ticketStatisticsAvailable, item.confirmedIssuedTicketCount)}</dd></div>
                 <div><dt>Vé đã check-in</dt><dd>{count(item.ticketStatisticsAvailable, item.checkedInTicketCount)}</dd></div>
