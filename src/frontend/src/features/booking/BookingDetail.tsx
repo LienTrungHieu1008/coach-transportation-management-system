@@ -1,4 +1,4 @@
-import { Badge, BookingJourney, HoldTimer } from './BookingJourney'
+import { Badge, BookingJourney, HoldTimer, TicketJourney } from './BookingJourney'
 import { JourneyIcon } from '../journey/JourneyIcon'
 import { useEffect, useRef, useState } from 'react'
 import { ApiClientError } from '../../shared/api/httpClient'
@@ -184,27 +184,27 @@ export function BookingDetail({ data, reload, returned }: { returned?: boolean; 
       const ticket = seat.ticket
       if (!ticket) return null
       return <article className="bk-ticket" key={seat.physicalSeatId} aria-label={`Vé ghế ${seat.label}`}>
-        <div className="bk-pass">
-          <header><b><JourneyIcon name="bus" /> BusTrip</b>Vé xe khách</header>
-          <div className="bk-pass-body">
-            <small>Hành khách</small>
-            <h3>{seat.travellerName}</h3>
-            <BookingJourney booking={booking} />
-            <small>Mã vé</small>
-            <code>{ticket.ticketCode}</code>
-          </div>
-          <div className="bk-pass-bar">
-            <span>Phát hành {time(ticket.issuedAt)}</span>
-            {ticket.checkedInAt && <span>Check-in {time(ticket.checkedInAt)}</span>}
-          </div>
+        <header>
+          <b><JourneyIcon name="bus" /> BusTrip</b>
+          <span>Vé xe khách</span>
+          <b aria-hidden="true">BusTrip</b>
+        </header>
+        <div className="bk-pass-body">
+          <div className="bk-pass-name"><small>Hành khách</small><b>{seat.travellerName}</b></div>
+          <TicketJourney booking={booking} />
+          <div className="bk-pass-code"><small>Mã vé</small><code>{ticket.ticketCode}</code></div>
         </div>
         <div className="bk-stamp">
           {ticket.status !== 'Valid' && <Badge status={ticket.status} />}
           <div><small>Số ghế</small><strong>{seat.label}</strong></div>
-          <b>{money(seat.fareAmountVnd)}</b>
+          <div><small>Giá vé</small><b>{money(seat.fareAmountVnd)}</b></div>
           <button className="primary-button" aria-label={`Sao chép mã vé ghế ${seat.label}`}
             onClick={() => void copy(ticket.ticketCode)}>Sao chép mã vé</button>
           {copied.code === ticket.ticketCode && <span role="status">{copied.message}</span>}
+        </div>
+        <div className="bk-pass-bar">
+          <span>Phát hành {time(ticket.issuedAt)}</span>
+          {ticket.checkedInAt && <span>Check-in {time(ticket.checkedInAt)}</span>}
         </div>
       </article>
     })}

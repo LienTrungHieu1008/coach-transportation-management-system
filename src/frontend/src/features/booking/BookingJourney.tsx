@@ -14,6 +14,17 @@ export function BookingJourney({ booking }: { booking: Summary }) {
   </div>
 }
 
+export function TicketJourney({ booking }: { booking: Summary }) {
+  const start = new Date(booking.boardingTime)
+  const end = new Date(booking.alightingTime)
+  return <>
+    <div><small>Điểm đi</small><b>{booking.journey.fromStopName}</b></div>
+    <div><small>Giờ đi · {date.format(start)}</small><strong>{clock.format(start)}</strong></div>
+    <div><small>Điểm đến</small><b>{booking.journey.toStopName}</b></div>
+    <div><small>Giờ đến · {date.format(end)}</small><strong>{clock.format(end)}</strong></div>
+  </>
+}
+
 export function Badge({ status }: { status: string }) {
   const icon = ['Confirmed', 'Valid', 'CheckedIn', 'Succeeded'].includes(status) ? 'check'
     : ['Cancelled', 'Failed'].includes(status) ? 'close' : 'clock'
