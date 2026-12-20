@@ -287,8 +287,8 @@ export function UpcomingDeparturesPage({ onSelectTrip, onPickTrip, onClearTrip, 
         {selectedTrip && <div className="staff-departures-selection">
           <div role="status">
             <strong className="staff-departures-selection-label"><span aria-hidden="true">✓ </span>Đã chọn chuyến</strong>
-            <p><strong>{selectedTrip.tripCode ?? 'Chưa có mã chuyến'}</strong> · {selectedTrip.route.routeName} · <strong>{departure(selectedTrip.firstStopDepartureTime)}</strong> (giờ Việt Nam)</p>
-            <p className="staff-departures-selection-meta">{selectedTrip.vehicle.vehicleCode} · {selectedTrip.vehicle.licensePlate} · {statusLabels[selectedTrip.status]}</p>
+            {/* The selected Trip's details are shown in the single listed row below; keep them here for screen readers only. */}
+            <span className="sr-only">{selectedTrip.tripCode ?? 'Chưa có mã chuyến'} · {selectedTrip.route.routeName} · {departure(selectedTrip.firstStopDepartureTime)} (giờ Việt Nam) · {selectedTrip.vehicle.licensePlate} · {statusLabels[selectedTrip.status]}</span>
             {outsideStatusFilter?.tripId === selectedTrip.tripId && <p>Chuyến đang thao tác đã chuyển sang trạng thái ngoài bộ lọc.</p>}
           </div>
           <div className="staff-departures-selection-actions">

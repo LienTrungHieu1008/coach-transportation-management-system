@@ -117,9 +117,8 @@
   overflow-wrap: anywhere;
 }
 
-.staff-departures-selection-label { display: block; color: var(--color-navy); font-size: .8rem; }
+.staff-departures-selection-label { display: block; color: var(--color-navy); font-size: .95rem; }
 .staff-departures-selection p { margin: 3px 0 0; font-size: .9rem; }
-.staff-departures-selection .staff-departures-selection-meta { color: var(--color-slate); font-size: .8rem; }
 .staff-departures-selection-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .staff-departures-list {

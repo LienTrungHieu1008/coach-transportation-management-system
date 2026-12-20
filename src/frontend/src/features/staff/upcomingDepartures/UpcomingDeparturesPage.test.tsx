@@ -48,6 +48,8 @@ describe('Staff upcoming departures page', () => {
     fireEvent.click(within(rows[1]).getByRole('button', { name: 'Chọn chuyến' }))
     expect(onSelectTrip).toHaveBeenCalledWith(secondId)
     expect(screen.getByRole('status').textContent).toContain('REAL-002 · Sài Gòn – Đà Lạt · 10:00')
+    // The panel only shows the label and actions; Trip details stay in the listed row and are read out for screen readers.
+    expect(within(screen.getByRole('status')).getByText(/REAL-002/).classList.contains('sr-only')).toBe(true)
     // Selecting collapses the list to the chosen Trip only.
     let listed = screen.getAllByRole('article')
     expect(listed).toHaveLength(1)
