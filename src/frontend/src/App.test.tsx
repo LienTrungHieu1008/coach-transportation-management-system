@@ -190,6 +190,12 @@ describe('public journey connected to API', () => {
     expect((await screen.findByRole('tab', { name: /Soát vé & check-in/ })).getAttribute('aria-selected')).toBe('true')
     await waitFor(() => expect(document.querySelector<HTMLSelectElement>('#s03-trip')?.value).toBe(secondTripId))
     expect(fetcher.mock.calls.some(([input]) => String(input).includes('check-in'))).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Soát vé' }))
+    expect(window.location.hash).toBe('#staff-checkin')
+    expect(screen.getByRole('tab', { name: /Tra cứu Booking/ }).getAttribute('aria-selected')).toBe('true')
+    fireEvent.click(screen.getByRole('tab', { name: /Soát vé & check-in/ }))
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: /Chuyến/ }).value).toBe('')
   })
 
   it.each(['ADMINISTRATOR', 'PASSENGER'])('hides Soát vé from %s and blocks the direct link', async role => {

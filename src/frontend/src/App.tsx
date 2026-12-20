@@ -46,6 +46,7 @@ function AppShell() {
   const searchInput = useRef<HTMLInputElement>(null)
   const [quickQuery, setQuickQuery] = useState('')
   const [staffTripSelection, setStaffTripSelection] = useState<{ tripId: string; accountId: string } | null>(null)
+  const [checkInLookupEntry, setCheckInLookupEntry] = useState(0)
   // Trip picked in S01 "Chọn chuyến"; Soát vé (S03) opens on it, only for the same signed-in account.
   const [checkInTrip, setCheckInTrip] = useState<{ tripId: string; accountId: string } | null>(null)
   const checkInTripId = checkInTrip && checkInTrip.accountId === session.user?.accountId ? checkInTrip.tripId : null
@@ -352,6 +353,7 @@ function AppShell() {
                   setMenu(null)
                   // Menu entry opens S02 lookup; a Trip is pre-selected only via S01 "Soát vé chuyến này".
                   setCheckInTrip(null)
+                  setCheckInLookupEntry(entry => entry + 1)
                   navigation.navigate('staff-checkin')
                 }}
               >
@@ -589,6 +591,7 @@ function AppShell() {
         {effectiveRoute === 'staff-checkin' && (
           <RouteGuard allowedRoles={['STAFF']} returnToRoute="staff-checkin">
             <StaffCheckInPage
+              key={checkInLookupEntry}
               initialTripId={checkInTripId}
               onAccessLost={status => {
                 if (status === 403) {
