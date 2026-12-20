@@ -19,6 +19,25 @@ type Preview = { departureDates: string[]; scheduleId: string; vehicleId: string
 type EditConfiguration = { vehicleId: string; stops: StopTiming[]; fares: LegFare[] }
 
 const weekdays = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']
+const weekdayLabels: Record<string, string> = {
+  MONDAY: 'Thứ 2',
+  TUESDAY: 'Thứ 3',
+  WEDNESDAY: 'Thứ 4',
+  THURSDAY: 'Thứ 5',
+  FRIDAY: 'Thứ 6',
+  SATURDAY: 'Thứ 7',
+  SUNDAY: 'Chủ nhật',
+}
+const tripStatusLabels: Record<string, string> = {
+  Scheduled: 'Đã lên lịch',
+  InProgress: 'Đang chạy',
+  Departed: 'Đã khởi hành',
+  InTransit: 'Đang chạy',
+  Completed: 'Hoàn thành',
+  Arrived: 'Đã đến nơi',
+  Cancelled: 'Đã hủy',
+  Delayed: 'Trễ giờ',
+}
 const emptySchedule: ScheduleInput = { routeId: '', startDate: '', endDate: '', operatingDays: [], firstDepartureTime: '08:00' }
 const emptyGeneration: GenerationInput = { scheduleId: '', vehicleId: '', startDate: '', endDate: '', stops: [], fares: [] }
 const emptyEdit: EditConfiguration = { vehicleId: '', stops: [], fares: [] }
@@ -91,7 +110,7 @@ function localDateTime(raw: string | null): string {
     dateStyle: 'short', timeStyle: 'short' }) : '—'
 }
 
-export function AdminScheduleTripPage() {
+export function AdminScheduleTripPage({ onOpenRoutes }: { onOpenRoutes?: () => void } = {}) {
   const [routes, setRoutes] = useState<Route[]>([])
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
   const [schedules, setSchedules] = useState<Schedule[]>([])
@@ -222,109 +241,547 @@ export function AdminScheduleTripPage() {
   const canConfirm = !tripId && preview !== null
     && JSON.stringify(generation) === JSON.stringify(preview.input)
 
-  if (showRouteStop) return <div><button type="button" onClick={() => { setShowRouteStop(false); void reload() }}>Quay lại quản lý lịch và chuyến</button>
-    <AdminRouteStopPage /></div>
+  const activeRouteCount = routes.filter(route => route.active).length
+  const activeVehicleCount = vehicles.filter(vehicle => vehicle.isActive).length
+  const activeScheduleCount = schedules.filter(schedule => !schedule.retired).length
 
-  return <div className="admin-shell">
-    <h1>Quản lý lịch và chuyến</h1>
-    <button type="button" onClick={() => setShowRouteStop(true)}>Quản lý tuyến và điểm dừng</button>
-    <p>Ngày chạy tính theo Asia/Ho_Chi_Minh. Xác nhận tạo chuyến sẽ kiểm tra lại dữ liệu hiện tại.</p>
-    {message && <p role="status" className="admin-message">{message}</p>}
-    <div className="admin-grid">
-      <section aria-labelledby="schedule-heading">
-        <h2 id="schedule-heading">Lịch khởi hành</h2>
-        <ul>{schedules.map(schedule => <li key={schedule.scheduleId}>
-          <button type="button" onClick={() => selectSchedule(schedule)}>
-            {routes.find(route => route.id === schedule.routeId)?.code ?? schedule.routeId} · {schedule.firstDepartureTime} · {schedule.retired ? 'Đã ngừng' : 'Hoạt động'}
-          </button></li>)}</ul>
-        <button type="button" onClick={() => { setScheduleId(null); setScheduleForm(emptySchedule) }}>Tạo lịch mới</button>
-        <form onSubmit={event => { event.preventDefault(); void run(async () => {
-          await apiRequest<Schedule>(scheduleId ? `/admin/schedules/${scheduleId}` : '/admin/schedules',
-            { method: scheduleId ? 'PUT' : 'POST', body: scheduleForm })
-        }, 'Đã lưu lịch.') }}>
-          <label>Tuyến<select required value={scheduleForm.routeId} onChange={event => setScheduleForm({ ...scheduleForm, routeId: event.target.value })}>
-            <option value="">Chọn tuyến</option>{routes.filter(route => route.active || route.id === scheduleForm.routeId).map(route =>
-              <option key={route.id} value={route.id} disabled={!route.active}>
-                {route.code} · {route.name}{route.active ? '' : ' (Ngừng hoạt động)'}
-              </option>)}
-          </select></label>
-          <label>Ngày bắt đầu<input type="date" required value={scheduleForm.startDate} onChange={event => setScheduleForm({ ...scheduleForm, startDate: event.target.value })}/></label>
-          <label>Ngày kết thúc<input type="date" required value={scheduleForm.endDate} onChange={event => setScheduleForm({ ...scheduleForm, endDate: event.target.value })}/></label>
-          <label>Giờ rời điểm đầu<input type="time" required value={scheduleForm.firstDepartureTime} onChange={event => setScheduleForm({ ...scheduleForm, firstDepartureTime: event.target.value })}/></label>
-          <fieldset><legend>Thứ chạy</legend>{weekdays.map(day => <label key={day}><input type="checkbox" checked={scheduleForm.operatingDays.includes(day)} onChange={event => setScheduleForm({ ...scheduleForm,
-            operatingDays: event.target.checked ? [...scheduleForm.operatingDays, day] : scheduleForm.operatingDays.filter(value => value !== day) })}/> {day}</label>)}</fieldset>
-          <div className="admin-actions"><button disabled={busy}>Lưu lịch</button>
-            {scheduleId && <button type="button" disabled={busy} onClick={() => { if (window.confirm('Ngừng tạo chuyến từ lịch này?')) void run(() => apiRequest<Schedule>(`/admin/schedules/${scheduleId}/retire`, { method: 'PATCH' }), 'Đã ngừng lịch.') }}>Ngừng lịch</button>}</div>
-        </form>
-      </section>
-      <section aria-labelledby="generation-heading">
-        <h2 id="generation-heading">{tripId ? 'Sửa chuyến' : 'Tạo chuyến'}</h2>
-        <label>Lịch<select value={generation.scheduleId} onChange={event => setGenerationSchedule(event.target.value)}>
-          <option value="">Chọn lịch</option>{schedules.filter(schedule => !schedule.retired).map(schedule => <option key={schedule.scheduleId} value={schedule.scheduleId}>{schedule.scheduleId}</option>)}
-        </select></label>
-        <label>Xe<select value={active.vehicleId} onChange={event => {
-          if (tripId) setEdit({ ...edit, vehicleId: event.target.value })
-          else setGeneration({ ...generation, vehicleId: event.target.value })
-          invalidatePreview()
-        }}>
-          <option value="">Chọn xe</option>{vehicles.filter(vehicle => vehicle.isActive || (Boolean(tripId) && vehicle.vehicleId === edit.vehicleId)).map(vehicle =>
-            <option key={vehicle.vehicleId} value={vehicle.vehicleId} disabled={!vehicle.isActive}>
-              {vehicle.vehicleCode}{vehicle.isActive ? '' : ' (Ngừng hoạt động)'}
-            </option>)}
-        </select></label>
-        {!tripId && <label>Từ ngày<input type="date" value={generation.startDate} onChange={event => { setGeneration({ ...generation, startDate: event.target.value }); invalidatePreview() }}/></label>}
-        {!tripId && <label>Đến ngày<input type="date" value={generation.endDate} onChange={event => { setGeneration({ ...generation, endDate: event.target.value }); invalidatePreview() }}/></label>}
-        {tripId && <label>Giờ đi đầu tiên khi sửa chuyến<input type="time" value={editDepartureTime}
-          onChange={event => { setEditDepartureTime(event.target.value); invalidatePreview() }}/></label>}
-        {tripId && <label>Tuyến khi sửa chuyến<select value={editRouteId} onChange={event => {
-          const route = routes.find(item => item.id === event.target.value)
-          setEditRouteId(event.target.value)
-          setEdit(current => ({ ...current, ...blankConfiguration(route) }))
-          invalidatePreview()
-        }}><option value="">Chọn tuyến</option>{routes.filter(route => route.active || route.id === editRouteId).map(route =>
-          <option key={route.id} value={route.id} disabled={!route.active}>
-            {route.code} · {route.name}{route.active ? '' : ' (Ngừng hoạt động)'}
-          </option>)}</select></label>}
-        <p>Giờ tại điểm dừng tính bằng phút từ giờ khởi hành đầu tiên.</p>
-        {active.stops.map((stop, index) => <div key={stop.stopId}>
-          <strong>{stopNames.get(stop.stopId) ?? stop.stopId}</strong>
-          <label>Đến<input type="number" min="0" value={stop.arrivalOffsetMinutes ?? ''} onChange={event => updateStop(index, 'arrivalOffsetMinutes', event.target.value)}/></label>
-          <label>Đi<input type="number" min="0" value={stop.departureOffsetMinutes ?? ''} onChange={event => updateStop(index, 'departureOffsetMinutes', event.target.value)}/></label>
-          {index < active.fares.length && <label>Giá chặng tới (VND)<input type="number" min="0" step="1" value={active.fares[index].amountVnd ?? ''}
-            onChange={event => updateFare(index, event.target.value)}/></label>}
-        </div>)}
-        <div className="admin-actions">
-          {!tripId && <button type="button" disabled={busy || !canPreview} onClick={() => void previewGeneration()}>Xem trước</button>}
-          {!tripId && <button type="button" disabled={busy || !canConfirm} onClick={() => {
-            if (preview) void run(() => apiRequest<Trip[]>('/admin/trip-generations',
-              { method: 'POST', body: preview.input }), 'Đã tạo chuyến.')
-          }}>Xác nhận tạo</button>}
-          {tripId && <button type="button" disabled={busy || !canEdit} onClick={() => void run(() => apiRequest<Trip>(`/admin/trips/${tripId}`,
-            { method: 'PUT', body: { routeId: editRouteId, vehicleId: edit.vehicleId,
-              firstDepartureTime: editDepartureTime,
-              stops: edit.stops, fares: edit.fares } }), 'Đã cập nhật chuyến.')}>Lưu sửa chuyến</button>}
+  if (showRouteStop) {
+    return (
+      <div>
+        <div className="adm-subview-bar">
+          <button
+            type="button"
+            className="adm-btn adm-btn-secondary"
+            onClick={() => { setShowRouteStop(false); void reload() }}
+          >
+            Quay lại quản lý lịch và chuyến
+          </button>
         </div>
-        {!tripId && !canPreview && <p>Điền đủ giờ đến, giờ đi và giá từng chặng trước khi xem trước. Giá 0 cần được nhập rõ.</p>}
-        {!tripId && preview && <div aria-label="Chi tiết xem trước">
-          <p>Xem trước {preview.result.departureDates.length} chuyến: {preview.result.departureDates.join(', ')}</p>
-          <p>Xe: {vehicles.find(vehicle => vehicle.vehicleId === preview.result.vehicleId)?.vehicleCode ?? preview.result.vehicleId}</p>
-          <ul>{preview.result.sampleStops.map(stop => <li key={stop.stopId}>
-            {stopNames.get(stop.stopId) ?? stop.stopId}: đến {localDateTime(stop.arrival)}, đi {localDateTime(stop.departure)}
-          </li>)}</ul>
-          <ul>{preview.result.fares.map(fare => <li key={`${fare.fromStopId}-${fare.toStopId}`}>
-            {stopNames.get(fare.fromStopId) ?? fare.fromStopId} → {stopNames.get(fare.toStopId) ?? fare.toStopId}: {fare.amountVnd} VND
-          </li>)}</ul>
-        </div>}
-      </section>
-      <section aria-labelledby="trip-heading">
-        <h2 id="trip-heading">Chuyến đã lưu</h2>
-        <ul>{trips.map(trip => <li key={trip.tripId}><button type="button" onClick={() => selectTrip(trip)}>
-          {trip.tripCode} · {trip.departureDate} · {trip.status}
-        </button></li>)}</ul>
-        {tripId && <button type="button" disabled={busy || !isScheduledTrip} onClick={() => { if (window.confirm('Xóa chuyến chưa được sử dụng?')) void run(async () => {
-          await apiRequest<void>(`/admin/trips/${tripId}`, { method: 'DELETE', expectEmpty: true }); setTripId(null)
-        }, 'Đã xóa chuyến.') }}>Xóa chuyến chưa dùng</button>}
+        <AdminRouteStopPage />
+      </div>
+    )
+  }
+
+  return (
+    <div className="admin-shell">
+      <header className="adm-header">
+        <div className="adm-header-copy">
+          <h1>Quản lý lịch và chuyến</h1>
+          <p className="adm-subtitle">
+            Ngày chạy tính theo giờ Việt Nam. Xác nhận tạo chuyến sẽ kiểm tra lại dữ liệu hiện tại.
+          </p>
+        </div>
+        <div className="adm-header-actions">
+          <button
+            type="button"
+            className="adm-btn adm-btn-secondary"
+            onClick={() => {
+              if (onOpenRoutes) onOpenRoutes()
+              else setShowRouteStop(true)
+            }}
+          >
+            Quản lý tuyến và điểm dừng
+          </button>
+        </div>
+      </header>
+
+      <div className="adm-kpi-grid" aria-label="Tóm tắt vận hành">
+        <div className="adm-kpi-card is-success">
+          <span className="adm-kpi-label">Tuyến đang hoạt động</span>
+          <strong className="adm-kpi-value">{activeRouteCount}</strong>
+        </div>
+        <div className="adm-kpi-card is-info">
+          <span className="adm-kpi-label">Xe sẵn sàng</span>
+          <strong className="adm-kpi-value">{activeVehicleCount}</strong>
+        </div>
+        <div className="adm-kpi-card is-accent">
+          <span className="adm-kpi-label">Lịch đang chạy</span>
+          <strong className="adm-kpi-value">{activeScheduleCount}</strong>
+        </div>
+        <div className="adm-kpi-card is-info">
+          <span className="adm-kpi-label">Tổng số chuyến</span>
+          <strong className="adm-kpi-value">{trips.length}</strong>
+        </div>
+      </div>
+
+      {message && <p role="status" className="admin-message">{message}</p>}
+
+      <div className="adm-split">
+        <section className="adm-card" aria-labelledby="schedule-heading">
+          <div className="adm-card-head">
+            <div className="adm-card-title-group">
+              <h2 id="schedule-heading">Lịch khởi hành</h2>
+              <span className="adm-count-pill">{schedules.length}</span>
+            </div>
+            <button
+              type="button"
+              className="adm-btn adm-btn-secondary adm-btn-sm"
+              onClick={() => { setScheduleId(null); setScheduleForm(emptySchedule) }}
+            >
+              Tạo lịch mới
+            </button>
+          </div>
+
+          <div className="adm-card-body">
+            {schedules.length > 0 ? (
+              <ul className="adm-item-list">
+                {schedules.map(schedule => {
+                  const routeCode = routes.find(route => route.id === schedule.routeId)?.code ?? schedule.routeId
+                  return (
+                    <li key={schedule.scheduleId}>
+                      <button
+                        type="button"
+                        className={`adm-item-btn ${scheduleId === schedule.scheduleId ? 'is-selected' : ''}`}
+                        onClick={() => selectSchedule(schedule)}
+                      >
+                        <span className="adm-item-main">
+                          <span className="adm-item-title">
+                            {routeCode} · {schedule.firstDepartureTime}
+                          </span>
+                          {(schedule.startDate || schedule.endDate) && (
+                            <span className="adm-item-sub">
+                              {schedule.startDate ?? '—'} → {schedule.endDate ?? '—'}
+                            </span>
+                          )}
+                        </span>
+                        <span className={`adm-badge ${schedule.retired ? 'is-neutral' : 'is-active'}`}>
+                          {schedule.retired ? 'Đã ngừng' : 'Hoạt động'}
+                        </span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            ) : (
+              <p className="adm-empty">Chưa có lịch khởi hành nào. Điền biểu mẫu bên dưới để tạo mới.</p>
+            )}
+
+            <hr className="adm-divider" />
+
+            <form
+              className="adm-form"
+              onSubmit={event => {
+                event.preventDefault()
+                void run(async () => {
+                  await apiRequest<Schedule>(
+                    scheduleId ? `/admin/schedules/${scheduleId}` : '/admin/schedules',
+                    { method: scheduleId ? 'PUT' : 'POST', body: scheduleForm },
+                  )
+                }, 'Đã lưu lịch.')
+              }}
+            >
+              <p className="adm-form-title">
+                {scheduleId ? 'Cập nhật lịch đã chọn' : 'Thiết lập lịch khởi hành mới'}
+              </p>
+              <label className="adm-field">
+                Tuyến
+                <select
+                  required
+                  value={scheduleForm.routeId}
+                  onChange={event => setScheduleForm({ ...scheduleForm, routeId: event.target.value })}
+                >
+                  <option value="">Chọn tuyến</option>
+                  {routes
+                    .filter(route => route.active || route.id === scheduleForm.routeId)
+                    .map(route => (
+                      <option key={route.id} value={route.id} disabled={!route.active}>
+                        {route.code} · {route.name}{route.active ? '' : ' (Ngừng hoạt động)'}
+                      </option>
+                    ))}
+                </select>
+              </label>
+
+              <div className="adm-form-row">
+                <label className="adm-field">
+                  Ngày bắt đầu
+                  <input
+                    type="date"
+                    required
+                    value={scheduleForm.startDate}
+                    onChange={event => setScheduleForm({ ...scheduleForm, startDate: event.target.value })}
+                  />
+                </label>
+                <label className="adm-field">
+                  Ngày kết thúc
+                  <input
+                    type="date"
+                    required
+                    value={scheduleForm.endDate}
+                    onChange={event => setScheduleForm({ ...scheduleForm, endDate: event.target.value })}
+                  />
+                </label>
+              </div>
+
+              <label className="adm-field">
+                Giờ rời điểm đầu
+                <input
+                  type="time"
+                  required
+                  value={scheduleForm.firstDepartureTime}
+                  onChange={event => setScheduleForm({ ...scheduleForm, firstDepartureTime: event.target.value })}
+                />
+              </label>
+
+              <fieldset className="adm-weekdays">
+                <legend>Thứ chạy</legend>
+                <div className="adm-weekday-grid">
+                  {weekdays.map(day => (
+                    <label key={day} className="adm-weekday-chip">
+                      <input
+                        type="checkbox"
+                        checked={scheduleForm.operatingDays.includes(day)}
+                        onChange={event => setScheduleForm({
+                          ...scheduleForm,
+                          operatingDays: event.target.checked
+                            ? [...scheduleForm.operatingDays, day]
+                            : scheduleForm.operatingDays.filter(value => value !== day),
+                        })}
+                      />
+                      <span>{weekdayLabels[day] ?? day}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
+              <div className="admin-actions">
+                <button className="adm-btn adm-btn-primary" disabled={busy}>Lưu lịch</button>
+                {scheduleId && (
+                  <button
+                    type="button"
+                    className="adm-btn adm-btn-danger"
+                    disabled={busy}
+                    onClick={() => {
+                      if (window.confirm('Ngừng tạo chuyến từ lịch này?')) {
+                        void run(
+                          () => apiRequest<Schedule>(`/admin/schedules/${scheduleId}/retire`, { method: 'PATCH' }),
+                          'Đã ngừng lịch.',
+                        )
+                      }
+                    }}
+                  >
+                    Ngừng lịch
+                  </button>
+                )}
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <section className="adm-card" aria-labelledby="generation-heading">
+          <div className="adm-card-head">
+            <div className="adm-card-title-group">
+              <h2 id="generation-heading">{tripId ? 'Sửa chuyến' : 'Tạo chuyến'}</h2>
+              <span className={`adm-badge ${tripId ? 'is-warning' : 'is-info'}`}>
+                {tripId ? (selectedTrip?.tripCode ?? 'Đang chỉnh sửa') : 'Sinh theo lịch'}
+              </span>
+            </div>
+            {tripId && (
+              <button
+                type="button"
+                className="adm-btn adm-btn-secondary adm-btn-sm"
+                onClick={() => { setTripId(null); invalidatePreview() }}
+              >
+                Chuyển về tạo chuyến
+              </button>
+            )}
+          </div>
+
+          <div className="adm-card-body">
+            <div className="adm-form-row">
+              <label className="adm-field">
+                Lịch
+                <select value={generation.scheduleId} onChange={event => setGenerationSchedule(event.target.value)}>
+                  <option value="">Chọn lịch</option>
+                  {schedules
+                    .filter(schedule => !schedule.retired)
+                    .map(schedule => {
+                      const routeCode = routes.find(route => route.id === schedule.routeId)?.code ?? schedule.routeId
+                      return (
+                        <option key={schedule.scheduleId} value={schedule.scheduleId}>
+                          {routeCode} · {schedule.firstDepartureTime} ({schedule.scheduleId.slice(0, 8)})
+                        </option>
+                      )
+                    })}
+                </select>
+              </label>
+
+              <label className="adm-field">
+                Xe
+                <select
+                  value={active.vehicleId}
+                  onChange={event => {
+                    if (tripId) setEdit({ ...edit, vehicleId: event.target.value })
+                    else setGeneration({ ...generation, vehicleId: event.target.value })
+                    invalidatePreview()
+                  }}
+                >
+                  <option value="">Chọn xe</option>
+                  {vehicles
+                    .filter(vehicle => vehicle.isActive || (Boolean(tripId) && vehicle.vehicleId === edit.vehicleId))
+                    .map(vehicle => (
+                      <option key={vehicle.vehicleId} value={vehicle.vehicleId} disabled={!vehicle.isActive}>
+                        {vehicle.vehicleCode}{vehicle.isActive ? '' : ' (Ngừng hoạt động)'}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            </div>
+
+            {!tripId && (
+              <div className="adm-form-row">
+                <label className="adm-field">
+                  Từ ngày
+                  <input
+                    type="date"
+                    value={generation.startDate}
+                    onChange={event => { setGeneration({ ...generation, startDate: event.target.value }); invalidatePreview() }}
+                  />
+                </label>
+                <label className="adm-field">
+                  Đến ngày
+                  <input
+                    type="date"
+                    value={generation.endDate}
+                    onChange={event => { setGeneration({ ...generation, endDate: event.target.value }); invalidatePreview() }}
+                  />
+                </label>
+              </div>
+            )}
+
+            {tripId && (
+              <div className="adm-form-row">
+                <label className="adm-field">
+                  Giờ đi đầu tiên khi sửa chuyến
+                  <input
+                    type="time"
+                    value={editDepartureTime}
+                    onChange={event => { setEditDepartureTime(event.target.value); invalidatePreview() }}
+                  />
+                </label>
+                <label className="adm-field">
+                  Tuyến khi sửa chuyến
+                  <select
+                    value={editRouteId}
+                    onChange={event => {
+                      const route = routes.find(item => item.id === event.target.value)
+                      setEditRouteId(event.target.value)
+                      setEdit(current => ({ ...current, ...blankConfiguration(route) }))
+                      invalidatePreview()
+                    }}
+                  >
+                    <option value="">Chọn tuyến</option>
+                    {routes
+                      .filter(route => route.active || route.id === editRouteId)
+                      .map(route => (
+                        <option key={route.id} value={route.id} disabled={!route.active}>
+                          {route.code} · {route.name}{route.active ? '' : ' (Ngừng hoạt động)'}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              </div>
+            )}
+
+            <hr className="adm-divider" />
+
+            <p className="adm-hint">Giờ tại điểm dừng tính bằng phút từ giờ khởi hành đầu tiên.</p>
+
+            {active.stops.length > 0 ? (
+              <div className="adm-stop-timeline">
+                {active.stops.map((stop, index) => (
+                  <div key={stop.stopId} className="adm-stop-step">
+                    <div className="adm-stop-step-head">
+                      <span className="adm-step-num" aria-hidden="true">{index + 1}</span>
+                      <strong>{stopNames.get(stop.stopId) ?? stop.stopId}</strong>
+                    </div>
+                    <div className="adm-stop-fields">
+                      <label className="adm-field">
+                        Đến
+                        <input
+                          type="number"
+                          min="0"
+                          value={stop.arrivalOffsetMinutes ?? ''}
+                          onChange={event => updateStop(index, 'arrivalOffsetMinutes', event.target.value)}
+                        />
+                      </label>
+                      <label className="adm-field">
+                        Đi
+                        <input
+                          type="number"
+                          min="0"
+                          value={stop.departureOffsetMinutes ?? ''}
+                          onChange={event => updateStop(index, 'departureOffsetMinutes', event.target.value)}
+                        />
+                      </label>
+                      {index < active.fares.length && (
+                        <label className="adm-field">
+                          Giá chặng tới (VND)
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            value={active.fares[index].amountVnd ?? ''}
+                            onChange={event => updateFare(index, event.target.value)}
+                          />
+                        </label>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="adm-empty">
+                {tripId
+                  ? 'Chọn tuyến để cấu hình thời gian điểm dừng và giá chặng.'
+                  : 'Chọn một lịch khởi hành bên trái hoặc ở mục Lịch phía trên để cấu hình giờ dừng và giá vé.'}
+              </p>
+            )}
+
+            {!tripId && !canPreview && (
+              <p className="adm-notice-lock">
+                Điền đủ giờ đến, giờ đi và giá từng chặng trước khi xem trước. Giá 0 cần được nhập rõ.
+              </p>
+            )}
+
+            <div className="admin-actions">
+              {!tripId && (
+                <button
+                  type="button"
+                  className="adm-btn adm-btn-secondary"
+                  disabled={busy || !canPreview}
+                  onClick={() => void previewGeneration()}
+                >
+                  Xem trước
+                </button>
+              )}
+              {!tripId && (
+                <button
+                  type="button"
+                  className="adm-btn adm-btn-volt"
+                  disabled={busy || !canConfirm}
+                  onClick={() => {
+                    if (preview) {
+                      void run(
+                        () => apiRequest<Trip[]>('/admin/trip-generations', { method: 'POST', body: preview.input }),
+                        'Đã tạo chuyến.',
+                      )
+                    }
+                  }}
+                >
+                  Xác nhận tạo
+                </button>
+              )}
+              {tripId && (
+                <button
+                  type="button"
+                  className="adm-btn adm-btn-primary"
+                  disabled={busy || !canEdit}
+                  onClick={() => void run(
+                    () => apiRequest<Trip>(`/admin/trips/${tripId}`, {
+                      method: 'PUT',
+                      body: {
+                        routeId: editRouteId,
+                        vehicleId: edit.vehicleId,
+                        firstDepartureTime: editDepartureTime,
+                        stops: edit.stops,
+                        fares: edit.fares,
+                      },
+                    }),
+                    'Đã cập nhật chuyến.',
+                  )}
+                >
+                  Lưu sửa chuyến
+                </button>
+              )}
+            </div>
+
+            {!tripId && preview && (
+              <div className="adm-preview-box" aria-label="Chi tiết xem trước">
+                <p>
+                  <strong>Xem trước {preview.result.departureDates.length} chuyến:</strong>{' '}
+                  {preview.result.departureDates.join(', ')}
+                </p>
+                <p>
+                  Xe: {vehicles.find(vehicle => vehicle.vehicleId === preview.result.vehicleId)?.vehicleCode ?? preview.result.vehicleId}
+                </p>
+                <div className="adm-preview-lists">
+                  <ul>
+                    {preview.result.sampleStops.map(stop => (
+                      <li key={stop.stopId}>
+                        {stopNames.get(stop.stopId) ?? stop.stopId}: đến {localDateTime(stop.arrival)}, đi {localDateTime(stop.departure)}
+                      </li>
+                    ))}
+                  </ul>
+                  <ul>
+                    {preview.result.fares.map(fare => (
+                      <li key={`${fare.fromStopId}-${fare.toStopId}`}>
+                        {stopNames.get(fare.fromStopId) ?? fare.fromStopId} → {stopNames.get(fare.toStopId) ?? fare.toStopId}: {fare.amountVnd} VND
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+
+      <section className="adm-card" aria-labelledby="trip-heading">
+        <div className="adm-card-head">
+          <div className="adm-card-title-group">
+            <h2 id="trip-heading">Chuyến đã lưu</h2>
+            <span className="adm-count-pill">{trips.length}</span>
+          </div>
+          {tripId && (
+            <button
+              type="button"
+              className="adm-btn adm-btn-danger adm-btn-sm"
+              disabled={busy || !isScheduledTrip}
+              onClick={() => {
+                if (window.confirm('Xóa chuyến chưa được sử dụng?')) {
+                  void run(async () => {
+                    await apiRequest<void>(`/admin/trips/${tripId}`, { method: 'DELETE', expectEmpty: true })
+                    setTripId(null)
+                  }, 'Đã xóa chuyến.')
+                }
+              }}
+            >
+              Xóa chuyến chưa dùng
+            </button>
+          )}
+        </div>
+
+        <div className="adm-card-body">
+          {trips.length > 0 ? (
+            <ul className="adm-trips-grid">
+              {trips.map(trip => {
+                const badgeClass = trip.status === 'Scheduled'
+                  ? 'is-active'
+                  : trip.status === 'Cancelled'
+                    ? 'is-danger'
+                    : 'is-info'
+                return (
+                  <li key={trip.tripId}>
+                    <button
+                      type="button"
+                      className={`adm-item-btn ${tripId === trip.tripId ? 'is-selected' : ''}`}
+                      onClick={() => selectTrip(trip)}
+                    >
+                      <span className="adm-item-main">
+                        <span className="adm-item-title adm-mono">{trip.tripCode}</span>
+                        <span className="adm-item-sub">{trip.departureDate}</span>
+                      </span>
+                      <span className={`adm-badge ${badgeClass}`}>{tripStatusLabels[trip.status] ?? trip.status}</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <p className="adm-empty">Chưa có chuyến xe nào được tạo.</p>
+          )}
+        </div>
       </section>
     </div>
-  </div>
+  )
 }

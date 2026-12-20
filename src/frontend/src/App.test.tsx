@@ -594,6 +594,11 @@ describe('public journey connected to API', () => {
     render(<App />)
     await screen.findByRole('heading', { name: 'Quản lý lịch và chuyến' })
     expect(window.location.hash).toBe('#admin-dashboard')
+    fireEvent.click(screen.getByRole('button', { name: 'Quản lý tuyến và điểm dừng' }))
+    await screen.findByRole('region', { name: 'Route and Stop management' })
+    expect(window.location.hash).toBe('#admin-routes')
+    expect(screen.getByRole('button', { name: 'Tuyến và trạm' }).classList.contains('nav-active')).toBe(true)
+    expect(screen.getByRole('button', { name: 'Quản trị' }).classList.contains('nav-active')).toBe(false)
   })
   it.each(['login', 'register'])('keeps the %s route available anonymously', async route => {
     window.history.replaceState(null, '', `/#${route}`)

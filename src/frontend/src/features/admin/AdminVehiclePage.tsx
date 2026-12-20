@@ -181,66 +181,204 @@ export function AdminVehiclePage() {
 
   const layout = selected && selected.templateCode === form.templateCode
     ? selected : templates.find(template => template.templateCode === form.templateCode)
+  const activeCount = vehicles.filter(vehicle => vehicle.isActive).length
+  const inactiveCount = vehicles.length - activeCount
 
-  return <section className="admin-shell vehicle-admin" aria-label="Quản lý xe">
-    <h1>Quản lý xe và sơ đồ ghế</h1>
-    {message && <p role="status" className="admin-message">{message}</p>}
-    {loading ? <p role="status">Đang tải danh sách xe và mẫu ghế…</p> : listError
-      ? <div role="alert"><p>{listError}</p><button type="button" onClick={reload}>Tải lại</button></div>
-      : <div className="admin-grid vehicle-grid">
-        <section aria-labelledby="vehicle-list-heading">
-          <div className="vehicle-list-header">
-            <h2 id="vehicle-list-heading">Danh sách xe ({vehicles.length})</h2>
-            <div className="admin-actions">
-              <button type="button" disabled={busy} onClick={reload}>Tải lại</button>
-              <button type="button" disabled={busy} onClick={startCreate}>Thêm xe</button>
-            </div>
+  return (
+    <section className="admin-shell vehicle-admin" aria-label="Quản lý xe">
+      <header className="adm-header">
+        <div className="adm-header-copy">
+          <h1>Quản lý xe và sơ đồ ghế</h1>
+          <p className="adm-subtitle">
+            Quản lý hồ sơ phương tiện, trạng thái khai thác và kiểm tra trực quan sơ đồ ghế theo từng mẫu xe.
+          </p>
+        </div>
+      </header>
+
+      {!loading && !listError && (
+        <div className="adm-kpi-grid" aria-label="Thống kê đội xe">
+          <div className="adm-kpi-card is-accent">
+            <span className="adm-kpi-label">Tổng số xe</span>
+            <strong className="adm-kpi-value">{vehicles.length}</strong>
           </div>
-          {!vehicles.length && <p>Chưa có xe. Chọn Thêm xe để bắt đầu.</p>}
-          <ul className="vehicle-list">
-            {vehicles.map(vehicle => <li key={vehicle.vehicleId}>
-              <button type="button" disabled={busy} aria-pressed={editing && selected?.vehicleId === vehicle.vehicleId}
-                onClick={() => void openVehicle(vehicle.vehicleId)}>
-                <strong>{vehicle.licensePlate}</strong>
-                <span>{vehicle.capacity} chỗ</span>
-                <span>{vehicle.vehicleCode}</span>
-                <span className={vehicle.isActive ? 'vehicle-active' : 'vehicle-inactive'}>{vehicle.isActive ? 'Hoạt động' : 'Ngừng hoạt động'}</span>
-              </button>
-            </li>)}
-          </ul>
+          <div className="adm-kpi-card is-success">
+            <span className="adm-kpi-label">Xe đang khai thác</span>
+            <strong className="adm-kpi-value">{activeCount}</strong>
+          </div>
+          <div className={`adm-kpi-card ${inactiveCount > 0 ? 'is-warning' : ''}`}>
+            <span className="adm-kpi-label">Xe tạm ngừng</span>
+            <strong className="adm-kpi-value">{inactiveCount}</strong>
+          </div>
+          <div className="adm-kpi-card is-info">
+            <span className="adm-kpi-label">Mẫu sơ đồ ghế</span>
+            <strong className="adm-kpi-value">{templates.length}</strong>
+          </div>
+        </div>
+      )}
+
+      {message && <p role="status" className="admin-message">{message}</p>}
+
+      {loading ? (
+        <section className="adm-card">
+          <div className="adm-card-body">
+            <p role="status" className="adm-hint">Đang tải danh sách xe và mẫu ghế…</p>
+          </div>
         </section>
-        <section aria-label="Chi tiết xe">
-          {busy && !editing && <p role="status">Đang tải chi tiết xe…</p>}
-          {formError && <p role="alert" className="vehicle-error">{formError}</p>}
-          {editing ? <>
-            <h2>{selected ? 'Chi tiết và sửa xe' : 'Thêm xe'}</h2>
-            <div className="vehicle-editor">
-              <form onSubmit={event => { event.preventDefault(); void save() }}>
-                <fieldset disabled={busy}>
-                  <label>Mã xe<input required value={form.vehicleCode} onChange={event => setForm({ ...form, vehicleCode: event.target.value })} /></label>
-                  <label>Biển số<input required value={form.licensePlate} onChange={event => setForm({ ...form, licensePlate: event.target.value })} /></label>
-                  <label>Mẫu ghế<select required disabled={selected?.everAssignedToTrip} value={form.templateCode}
-                    onChange={event => setForm({ ...form, templateCode: event.target.value })}>
-                    <option value="">Chọn mẫu ghế</option>
-                    {selected && !templates.some(template => template.templateCode === selected.templateCode) &&
-                      <option value={selected.templateCode}>{selected.templateCode} ({selected.capacity} chỗ)</option>}
-                    {[...templates].sort((a, b) => a.capacity - b.capacity).map(template =>
-                      <option key={template.templateCode} value={template.templateCode}>{template.displayName}</option>)}
-                  </select></label>
-                  {selected?.everAssignedToTrip && <p>Xe đã từng gán chuyến. Mẫu ghế được khóa và xe không thể xóa.</p>}
-                  {selected ? <label className="vehicle-status-control"><input type="checkbox" checked={active}
-                    onChange={event => setActive(event.target.checked)} /> Hoạt động</label>
-                    : <p>Xe mới sẽ được đưa vào hoạt động.</p>}
-                  <div className="admin-actions">
-                    <button type="submit" disabled={!canSave}>{busy ? 'Đang xử lý…' : 'Lưu xe'}</button>
-                    {selected && !selected.everAssignedToTrip && <button type="button" onClick={() => void remove()}>Xóa xe</button>}
-                  </div>
-                </fieldset>
-              </form>
-              {layout ? <SeatLayout seats={layout.seats} capacity={layout.capacity} /> : <p>Chọn mẫu ghế để xem sơ đồ.</p>}
+      ) : listError ? (
+        <div role="alert" className="adm-alert">
+          <span>{listError}</span>
+          <button type="button" className="adm-btn adm-btn-secondary adm-btn-sm" onClick={reload}>
+            Tải lại
+          </button>
+        </div>
+      ) : (
+        <div className="vehicle-grid">
+          <section className="adm-card" aria-labelledby="vehicle-list-heading">
+            <div className="adm-card-head vehicle-list-header">
+              <h2 id="vehicle-list-heading">Danh sách xe ({vehicles.length})</h2>
+              <div className="admin-actions">
+                <button type="button" className="adm-btn adm-btn-secondary adm-btn-sm" disabled={busy} onClick={reload}>
+                  Tải lại
+                </button>
+                <button type="button" className="adm-btn adm-btn-volt adm-btn-sm" disabled={busy} onClick={startCreate}>
+                  Thêm xe
+                </button>
+              </div>
             </div>
-          </> : !busy && <p>Chọn xe để xem chi tiết hoặc thêm xe mới.</p>}
-        </section>
-      </div>}
-  </section>
+            <div className="adm-card-body">
+              {!vehicles.length && (
+                <p className="adm-empty">Chưa có xe. Chọn Thêm xe để bắt đầu.</p>
+              )}
+              {vehicles.length > 0 && (
+                <ul className="vehicle-list">
+                  {vehicles.map(vehicle => (
+                    <li key={vehicle.vehicleId}>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        aria-pressed={editing && selected?.vehicleId === vehicle.vehicleId}
+                        onClick={() => void openVehicle(vehicle.vehicleId)}
+                      >
+                        <strong>{vehicle.licensePlate}</strong>
+                        <span className="vehicle-list-cap">{vehicle.capacity} chỗ</span>
+                        <span className="vehicle-list-code">{vehicle.vehicleCode}</span>
+                        <span className={vehicle.isActive ? 'vehicle-active' : 'vehicle-inactive'}>
+                          {vehicle.isActive ? 'Hoạt động' : 'Ngừng hoạt động'}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
+
+          <section className="adm-card" aria-label="Chi tiết xe">
+            <div className="adm-card-head">
+              <div className="adm-card-title-group">
+                <h2>{editing ? (selected ? 'Chi tiết và sửa xe' : 'Thêm xe') : 'Chi tiết xe'}</h2>
+                {editing && selected && (
+                  <span className={`adm-badge ${selected.isActive ? 'is-active' : 'is-neutral'}`}>
+                    {selected.licensePlate}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="adm-card-body">
+              {busy && !editing && <p role="status" className="adm-hint">Đang tải chi tiết xe…</p>}
+              {formError && <p role="alert" className="vehicle-error">{formError}</p>}
+              {editing ? (
+                <div className="vehicle-editor">
+                  <form className="adm-form" onSubmit={event => { event.preventDefault(); void save() }}>
+                    <fieldset disabled={busy}>
+                      <label className="adm-field">
+                        Mã xe
+                        <input
+                          required
+                          placeholder="VD: BUS-01"
+                          value={form.vehicleCode}
+                          onChange={event => setForm({ ...form, vehicleCode: event.target.value })}
+                        />
+                      </label>
+                      <label className="adm-field">
+                        Biển số
+                        <input
+                          required
+                          placeholder="VD: 29A-123.45"
+                          value={form.licensePlate}
+                          onChange={event => setForm({ ...form, licensePlate: event.target.value })}
+                        />
+                      </label>
+                      <label className="adm-field">
+                        Mẫu ghế
+                        <select
+                          required
+                          disabled={selected?.everAssignedToTrip}
+                          value={form.templateCode}
+                          onChange={event => setForm({ ...form, templateCode: event.target.value })}
+                        >
+                          <option value="">Chọn mẫu ghế</option>
+                          {selected && !templates.some(template => template.templateCode === selected.templateCode) && (
+                            <option value={selected.templateCode}>
+                              {selected.templateCode} ({selected.capacity} chỗ)
+                            </option>
+                          )}
+                          {[...templates]
+                            .sort((a, b) => a.capacity - b.capacity)
+                            .map(template => (
+                              <option key={template.templateCode} value={template.templateCode}>
+                                {template.displayName}
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+
+                      {selected?.everAssignedToTrip && (
+                        <p className="adm-notice-lock">
+                          Xe đã từng gán chuyến. Mẫu ghế được khóa và xe không thể xóa.
+                        </p>
+                      )}
+
+                      {selected ? (
+                        <label className="vehicle-status-control">
+                          <input
+                            type="checkbox"
+                            checked={active}
+                            onChange={event => setActive(event.target.checked)}
+                          />
+                          <span>Hoạt động</span>
+                        </label>
+                      ) : (
+                        <p className="adm-hint">Xe mới sẽ được đưa vào hoạt động.</p>
+                      )}
+
+                      <div className="admin-actions">
+                        <button type="submit" className="adm-btn adm-btn-primary" disabled={!canSave}>
+                          {busy ? 'Đang xử lý…' : 'Lưu xe'}
+                        </button>
+                        {selected && !selected.everAssignedToTrip && (
+                          <button type="button" className="adm-btn adm-btn-danger" onClick={() => void remove()}>
+                            Xóa xe
+                          </button>
+                        )}
+                      </div>
+                    </fieldset>
+                  </form>
+
+                  {layout ? (
+                    <SeatLayout seats={layout.seats} capacity={layout.capacity} />
+                  ) : (
+                    <p className="adm-empty">Chọn mẫu ghế để xem sơ đồ.</p>
+                  )}
+                </div>
+              ) : (
+                !busy && <p className="adm-empty">Chọn xe để xem chi tiết hoặc thêm xe mới.</p>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
+    </section>
+  )
 }

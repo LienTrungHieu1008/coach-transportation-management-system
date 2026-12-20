@@ -676,7 +676,12 @@ function AppShell() {
         )}
         {effectiveRoute === 'admin-dashboard' && (
           <RouteGuard allowedRoles={['ADMINISTRATOR']} returnToRoute="admin-dashboard">
-            <AdminScheduleTripPage />
+            <AdminScheduleTripPage
+              onOpenRoutes={() => {
+                setMenu(null)
+                navigation.navigate('admin-routes')
+              }}
+            />
           </RouteGuard>
         )}
         {effectiveRoute === 'admin-bookings' && (

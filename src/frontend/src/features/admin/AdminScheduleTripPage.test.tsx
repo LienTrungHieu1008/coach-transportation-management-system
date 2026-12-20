@@ -36,7 +36,7 @@ it('previews without confirming and sends an explicit confirmation', async () =>
   }))
   render(<AdminScheduleTripPage />)
   await screen.findByRole('heading', { name: 'Lịch khởi hành' })
-  await waitFor(() => expect(screen.getByRole('option', { name: scheduleId })).toBeTruthy())
+  await waitFor(() => expect(screen.getByRole('option', { name: /R1 · 08:00/ })).toBeTruthy())
   fireEvent.change(screen.getByLabelText('Lịch'), { target: { value: scheduleId } })
   fireEvent.change(screen.getByLabelText('Xe'), { target: { value: vehicleId } })
   expect(screen.getByRole('button', { name: 'Xem trước' }).hasAttribute('disabled')).toBe(true)
