@@ -108,7 +108,7 @@ export const APP_ROUTES: Record<AppRoute, RouteMeta> = {
     hash: '#staff-checkin',
     label: 'Soát vé & check-in',
     access: 'authenticated',
-    allowedRoles: ['STAFF', 'ADMINISTRATOR'],
+    allowedRoles: ['STAFF'],
     ownerNote: 'S02/S03/C01 — Đức Hiếu nối tra cứu & check-in',
   },
   'staff-trip-status': {

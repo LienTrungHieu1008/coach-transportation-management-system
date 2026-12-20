@@ -101,7 +101,7 @@ describe('Staff upcoming departures page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Áp dụng bộ lọc' }))
     await screen.findByText('Không có chuyến phù hợp')
     expect(screen.queryByText('Đã chọn chuyến')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Soát vé' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Soát vé chuyến này' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Cập nhật trạng thái' })).toBeNull()
   })
 
@@ -215,6 +215,6 @@ describe('Staff upcoming departures page', () => {
   expect(screen.getAllByRole('article')).toHaveLength(1)
   fireEvent.change(search, { target: { value: '29b-999.99' } })
   fireEvent.click(screen.getByRole('button', { name: 'Chọn chuyến' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Soát vé' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Soát vé chuyến này' }))
   expect(open).toHaveBeenCalledWith(second)
  })

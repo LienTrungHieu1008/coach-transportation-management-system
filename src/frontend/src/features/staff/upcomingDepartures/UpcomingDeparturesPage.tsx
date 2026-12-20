@@ -286,8 +286,10 @@ export function UpcomingDeparturesPage({ onSelectTrip, onPickTrip, onClearTrip, 
             <p className="staff-departures-selection-meta">{selectedTrip.vehicle.vehicleCode} · {selectedTrip.vehicle.licensePlate} · {statusLabels[selectedTrip.status]}</p>
             {outsideStatusFilter?.tripId === selectedTrip.tripId && <p>Chuyến đang thao tác đã chuyển sang trạng thái ngoài bộ lọc.</p>}
           </div>
-          {onOpenCheckIn && <button type="button" onClick={() => onOpenCheckIn(selectedTrip)}>Soát vé</button>}
-          {onOpenTripStatus && <button type="button" onClick={() => onOpenTripStatus(selectedTrip.tripId, selectedTrip)}>Cập nhật trạng thái</button>}
+          {(onOpenCheckIn || onOpenTripStatus) && <div className="staff-departures-selection-actions">
+            {onOpenCheckIn && <button type="button" onClick={() => onOpenCheckIn(selectedTrip)}>Soát vé chuyến này</button>}
+            {onOpenTripStatus && <button type="button" onClick={() => onOpenTripStatus(selectedTrip.tripId, selectedTrip)}>Cập nhật trạng thái</button>}
+          </div>}
         </div>}
         {visibleItems.length === 0 ? <div className="staff-departures-state"><h2>Không có chuyến phù hợp</h2><p>Hãy đổi bộ lọc hoặc làm mới danh sách.</p><button onClick={retry}>Thử lại</button></div>
           : <div className="staff-departures-list">

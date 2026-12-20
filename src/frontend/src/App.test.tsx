@@ -98,7 +98,7 @@ describe('public journey connected to API', () => {
     await screen.findByText('403')
     expect(fetcher.mock.calls.some(c => String(c[0]).includes('/api/v1/admin/routes'))).toBe(false)
   })
-  it.each(['Cập nhật trạng thái', 'Soát vé'])('keeps Staff in S01 and opens %s for the last selected trip', async action => {
+  it.each(['Cập nhật trạng thái', 'Soát vé chuyến này'])('keeps Staff in S01 and opens %s for the last selected trip', async action => {
     const base = fetcher.getMockImplementation()!
     const departure = {
       tripId: details.tripId,
@@ -139,7 +139,7 @@ describe('public journey connected to API', () => {
     expect(second.getAttribute('aria-pressed')).toBe('true')
 
     fireEvent.click(within(screen.getByRole('region', { name: 'Chuyến sắp khởi hành' })).getByRole('button', { name: action }))
-    if (action === 'Soát vé') {
+    if (action === 'Soát vé chuyến này') {
       expect(window.location.hash).toBe('#staff-checkin')
       expect(await screen.findByText('Đã chọn chuyến')).toBeTruthy()
       expect(screen.getByRole('status').textContent).toContain('DEMO-002')
@@ -149,6 +149,87 @@ describe('public journey connected to API', () => {
     expect(fetcher.mock.calls.some(([url]) => url === `/api/v1/trips/${details.tripId}`)).toBe(true)
     await screen.findByRole('button', { name: 'Khởi hành' })
     expect(screen.getAllByRole('heading', { name: details.route!.name }).length).toBeGreaterThan(0)
+  })
+
+  it('lets Staff open Soát vé from the menu for lookup and from S01 on the selected Trip', async () => {
+    const base = fetcher.getMockImplementation()!
+    const departure = {
+      tripId: details.tripId,
+      tripCode: 'DEMO-002',
+      route: { routeId: details.route!.id, routeCode: 'DEMO', routeName: details.route!.name },
+      firstStopDepartureTime: details.stops[0].plannedDepartureTime,
+      vehicle: { vehicleId: details.vehicle!.id, vehicleCode: 'BUS-01', licensePlate: '47B-123.45' },
+      status: details.status,
+      confirmedIssuedTicketCount: null,
+      checkedInTicketCount: null,
+      ticketStatisticsAvailable: false,
+    }
+    const secondTripId = '22222222-2222-4222-8222-222222222222'
+    fetcher.mockImplementation(async (input: string) => {
+      if (input.includes('/api/v1/auth/session')) {
+        return response({ accountId: 'staff', fullName: 'Test Staff', role: 'STAFF' })
+      }
+      if (input.includes('/api/v1/staff/upcoming-departures')) {
+        // Echo the requested window like the backend.
+        const query = new URL(input, 'http://localhost').searchParams
+        return response({
+          items: [departure, { ...departure, tripId: secondTripId, tripCode: 'DEMO-001' }],
+          filters: { fromDate: query.get('fromDate'), toDate: query.get('toDate'), routeId: null, status: null },
+          serverTime: details.serverTime,
+        })
+      }
+      return base(input)
+    })
+    render(<App />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Soát vé' }))
+    expect(window.location.hash).toBe('#staff-checkin')
+    expect((await screen.findByRole('tab', { name: /Tra cứu Booking/ })).getAttribute('aria-selected')).toBe('true')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chuyến sắp khởi hành' }))
+    const [, second] = await screen.findAllByRole('button', { name: 'Chọn chuyến' })
+    expect(screen.queryByRole('button', { name: 'Soát vé chuyến này' })).toBeNull()
+    fireEvent.click(second)
+    fireEvent.click(await screen.findByRole('button', { name: 'Soát vé chuyến này' }))
+
+    expect(window.location.hash).toBe('#staff-checkin')
+    expect((await screen.findByRole('tab', { name: /Soát vé & check-in/ })).getAttribute('aria-selected')).toBe('true')
+    const checkIn = () => within(screen.getByRole('tabpanel', { name: /Soát vé & check-in/ }))
+    const selected = await checkIn().findByRole('button', { pressed: true })
+    expect(selected.closest('article')?.textContent).toContain('DEMO-001')
+    expect(fetcher.mock.calls.some(([input]) => String(input).includes('check-in'))).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Soát vé' }))
+    expect(window.location.hash).toBe('#staff-checkin')
+    expect(screen.getByRole('tab', { name: /Tra cứu Booking/ }).getAttribute('aria-selected')).toBe('true')
+    fireEvent.click(screen.getByRole('tab', { name: /Soát vé & check-in/ }))
+    expect(await checkIn().findAllByRole('button', { name: 'Chọn chuyến' })).toHaveLength(2)
+    expect(checkIn().queryByRole('button', { pressed: true })).toBeNull()
+  })
+
+  it.each(['ADMINISTRATOR', 'PASSENGER'])('hides Soát vé from %s and blocks the direct link', async role => {
+    const base = fetcher.getMockImplementation()!
+    fetcher.mockImplementation(async (input: string) =>
+      input.includes('/api/v1/auth/session')
+        ? response({ accountId: 'account', fullName: 'User', role })
+        : base(input))
+    window.history.replaceState(null, '', '/#staff-checkin')
+    render(<App />)
+    await screen.findByText('403')
+    expect(screen.getByRole('heading', { name: 'Không có quyền truy cập' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Soát vé' })).toBeNull()
+    expect(screen.queryByRole('tablist', { name: 'Chức năng soát vé' })).toBeNull()
+    expect(fetcher.mock.calls.some(([input]) => String(input).includes('/api/v1/staff/'))).toBe(false)
+  })
+
+  it('asks an anonymous visitor to sign in before Soát vé and keeps the return route', async () => {
+    window.history.replaceState(null, '', '/#staff-checkin')
+    render(<App />)
+    await screen.findByText('401')
+    expect(screen.queryByRole('button', { name: 'Soát vé' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập để tiếp tục' }))
+    expect(window.location.hash).toBe('#login')
+    expect(screen.getByText(/Sau khi đăng nhập, bạn sẽ quay lại màn hình/).textContent).toContain('Soát vé & check-in')
   })
 
   it('blocks a Passenger from opening S01 directly', async () => {
@@ -637,10 +718,10 @@ describe('public journey connected to API', () => {
     expect(screen.queryByRole('button', { name: /Xem chi tiết/ })).toBeNull()
     expect(within(screen.getByLabelText('Điểm xuất phát').closest('form')!).getByRole('button', { name: /Tìm chuyến/ })).toBeTruthy()
   })
-  it('keeps header quick search, supports typing in stop fields, and traps focus in the guide modal', async () => {
+  it('omits header quick search, supports typing in stop fields, and traps focus in the guide modal', async () => {
     render(<App />)
     await waitForStops()
-    expect(screen.getByRole('searchbox', { name: 'Tìm điểm đón' })).toBeTruthy()
+    expect(screen.queryByRole('searchbox', { name: 'Tìm điểm đón' })).toBeNull()
     expect(screen.queryByText('Hành khách · Xem công khai')).toBeNull()
 
     const fromInput = screen.getByLabelText<HTMLInputElement>('Điểm xuất phát')

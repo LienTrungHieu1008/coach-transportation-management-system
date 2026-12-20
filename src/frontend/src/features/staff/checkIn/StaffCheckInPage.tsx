@@ -2,7 +2,6 @@ import { UpcomingDeparturesPage } from '../upcomingDepartures/UpcomingDepartures
 import type { UpcomingItem } from '../upcomingDepartures/upcomingDeparturesApi'
 import { useState } from 'react'
 import { JourneyIcon } from '../../journey/JourneyIcon'
-import { useSession } from '../../../shared/session/sessionContext'
 import { StaffCheckInPanel, type CheckInHandoff } from './StaffCheckInPanel'
 import { StaffLookupPanel } from './StaffLookupPanel'
 import './staffCheckIn.css'
@@ -13,20 +12,17 @@ export type StaffCheckInPageProps = {
   /** Trip chosen in S01 "Chuyến sắp khởi hành"; opens the check-in tab for that Trip. */
   initialTripId?: string | null
   initialTrip?: UpcomingItem
-  directCheckIn?: boolean
   onAccessLost?: (status: 401 | 403) => void
 }
 
 /**
  * Route `#staff-checkin`: UC-S02 Look Up Booking and UC-S03 Check In Passenger (with UC-C01).
+ * Only STAFF reaches it: the menu item and RouteGuard both require STAFF, matching the ROLE_STAFF-only APIs.
  * All lookup data lives in this component's state, so it is cleared when Staff leaves the screen or the
  * session ends and the route guard unmounts it (BR-S02-03).
  */
-export function StaffCheckInPage({ initialTripId = null, initialTrip, directCheckIn = false, onAccessLost }: StaffCheckInPageProps) {
-  const session = useSession()
-  // The route also admits ADMINISTRATOR, but S02/S03 APIs accept only ROLE_STAFF (contract 3.1/3.4).
-  const isStaff = session.hasRole('STAFF')
-  const [tab, setTab] = useState<Tab>(initialTripId || directCheckIn ? 'checkin' : 'lookup')
+export function StaffCheckInPage({ initialTripId = null, initialTrip, onAccessLost }: StaffCheckInPageProps) {
+  const [tab, setTab] = useState<Tab>(initialTripId ? 'checkin' : 'lookup')
   const [pickerRevision, setPickerRevision] = useState(0)
   const [lookupRevision, setLookupRevision] = useState(0)
   const [handoff, setHandoff] = useState<CheckInHandoff | null>(
@@ -53,13 +49,6 @@ export function StaffCheckInPage({ initialTripId = null, initialTrip, directChec
       <span className="staff-ci-zone"><JourneyIcon name="clock" /><span>Giờ Việt Nam (UTC+7)</span></span>
     </header>
 
-    {!isStaff && <div className="staff-ci-notice" data-tone="warning" role="alert">
-      <JourneyIcon name="alert" />
-      <div><h3>Cần tài khoản Staff</h3>
-        <p>Tra cứu Booking/vé và check-in chỉ dành cho tài khoản Staff. Tài khoản quản trị không thực hiện được thao tác này; hãy đăng nhập bằng tài khoản Staff.</p></div>
-    </div>}
-
-    {isStaff && <>
     <div className="staff-ci-tabs" role="tablist" aria-label="Chức năng soát vé">
       {tabs.map(item => <button key={item.id} type="button" role="tab" id={`staff-ci-tab-${item.id}`}
         aria-selected={tab === item.id} aria-controls={`staff-ci-panel-${item.id}`} tabIndex={tab === item.id ? 0 : -1}
@@ -82,6 +71,5 @@ export function StaffCheckInPage({ initialTripId = null, initialTrip, directChec
       <UpcomingDeparturesPage key={`picker-${pickerRevision}`} picker initialTrip={pickerRevision ? undefined : initialTrip} initialTripId={handoff?.tripId} onAccessLost={onAccessLost} onClearTrip={() => { setHandoff(null); setLookupRevision(value => value + 1) }} onPickTrip={trip => { setHandoff(previous => ({ tripId: trip.tripId, nonce: (previous?.nonce ?? 0) + 1 })); setLookupRevision(value => value + 1) }} />
       <StaffCheckInPanel key={`checkin-${handoff?.nonce ?? 'none'}`} handoff={handoff} onAccessLost={onAccessLost} />
     </div>
-    </>}
   </section>
 }

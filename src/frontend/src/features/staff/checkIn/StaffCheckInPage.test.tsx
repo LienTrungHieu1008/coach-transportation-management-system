@@ -154,13 +154,6 @@ describe('S02 — Staff booking/ticket lookup', () => {
       expect(onAccessLost).toHaveBeenCalledWith(status)
       expect(screen.queryByText('Kết quả')).toBeNull()
     })
-
-  it('shows a blocked state to a non-Staff account without calling S02/S03', () => {
-    renderPage({}, ['ADMINISTRATOR'])
-    expect(screen.getByRole('alert').textContent).toContain('Cần tài khoản Staff')
-    expect(screen.queryByRole('tablist')).toBeNull()
-    expect(fetcher).not.toHaveBeenCalled()
-  })
 })
 
 describe('S03/C01 — Staff check-in', () => {
@@ -293,7 +286,8 @@ describe('S03/C01 — Staff check-in', () => {
 it('clears ticket and ignores pending eligibility after choosing another trip', async () => {
   let release: (value: Response) => void = () => undefined
   routes = [[/check-in-eligibility$/, () => new Promise<Response>(resolve => { release = resolve })]]
-  renderPage({ directCheckIn: true })
+  renderPage()
+  fireEvent.click(screen.getByRole('tab', { name: /Soát vé & check-in/ }))
   const panel = checkInPanel()
   const [a, b] = await panel.findAllByRole('button', { name: 'Chọn chuyến' })
   fireEvent.click(a)
