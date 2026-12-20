@@ -54,13 +54,16 @@ describe('Staff upcoming departures page', () => {
     expect(within(listed[0]).getByText('REAL-002')).toBeTruthy()
     expect(within(listed[0]).getByRole('button', { name: '✓ Đã chọn' }).getAttribute('aria-pressed')).toBe('true')
     expect(listed[0].getAttribute('data-selected')).toBe('true')
-    expect(screen.getByText(/Đang xem chuyến đã chọn · 2 chuyến theo bộ lọc/)).toBeTruthy()
+    expect(screen.getByText('Hiển thị 1/2 chuyến')).toBeTruthy()
     // Clearing shows the whole filtered list again, then another Trip can be chosen.
     fireEvent.click(screen.getByRole('button', { name: 'Bỏ chọn chuyến' }))
     expect(screen.queryByText('Đã chọn chuyến')).toBeNull()
     listed = screen.getAllByRole('article')
     expect(listed).toHaveLength(2)
     expect(listed.map(row => row.getAttribute('data-selected'))).toEqual(['false', 'false'])
+    expect(screen.getByText('2 chuyến')).toBeTruthy()
+    // Keyboard focus returns to the Trip that was just cleared instead of falling back to the page.
+    expect(document.activeElement).toBe(within(listed[1]).getByRole('button', { name: 'Chọn chuyến' }))
     fireEvent.click(within(listed[0]).getByRole('button', { name: 'Chọn chuyến' }))
     expect(onSelectTrip).toHaveBeenLastCalledWith(firstId)
     expect(screen.getByRole('status').textContent).toContain('Chưa có mã chuyến · Sài Gòn – Đà Lạt · 09:00')
@@ -68,6 +71,7 @@ describe('Staff upcoming departures page', () => {
     // Pressing the selected row's button also clears the selection.
     fireEvent.click(screen.getByRole('button', { name: '✓ Đã chọn' }))
     expect(screen.getAllByRole('article')).toHaveLength(2)
+    expect(document.activeElement).toBe(within(screen.getAllByRole('article')[0]).getByRole('button', { name: 'Chọn chuyến' }))
     fireEvent.click(within(screen.getAllByRole('article')[0]).getByRole('button', { name: 'Chọn chuyến' }))
     fireEvent.change(screen.getByLabelText('Trạng thái chuyến'), { target: { value: 'Scheduled' } })
     fireEvent.click(screen.getByRole('button', { name: 'Áp dụng bộ lọc' }))

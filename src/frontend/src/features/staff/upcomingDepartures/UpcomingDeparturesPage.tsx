@@ -70,6 +70,19 @@ export function UpcomingDeparturesPage({ onSelectTrip, onPickTrip, onClearTrip, 
     setSelectedTripId(null)
     clearCallback.current?.()
   }, [])
+  // After Staff clears a selection, keyboard focus returns to that Trip's button in the expanded list.
+  const listRef = useRef<HTMLDivElement>(null)
+  const focusAfterClear = useRef<string | null>(null)
+  const deselect = () => {
+    focusAfterClear.current = selectedTripId
+    clearSelection()
+  }
+  useEffect(() => {
+    const tripId = focusAfterClear.current
+    if (selectedTripId || !tripId) return
+    focusAfterClear.current = null
+    listRef.current?.querySelector<HTMLButtonElement>(`[data-trip-id="${tripId}"] .staff-departures-select`)?.focus()
+  }, [selectedTripId])
   const [formError, setFormError] = useState<string | null>(null)
   const [refresh, setRefresh] = useState(0)
   const previousRequest = useRef({ submitted, refresh, refreshVersion })
@@ -201,7 +214,7 @@ export function UpcomingDeparturesPage({ onSelectTrip, onPickTrip, onClearTrip, 
   }
 
   function select(tripId: string) {
-    if (tripId === selectedTripId) { clearSelection(); return }
+    if (tripId === selectedTripId) { deselect(); return }
     if (view.kind !== 'ready' || !view.data.items.some(item => item.tripId === tripId)) return
     retainedSelection.current = null
     setOutsideStatusFilter(null)
@@ -270,7 +283,7 @@ export function UpcomingDeparturesPage({ onSelectTrip, onPickTrip, onClearTrip, 
         <p>{view.status === 401 ? 'Vui lòng đăng nhập lại bằng tài khoản Staff.' : 'Vui lòng dùng tài khoản Staff được cấp quyền.'}</p>
         <button onClick={retry}>Thử lại</button></div>}
       {view.kind === 'ready' && <>
-        <div className="staff-departures-summary"><p><strong>{selectedTrip ? `Đang xem chuyến đã chọn · ${visibleItems.length} chuyến theo bộ lọc` : `${visibleItems.length} chuyến`}</strong> <span>Cập nhật lúc {departure(view.data.serverTime)} (giờ hệ thống)</span></p><button onClick={retry}>Làm mới</button></div>
+        <div className="staff-departures-summary"><p><strong>{selectedTrip ? `Hiển thị 1/${visibleItems.length} chuyến` : `${visibleItems.length} chuyến`}</strong> <span>Cập nhật lúc {departure(view.data.serverTime)} (giờ hệ thống)</span></p><button onClick={retry}>Làm mới</button></div>
         {selectedTrip && <div className="staff-departures-selection">
           <div role="status">
             <strong className="staff-departures-selection-label"><span aria-hidden="true">✓ </span>Đã chọn chuyến</strong>
@@ -281,15 +294,15 @@ export function UpcomingDeparturesPage({ onSelectTrip, onPickTrip, onClearTrip, 
           <div className="staff-departures-selection-actions">
             {onOpenCheckIn && <button type="button" onClick={() => onOpenCheckIn(selectedTrip)}>Soát vé chuyến này</button>}
             {onOpenTripStatus && <button type="button" onClick={() => onOpenTripStatus(selectedTrip.tripId, selectedTrip)}>Cập nhật trạng thái</button>}
-            <button type="button" className="staff-departures-clear" onClick={clearSelection}>Bỏ chọn chuyến</button>
+            <button type="button" className="staff-departures-clear" onClick={deselect}>Bỏ chọn chuyến</button>
           </div>
         </div>}
         {listedItems.length === 0 ? <div className="staff-departures-state"><h2>Không có chuyến phù hợp</h2><p>Hãy đổi bộ lọc hoặc làm mới danh sách.</p><button onClick={retry}>Thử lại</button></div>
-          : <div className="staff-departures-list">
+          : <div className="staff-departures-list" ref={listRef}>
             <div className="staff-departures-columns" aria-hidden="true">
               <span>Giờ khởi hành</span><span>Mã chuyến</span><span>Tuyến</span><span>Xe được phân công</span><span>Trạng thái</span><span>Chọn chuyến</span>
             </div>
-            {listedItems.map(item => <article className="staff-departures-trip" data-selected={item.tripId === selectedTripId} key={item.tripId}>
+            {listedItems.map(item => <article className="staff-departures-trip" data-selected={item.tripId === selectedTripId} data-trip-id={item.tripId} key={item.tripId}>
               <div className="staff-departures-trip-time">
                 <span className="staff-departures-field-label">Khởi hành tại điểm đầu</span>
                 <time dateTime={item.firstStopDepartureTime}><strong>{departureTime.format(new Date(item.firstStopDepartureTime))}</strong><span>{departureDate.format(new Date(item.firstStopDepartureTime))}</span></time>
