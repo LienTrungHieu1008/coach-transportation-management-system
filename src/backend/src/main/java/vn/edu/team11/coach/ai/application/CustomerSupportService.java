@@ -7,11 +7,14 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
@@ -44,6 +47,12 @@ public final class CustomerSupportService {
     private static final Pattern EMBEDDED_BOOKING_REF_PATTERN = Pattern.compile("(?i)\\b(BK-[A-Za-z0-9-]{2,61})\\b");
     private static final Pattern ACTION_INTENT_HINT = Pattern.compile(
             "(?iu)\\b(đặt\\s+giúp|giữ\\s+ghế\\s+giúp|giữ\\s+giúp|đổi\\s+ghế|hủy\\s+giúp|hủy\\s+đặt\\s+chỗ\\s+này|hủy\\s+vé\\s+này|thanh\\s+toán\\s+giúp|xác\\s+nhận\\s+thanh\\s+toán|xuất\\s+vé\\s+giúp|hoàn\\s+tiền\\s+giúp)\\b");
+    private static final Pattern DIGITS_PATTERN = Pattern.compile("\\d+");
+    private static final Pattern TECH_CODE_PATTERN = Pattern.compile("(?i)\\b(?:UC|BR)-[A-Z0-9-]+\\b");
+    private static final Pattern URL_PATTERN = Pattern.compile("(?i)(?:https?://|www\\.)");
+    private static final Pattern FORBIDDEN_PROMISE_PATTERN = Pattern.compile(
+            "(?iu)(đã\\s+(?:đặt\\s+vé|giữ\\s+ghế|giữ\\s+chỗ|thanh\\s+toán|hủy\\s+vé|hủy\\s+đặt\\s+chỗ|hoàn\\s+tiền|xuất\\s+vé)|(?:cam\\s+kết|đảm\\s+bảo|chắc\\s+chắn)\\s+còn\\s+ghế)");
+    private static final Pattern HUNDRED_PERCENT_PATTERN = Pattern.compile("100\\s*%");
 
     private final AiRequestLimiter requestLimiter;
     private final InputSanitizer inputSanitizer;
@@ -155,14 +164,21 @@ public final class CustomerSupportService {
             return answerPublicTrip(requestId, normalizedTripId, deadline);
         }
 
-        // 4. Classify natural-language question via backend LlmGateway.
+        // 4. Classify natural-language question via backend LlmGateway (with approved FAQs for natural grounded replies).
         if (isDeadlineExceeded(deadline)) {
             return timeoutFallback(requestId, defaultFallbackUc);
         }
+        List<FaqEntry> approvedFaqsForPrompt = List.of();
+        try {
+            approvedFaqsForPrompt = faqRepository.findAllApproved();
+        } catch (RuntimeException ex) {
+            LOG.warn("Unable to preload approved FAQs for prompt: requestId={}", requestId);
+        }
+
         LlmGenerationResult classificationResult;
         try {
             classificationResult = llmGateway.generateText(
-                    promptBuilder.buildClassificationSystemInstruction(),
+                    promptBuilder.buildClassificationSystemInstruction(approvedFaqsForPrompt),
                     safeInput,
                     deadline);
         } catch (AiProviderAccessException ex) {
@@ -199,7 +215,7 @@ public final class CustomerSupportService {
 
         // 6. Dispatch by classified intent.
         return switch (intent.category()) {
-            case GENERAL_POLICY -> answerPolicy(requestId, intent.topic(), deadline);
+            case GENERAL_POLICY -> answerPolicy(requestId, intent.topic(), intent.replyMessage(), deadline);
             case SMALL_TALK -> answerSmallTalk(requestId, intent.replyMessage());
             case TRIP_FACT -> answerPublicTrip(requestId, intent.tripReference(), deadline);
             case BOOKING_STATUS -> answerOwnedBooking(requestId, intent.bookingReference(), requester, deadline);
@@ -211,17 +227,23 @@ public final class CustomerSupportService {
                     FallbackReason.POLICY_UNKNOWN,
                     "POLICY_GUARD",
                     "BR-P12-04",
-                    "Mục hỗ trợ khách hàng chỉ giải đáp chính sách, thông tin chuyến đã biết và trạng thái đặt chỗ của bạn. Để tìm hoặc gợi ý chuyến xe phù hợp, vui lòng dùng chức năng Tìm chuyến hoặc Gợi ý chuyến bằng AI.",
+                    isSafeNaturalReplyWithoutNumbers(intent.replyMessage())
+                            ? intent.replyMessage().trim()
+                            : "Mục hỗ trợ khách hàng chỉ giải đáp chính sách, thông tin chuyến đã biết và trạng thái đặt chỗ của bạn. Để tìm hoặc gợi ý chuyến xe phù hợp, vui lòng dùng chức năng Tìm chuyến hoặc Gợi ý chuyến bằng AI.",
                     "UC-P04",
                     null,
                     null);
-            case OUT_OF_SCOPE -> noApprovedPolicyFallback(requestId);
+            case OUT_OF_SCOPE -> noApprovedPolicyFallback(
+                    requestId,
+                    isSafeNaturalReplyWithoutNumbers(intent.replyMessage())
+                            ? ensureSentenceEnding(intent.replyMessage().trim())
+                            : "Hiện chưa có nội dung chính sách hoặc thông tin được phê duyệt để trả lời câu hỏi này.");
             case UNCLEAR -> new CustomerSupportOutcome.Clarification(
                     requestId,
                     FallbackReason.INVALID_CRITERIA,
                     "SUPPORT_CLASSIFIER",
                     "UC-P12-A1",
-                    hasText(intent.replyMessage())
+                    isSafeNaturalReply(intent.replyMessage())
                             ? intent.replyMessage().trim()
                             : "Câu hỏi chưa đủ rõ để xác định chủ đề hỗ trợ. Vui lòng nêu rõ hơn về chính sách (đặt vé, giữ ghế, thanh toán, hủy/hoàn tiền, check-in), mã chuyến xe hoặc mã đặt chỗ bạn cần tra cứu.",
                     intent.understoodSummary(),
@@ -231,7 +253,7 @@ public final class CustomerSupportService {
     }
 
     private static CustomerSupportOutcome answerSmallTalk(String requestId, String aiReply) {
-        String reply = hasText(aiReply)
+        String reply = isSafeNaturalReply(aiReply)
                 ? aiReply.trim()
                 : "Chào bạn! Mình có thể hỗ trợ giải đáp các chính sách đặt vé, giữ ghế, thanh toán, hủy/hoàn tiền, check-in hoặc tra cứu thông tin chuyến xe và đặt chỗ. Bạn cần hỏi gì nào?";
         return new CustomerSupportOutcome.Success(
@@ -249,6 +271,7 @@ public final class CustomerSupportService {
     private CustomerSupportOutcome answerPolicy(
             String requestId,
             SupportTopic topic,
+            String naturalReply,
             Instant deadline) {
         if (topic == null) {
             return noApprovedPolicyFallback(requestId);
@@ -275,8 +298,9 @@ public final class CustomerSupportService {
         }
 
         FaqEntry faq = approvedFaq.get();
-        // Always serve deterministic approved FAQ content for GENERAL_POLICY; never trust LLM-generated policy figures.
-        String groundedAnswer = formatApprovedFaqAnswer(faq);
+        String groundedAnswer = isGroundedPolicyReply(naturalReply, faq)
+                ? naturalReply.trim()
+                : formatApprovedFaqAnswer(faq);
         String sourceRef = faq.topic().code() + ":" + faq.version() + " (" + faq.sourceRef() + ")";
         return new CustomerSupportOutcome.Success(
                 requestId,
@@ -288,6 +312,61 @@ public final class CustomerSupportService {
                 null,
                 null,
                 null);
+    }
+
+    private static boolean isSafeNaturalReply(String reply) {
+        if (!hasText(reply)) {
+            return false;
+        }
+        String trimmed = reply.trim();
+        return !InputSanitizer.containsSensitiveContact(trimmed)
+                && !URL_PATTERN.matcher(trimmed).find()
+                && !TECH_CODE_PATTERN.matcher(trimmed).find()
+                && !FORBIDDEN_PROMISE_PATTERN.matcher(trimmed).find();
+    }
+
+    private static boolean isSafeNaturalReplyWithoutNumbers(String reply) {
+        return isSafeNaturalReply(reply) && !DIGITS_PATTERN.matcher(reply).find();
+    }
+
+    private static boolean isGroundedPolicyReply(String naturalReply, FaqEntry faq) {
+        if (!isSafeNaturalReply(naturalReply)) {
+            return false;
+        }
+        String trimmed = naturalReply.trim();
+        Set<String> allowedNumbers = extractDigitTokens(faq.content());
+        for (String number : extractDigitTokens(trimmed)) {
+            if (!allowedNumbers.contains(number)) {
+                return false;
+            }
+        }
+        if (faq.topic() == SupportTopic.CANCELLATION_REFUND
+                && HUNDRED_PERCENT_PATTERN.matcher(trimmed).find()) {
+            String lower = trimmed.toLowerCase(Locale.ROOT);
+            if (!lower.contains("nhà xe") && !lower.contains("hủy chuyến")) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static Set<String> extractDigitTokens(String text) {
+        Set<String> tokens = new HashSet<>();
+        if (text == null || text.isEmpty()) {
+            return tokens;
+        }
+        Matcher matcher = DIGITS_PATTERN.matcher(text);
+        while (matcher.find()) {
+            tokens.add(matcher.group());
+        }
+        return tokens;
+    }
+
+    private static String ensureSentenceEnding(String text) {
+        if (text.endsWith(".") || text.endsWith("!") || text.endsWith("?")) {
+            return text;
+        }
+        return text + ".";
     }
 
     private static String formatApprovedFaqAnswer(FaqEntry faq) {
