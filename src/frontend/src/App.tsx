@@ -328,7 +328,7 @@ function AppShell() {
                 >
                   ─Éß║╖t chß╗ù cß╗ºa t├┤i
                 </button>
-              ) : null}
+              )}
               {session.hasRole('STAFF') && (
                 <button
                   type="button"
@@ -340,7 +340,7 @@ function AppShell() {
                 >
                   Chuyß║┐n sß║»p khß╗ƒi h├ánh
                 </button>
-              ) : null}
+              )}
               {session.hasRole('STAFF', 'ADMINISTRATOR') && (
                 <button
                   type="button"
@@ -352,7 +352,7 @@ function AppShell() {
                 >
                   So├ít v├⌐
                 </button>
-              ) : null}
+              )}
               {session.hasRole('STAFF') && (
                 <button
                   type="button"
@@ -365,7 +365,7 @@ function AppShell() {
                 >
                   Trß║íng th├íi chuyß║┐n
                 </button>
-              ) : null}
+              )}
               {session.hasRole('ADMINISTRATOR') && (
                 <button
                   type="button"
@@ -377,7 +377,7 @@ function AppShell() {
                 >
                   Quß║ún trß╗ï
                 </button>
-              ) : null}
+              )}
               {session.hasRole('ADMINISTRATOR') && (
                 <button
                   type="button"
@@ -389,7 +389,7 @@ function AppShell() {
                 >
                   ─Éß║╖t chß╗ù
                 </button>
-              ) : null}
+              )}
               {session.hasRole('ADMINISTRATOR') && (
                 <button
                   type="button"
@@ -401,7 +401,7 @@ function AppShell() {
                 >
                   Tuyß║┐n v├á trß║ím
                 </button>
-              ) : null}
+              )}
             </nav>
 
             <div className="session-controls">
