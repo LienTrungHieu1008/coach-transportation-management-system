@@ -475,23 +475,26 @@ class CustomerSupportServiceTest {
     }
 
     @Test
-    void usesNaturalAiReplyForApprovedFaqInSingleLlmCall() {
+    void ignoresHallucinatedLlmPolicyReplyAndReturnsApprovedFaqDeterministically() {
         when(llmGateway.generateText(anyString(), any(), any()))
                 .thenReturn(llmResult(
-                        "{\"language\":\"vi\",\"category\":\"GENERAL_POLICY\",\"topic\":\"seat_hold\",\"replyMessage\":\"Khi bạn bấm giữ ghế thành công, hệ thống sẽ giữ chỗ trong 10 phút nhé. Tải lại trang không kéo dài thêm thời gian đâu.\"}"));
+                        "{\"language\":\"vi\",\"category\":\"GENERAL_POLICY\",\"topic\":\"cancellation_refund\",\"replyMessage\":\"Bạn được hoàn 100%\"}"));
 
         CustomerSupportOutcome outcome = service.answer(
-                "Giữ ghế được bao lâu vậy bạn?",
+                "Mình tự hủy vé trước giờ xe chạy đúng 12 tiếng thì được hoàn bao nhiêu?",
                 null,
                 null,
-                RequesterContext.anonymous("anon-natural-faq"));
+                RequesterContext.anonymous("anon-hallucinated-faq"));
 
         assertThat(outcome).isInstanceOf(CustomerSupportOutcome.Success.class);
         var success = (CustomerSupportOutcome.Success) outcome;
         assertThat(success.sourceType()).isEqualTo("FAQ_APPROVED");
-        assertThat(success.topic()).isEqualTo("seat_hold");
-        assertThat(success.topicLabel()).isEqualTo("Giữ ghế");
-        assertThat(success.answer()).contains("10 phút").contains("Tải lại trang");
+        assertThat(success.topic()).isEqualTo("cancellation_refund");
+        assertThat(success.topicLabel()).isEqualTo("Hủy vé & hoàn tiền");
+        assertThat(success.answer())
+                .contains("12 giờ")
+                .contains("90%")
+                .doesNotContain("Bạn được hoàn 100%");
         verify(llmGateway, times(1)).generateText(anyString(), any(), any());
     }
 

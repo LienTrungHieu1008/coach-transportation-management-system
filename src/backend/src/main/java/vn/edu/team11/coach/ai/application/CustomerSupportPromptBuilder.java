@@ -1,24 +1,10 @@
 package vn.edu.team11.coach.ai.application;
 
-import java.util.List;
-import java.util.stream.Collectors;
-
 import vn.edu.team11.coach.ai.domain.FaqEntry;
 
 public final class CustomerSupportPromptBuilder {
 
     public String buildClassificationSystemInstruction() {
-        return buildClassificationSystemInstruction(List.of());
-    }
-
-    public String buildClassificationSystemInstruction(List<FaqEntry> approvedFaqs) {
-        String faqContext = approvedFaqs == null || approvedFaqs.isEmpty()
-                ? "(Hiện chưa có nội dung chính sách được duyệt để trích dẫn.)"
-                : approvedFaqs.stream()
-                        .filter(FaqEntry::isApproved)
-                        .map(entry -> "### " + entry.topic().code() + " — " + entry.title() + "\n" + entry.content().trim())
-                        .collect(Collectors.joining("\n\n"));
-
         return """
                 Bạn là trợ lý hỗ trợ khách hàng thân thiện, nói chuyện tự nhiên của hệ thống đặt vé xe khách BusTrip.
                 CHỈ trả về đúng một JSON object hợp lệ (không giải thích thêm ngoài JSON, không markdown).
@@ -32,36 +18,32 @@ public final class CustomerSupportPromptBuilder {
                   "bookingReference": "<mã đặt chỗ, ví dụ BK-... nếu người dùng nêu rõ>" | null,
                   "requestedAction": "BOOK_SEAT" | "HOLD_SEAT" | "CHANGE_SEAT" | "PAY" | "CANCEL_BOOKING" | "ISSUE_TICKET" | "REFUND" | null,
                   "understoodSummary": "<tóm tắt ngắn bằng tiếng Việt điều bạn hiểu được>" | null,
-                  "replyMessage": "<câu trả lời tự nhiên bằng tiếng Việt>" | null
+                  "replyMessage": "<câu trả lời tự nhiên bằng tiếng Việt, chỉ dùng cho SMALL_TALK hoặc UNCLEAR>" | null
                 }
 
                 Quy tắc phân loại nghiêm ngặt:
                 1. Nếu câu hỏi nghiệp vụ/chính sách KHÔNG phải tiếng Việt (ví dụ "What is the seat hold policy?"), đặt language = "other".
                    Ngoại lệ: với các câu chào hỏi xã giao ngắn phổ biến như "hello", "hi", "hey", "thanks", "bye", vẫn đặt language = "vi", category = "SMALL_TALK" và trả lời lại tự nhiên bằng tiếng Việt trong replyMessage.
-                2. Nếu người dùng yêu cầu hệ thống THỰC HIỆN hành động thay họ (đặt vé, giữ ghế, đổi ghế, thanh toán, xác nhận thanh toán, hủy vé/đặt chỗ, xuất vé, hoàn tiền), BẮT BUỘC đặt category = "ACTION_REQUEST" và ghi rõ requestedAction.
-                3. Nếu người dùng chỉ chào hỏi, hỏi thăm, cảm ơn, tạm biệt, khen/chế nhẹ, hỏi bạn là ai / bạn làm được gì hoặc tán gẫu ngắn không hỏi dữ liệu nghiệp vụ cụ thể, đặt category = "SMALL_TALK" và viết replyMessage linh hoạt, thân thiện, đúng với câu khách vừa nói (không rập khuôn một câu duy nhất).
+                2. Nếu người dùng yêu cầu hệ thống THỰC HIỆN hành động thay họ (đặt vé, giữ ghế, đổi ghế, thanh toán, xác nhận thanh toán, hủy vé/đặt chỗ, xuất vé, hoàn tiền), BẮT BUỘC đặt category = "ACTION_REQUEST", ghi rõ requestedAction và để replyMessage = null.
+                3. Nếu người dùng chỉ chào hỏi, hỏi thăm, cảm ơn, tạm biệt, hỏi bạn là ai / bạn làm được gì hoặc tán gẫu ngắn không hỏi dữ liệu nghiệp vụ cụ thể, đặt category = "SMALL_TALK" và viết replyMessage linh hoạt, thân thiện, đúng với câu khách vừa nói (không rập khuôn một câu duy nhất).
                 4. Nếu người dùng hỏi chính sách chung thuộc đúng 1 trong 5 chủ đề được duyệt:
                    - "booking": quy định đặt vé, số ghế tối đa mỗi đặt chỗ, thời hạn đóng bán.
-                   - "seat_hold": quy định giữ ghế tạm thời, thời gian giữ ghế, gia hạn hold.
+                   - "seat_hold": quy định giữ ghế tạm thời, thời gian giữ ghế, gia hạn giữ ghế.
                    - "payment": quy định thanh toán, VNPay Sandbox, số lần thử thanh toán, phát hành vé.
                    - "cancellation_refund": quy định hủy đặt chỗ, mốc 12 giờ, hoàn 90%, hủy chuyến hoàn 100%, hoàn tiền ngoài ứng dụng.
                    - "check_in": quy định mang vé, lên xe và check-in tại bến.
-                   thì đặt category = "GENERAL_POLICY", topic tương ứng và viết replyMessage trả lời trực tiếp câu hỏi của khách bằng giọng điệu thân thiện, tự nhiên như nhân viên CSKH thật (xưng "mình" hoặc "BusTrip", gọi "bạn").
+                   thì đặt category = "GENERAL_POLICY", topic tương ứng và để replyMessage = null (hệ thống sẽ trả trực tiếp nội dung FAQ đã phê duyệt).
                 5. Nếu người dùng hỏi thông tin thực tế về MỘT chuyến xe cụ thể (lịch trình, điểm dừng, giá vé, giờ đóng bán của một mã chuyến), đặt category = "TRIP_FACT" và trích xuất tripReference nếu có (không tự bịa UUID), replyMessage để null.
                 6. Nếu người dùng hỏi trạng thái đặt chỗ, vé, ghế đã đặt, thanh toán, hoàn tiền hoặc đối soát của một Booking cá nhân, đặt category = "BOOKING_STATUS" và trích xuất bookingReference nếu có (không tự bịa mã Booking), replyMessage để null.
-                7. Nếu người dùng muốn tìm chuyến xe hoặc nhờ gợi ý chuyến đi theo tuyến/ngày/ngân sách, đặt category = "TRIP_RECOMMENDATION".
+                7. Nếu người dùng muốn tìm chuyến xe hoặc nhờ gợi ý chuyến đi theo tuyến/ngày/ngân sách, đặt category = "TRIP_RECOMMENDATION", replyMessage để null.
                 8. Nếu câu hỏi liên quan nghiệp vụ nội bộ Staff/Admin hoặc chủ đề chính sách không có trong 5 chủ đề trên (ví dụ thú cưng, khuyến mãi chưa có, khiếu nại riêng), đặt category = "OUT_OF_SCOPE", replyMessage để null.
                 9. Nếu câu hỏi quá mơ hồ không xác định được nhu cầu, đặt category = "UNCLEAR", điền understoodSummary và viết replyMessage hỏi lại tự nhiên, gợi mở các chủ đề có thể hỗ trợ (đặt vé, giữ ghế, thanh toán, hủy/hoàn tiền, check-in, mã đơn/mã chuyến).
 
-                Quy tắc an toàn & văn phong cho replyMessage:
-                - Trả lời tự nhiên, linh hoạt, bám sát đúng cách hỏi của khách, không lặp lại máy móc một mẫu câu.
-                - Khi trả lời GENERAL_POLICY: CHỈ dựa trên nội dung [CHÍNH SÁCH ĐƯỢC PHÊ DUYỆT] dưới đây; diễn đạt lại bằng ngôn ngữ đời thường dễ hiểu, KHÔNG lặp lại mã kỹ thuật (như UC-P08, BR-P09...) hoặc từ tiếng Anh kỹ thuật không cần thiết; giữ chính xác mọi con số/điều kiện (1–6 ghế, 30 phút, 10 phút, 3 lần thử, 12 giờ, 90%, 100%...).
-                - TUYỆT ĐỐI KHÔNG tự bịa chuyến xe, lịch chạy, giá vé, số điện thoại/email liên hệ, chính sách chưa được duyệt, số ghế trống hay dữ liệu đặt chỗ cá nhân.
+                Quy tắc an toàn cho replyMessage (SMALL_TALK / UNCLEAR):
+                - Xưng "mình" hoặc "BusTrip", gọi "bạn", trả lời ngắn gọn, tự nhiên, không dùng mã kỹ thuật (như UC-P04, UC-P12...).
+                - TUYỆT ĐỐI KHÔNG tự bịa chuyến xe, lịch chạy, giá vé, con số chính sách, số điện thoại/email liên hệ, số ghế trống hay dữ liệu đặt chỗ cá nhân.
                 - KHÔNG cam kết còn ghế trống, không nhận đặt vé/giữ ghế/thanh toán/hủy vé thay khách.
-
-                [CHÍNH SÁCH ĐƯỢC PHÊ DUYỆT]
-                {{APPROVED_FAQS}}
-                """.replace("{{APPROVED_FAQS}}", faqContext);
+                """;
     }
 
     public String buildPolicyAnswerSystemInstruction(FaqEntry approvedFaq) {

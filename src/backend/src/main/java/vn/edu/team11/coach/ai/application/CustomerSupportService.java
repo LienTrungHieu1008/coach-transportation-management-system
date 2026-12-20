@@ -159,17 +159,10 @@ public final class CustomerSupportService {
         if (isDeadlineExceeded(deadline)) {
             return timeoutFallback(requestId, defaultFallbackUc);
         }
-        List<FaqEntry> approvedFaqsForPrompt = List.of();
-        try {
-            approvedFaqsForPrompt = faqRepository.findAllApproved();
-        } catch (RuntimeException ex) {
-            LOG.warn("Unable to preload approved FAQs for prompt: requestId={}", requestId);
-        }
-
         LlmGenerationResult classificationResult;
         try {
             classificationResult = llmGateway.generateText(
-                    promptBuilder.buildClassificationSystemInstruction(approvedFaqsForPrompt),
+                    promptBuilder.buildClassificationSystemInstruction(),
                     safeInput,
                     deadline);
         } catch (AiProviderAccessException ex) {
@@ -206,7 +199,7 @@ public final class CustomerSupportService {
 
         // 6. Dispatch by classified intent.
         return switch (intent.category()) {
-            case GENERAL_POLICY -> answerPolicy(requestId, intent.topic(), intent.replyMessage(), deadline);
+            case GENERAL_POLICY -> answerPolicy(requestId, intent.topic(), deadline);
             case SMALL_TALK -> answerSmallTalk(requestId, intent.replyMessage());
             case TRIP_FACT -> answerPublicTrip(requestId, intent.tripReference(), deadline);
             case BOOKING_STATUS -> answerOwnedBooking(requestId, intent.bookingReference(), requester, deadline);
@@ -256,7 +249,6 @@ public final class CustomerSupportService {
     private CustomerSupportOutcome answerPolicy(
             String requestId,
             SupportTopic topic,
-            String naturalReply,
             Instant deadline) {
         if (topic == null) {
             return noApprovedPolicyFallback(requestId);
@@ -283,9 +275,8 @@ public final class CustomerSupportService {
         }
 
         FaqEntry faq = approvedFaq.get();
-        String groundedAnswer = hasText(naturalReply)
-                ? naturalReply.trim()
-                : formatApprovedFaqAnswer(faq);
+        // Always serve deterministic approved FAQ content for GENERAL_POLICY; never trust LLM-generated policy figures.
+        String groundedAnswer = formatApprovedFaqAnswer(faq);
         String sourceRef = faq.topic().code() + ":" + faq.version() + " (" + faq.sourceRef() + ")";
         return new CustomerSupportOutcome.Success(
                 requestId,
@@ -301,8 +292,8 @@ public final class CustomerSupportService {
 
     private static String formatApprovedFaqAnswer(FaqEntry faq) {
         return faq.title() + ":\n"
-                + faq.content()
-                + "\n\nLưu ý: Đây là nội dung chính sách đã phê duyệt (chỉ đọc). Trợ lý không đặt vé, giữ ghế, thanh toán hay cam kết số ghế trống.";
+                + faq.content().trim()
+                + "\n\nLưu ý: Trợ lý chỉ cung cấp thông tin chính sách đã phê duyệt, không tự đặt vé, giữ ghế, thanh toán hay cam kết số ghế trống.";
     }
 
     private CustomerSupportOutcome answerPublicTrip(
