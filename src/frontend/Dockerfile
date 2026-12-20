@@ -4,7 +4,6 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 RUN npm run lint && npm run typecheck && npm test
-ARG VITE_TOURISM_DEMO=false
 RUN npm run build
 
 FROM nginx:stable-alpine
