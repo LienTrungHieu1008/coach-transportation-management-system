@@ -62,8 +62,8 @@ describe('Staff upcoming departures page', () => {
     fireEvent.change(screen.getByLabelText('Trạng thái chuyến'), { target: { value: 'Scheduled' } })
     fireEvent.click(screen.getByRole('button', { name: 'Áp dụng bộ lọc' }))
     await screen.findAllByRole('article')
-    expect(screen.queryByText('Đã chọn chuyến')).toBeNull()
-    expect(screen.getAllByRole('article').every(row => row.getAttribute('data-selected') === 'false')).toBe(true)
+    expect(screen.getByText('Đã chọn chuyến')).toBeTruthy()
+    expect(screen.getAllByRole('article')[0].getAttribute('data-selected')).toBe('true')
   })
 
   it('validates seven inclusive dates and requests a selected route UUID with status', async () => {
@@ -86,6 +86,23 @@ describe('Staff upcoming departures page', () => {
     const url = String(fetcher.mock.calls.at(-1)?.[0])
     expect(url).toContain('routeId=44444444-4444-4444-8444-444444444444')
     expect(url).toContain('status=Cancelled')
+  })
+
+  it('clears the S01 selection when a newly applied status filter excludes the trip', async () => {
+    fetcher.mockImplementation((url: string) => {
+      const filters = requested(url)
+      const items = !filters.status || filters.status === base.status ? [base] : []
+      return Promise.resolve(json({ ...payload(items), filters }))
+    })
+    render(<UpcomingDeparturesPage onOpenCheckIn={vi.fn()} onOpenTripStatus={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Chọn chuyến' }))
+    expect(screen.getByText('Đã chọn chuyến')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Trạng thái chuyến'), { target: { value: 'Departed' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng bộ lọc' }))
+    await screen.findByText('Không có chuyến phù hợp')
+    expect(screen.queryByText('Đã chọn chuyến')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Soát vé' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Cập nhật trạng thái' })).toBeNull()
   })
 
   it('searches by name and code, switches routes after filtering, and clears the old UUID on edit', async () => {
@@ -179,3 +196,25 @@ describe('Staff upcoming departures page', () => {
     expect(within(screen.getByLabelText('Chọn tuyến')).getAllByRole('option')).toHaveLength(1)
   })
 })
+
+ it('finds trips by code, accented or unaccented route, route code and plate; clears hidden selection', async () => {
+  const second = { ...base, tripId: secondId, tripCode: 'REAL-002', firstStopDepartureTime: '2026-11-20T03:00:00Z', vehicle: { ...base.vehicle, licensePlate: '29B-999.99' } }
+  fetcher.mockImplementation((url: string) => Promise.resolve(json({ ...payload([second, base]), filters: requested(url) })))
+  const open = vi.fn()
+  render(<UpcomingDeparturesPage onOpenCheckIn={open} />)
+  const rows = await screen.findAllByRole('article')
+  expect(rows[0].textContent).toContain('09:00')
+  const search = screen.getByLabelText('Tìm chuyến')
+  for (const query of ['Đà Lạt', 'da lat', 'DEMO-ABC']) {
+    fireEvent.change(search, { target: { value: query } })
+    expect(screen.getAllByRole('article')).toHaveLength(2)
+  }
+  fireEvent.click(within(rows[0]).getByRole('button', { name: 'Chọn chuyến' }))
+  fireEvent.change(search, { target: { value: 'REAL-002' } })
+  expect(screen.queryByText('Đã chọn chuyến')).toBeNull()
+  expect(screen.getAllByRole('article')).toHaveLength(1)
+  fireEvent.change(search, { target: { value: '29b-999.99' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Chọn chuyến' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Soát vé' }))
+  expect(open).toHaveBeenCalledWith(second)
+ })

@@ -98,7 +98,7 @@ describe('public journey connected to API', () => {
     await screen.findByText('403')
     expect(fetcher.mock.calls.some(c => String(c[0]).includes('/api/v1/admin/routes'))).toBe(false)
   })
-  it('keeps Staff in S01 when choosing and opens S04 for the last selected trip', async () => {
+  it.each(['Cập nhật trạng thái', 'Soát vé'])('keeps Staff in S01 and opens %s for the last selected trip', async action => {
     const base = fetcher.getMockImplementation()!
     const departure = {
       tripId: details.tripId,
@@ -138,11 +138,17 @@ describe('public journey connected to API', () => {
     fireEvent.click(second)
     expect(second.getAttribute('aria-pressed')).toBe('true')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cập nhật trạng thái' }))
+    fireEvent.click(within(screen.getByRole('region', { name: 'Chuyến sắp khởi hành' })).getByRole('button', { name: action }))
+    if (action === 'Soát vé') {
+      expect(window.location.hash).toBe('#staff-checkin')
+      expect(await screen.findByText('Đã chọn chuyến')).toBeTruthy()
+      expect(screen.getByRole('status').textContent).toContain('DEMO-002')
+      return
+    }
     expect(window.location.hash).toBe('#staff-trip-status')
-    expect(screen.getByLabelText<HTMLInputElement>('Trip ID (UUID)').value).toBe(details.tripId)
+    expect(fetcher.mock.calls.some(([url]) => url === `/api/v1/trips/${details.tripId}`)).toBe(true)
     await screen.findByRole('button', { name: 'Khởi hành' })
-    expect(screen.getByRole('heading', { name: details.route!.name })).toBeTruthy()
+    expect(screen.getAllByRole('heading', { name: details.route!.name }).length).toBeGreaterThan(0)
   })
 
   it('blocks a Passenger from opening S01 directly', async () => {

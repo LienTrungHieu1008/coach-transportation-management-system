@@ -1,3 +1,5 @@
+import { UpcomingDeparturesPage } from '../upcomingDepartures/UpcomingDeparturesPage'
+import type { UpcomingItem } from '../upcomingDepartures/upcomingDeparturesApi'
 import { useState } from 'react'
 import { JourneyIcon } from '../../journey/JourneyIcon'
 import { useSession } from '../../../shared/session/sessionContext'
@@ -10,6 +12,8 @@ type Tab = 'lookup' | 'checkin'
 export type StaffCheckInPageProps = {
   /** Trip chosen in S01 "Chuyến sắp khởi hành"; opens the check-in tab for that Trip. */
   initialTripId?: string | null
+  initialTrip?: UpcomingItem
+  directCheckIn?: boolean
   onAccessLost?: (status: 401 | 403) => void
 }
 
@@ -18,16 +22,19 @@ export type StaffCheckInPageProps = {
  * All lookup data lives in this component's state, so it is cleared when Staff leaves the screen or the
  * session ends and the route guard unmounts it (BR-S02-03).
  */
-export function StaffCheckInPage({ initialTripId = null, onAccessLost }: StaffCheckInPageProps) {
+export function StaffCheckInPage({ initialTripId = null, initialTrip, directCheckIn = false, onAccessLost }: StaffCheckInPageProps) {
   const session = useSession()
   // The route also admits ADMINISTRATOR, but S02/S03 APIs accept only ROLE_STAFF (contract 3.1/3.4).
   const isStaff = session.hasRole('STAFF')
-  const [tab, setTab] = useState<Tab>(initialTripId ? 'checkin' : 'lookup')
+  const [tab, setTab] = useState<Tab>(initialTripId || directCheckIn ? 'checkin' : 'lookup')
+  const [pickerRevision, setPickerRevision] = useState(0)
+  const [lookupRevision, setLookupRevision] = useState(0)
   const [handoff, setHandoff] = useState<CheckInHandoff | null>(
     initialTripId ? { tripId: initialTripId, nonce: 0 } : null)
 
   function checkInFromLookup(tripId: string, ticketCode: string) {
     setHandoff(previous => ({ tripId, ticketCode, nonce: (previous?.nonce ?? 0) + 1 }))
+    setPickerRevision(value => value + 1)
     setTab('checkin')
   }
 
@@ -69,10 +76,11 @@ export function StaffCheckInPage({ initialTripId = null, onAccessLost }: StaffCh
 
     {/* Both panels stay mounted so switching tabs keeps the current review; hidden panels are inert. */}
     <div role="tabpanel" id="staff-ci-panel-lookup" aria-labelledby="staff-ci-tab-lookup" hidden={tab !== 'lookup'}>
-      <StaffLookupPanel onCheckInTicket={checkInFromLookup} onAccessLost={onAccessLost} />
+      <StaffLookupPanel key={lookupRevision} onCheckInTicket={checkInFromLookup} onAccessLost={onAccessLost} />
     </div>
     <div role="tabpanel" id="staff-ci-panel-checkin" aria-labelledby="staff-ci-tab-checkin" hidden={tab !== 'checkin'}>
-      <StaffCheckInPanel key={handoff?.nonce ?? 'none'} handoff={handoff} onAccessLost={onAccessLost} />
+      <UpcomingDeparturesPage key={`picker-${pickerRevision}`} picker initialTrip={pickerRevision ? undefined : initialTrip} initialTripId={handoff?.tripId} onAccessLost={onAccessLost} onClearTrip={() => { setHandoff(null); setLookupRevision(value => value + 1) }} onPickTrip={trip => { setHandoff(previous => ({ tripId: trip.tripId, nonce: (previous?.nonce ?? 0) + 1 })); setLookupRevision(value => value + 1) }} />
+      <StaffCheckInPanel key={`checkin-${handoff?.nonce ?? 'none'}`} handoff={handoff} onAccessLost={onAccessLost} />
     </div>
     </>}
   </section>

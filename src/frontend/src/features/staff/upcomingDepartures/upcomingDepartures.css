@@ -218,3 +218,13 @@
   .staff-departures-status-filter, .staff-departures-filters button[type='submit'] { grid-column: 1 / -1; }
   .staff-departures-filters button[type='submit'], .staff-departures button.staff-departures-select { justify-self: stretch; }
 }
+
+.staff-departures-trip-search { display: grid; gap: 6px; margin-top: 16px; max-width: 520px; }
+.staff-departures-trip-search label { font-weight: 650; }
+.staff-departures-trip-search input { border: 1px solid var(--color-muted-ink); border-radius: 8px; padding: 10px 12px; background: var(--color-surface); width: 100%; }
+.staff-departures-trip-route h2, .staff-departures-trip-vehicle strong { font-size: 1.05rem; }
+.staff-departures-selection { flex-wrap: wrap; }
+.staff-departures-heading h2 { font-size: 1.25rem; margin: 0; }
+.staff-departures button:focus-visible, .staff-departures input:focus-visible, .staff-departures select:focus-visible { outline: 3px solid var(--color-navy-mid); outline-offset: 2px; }
+
+.staff-departures-picker { padding: 12px 0 24px; max-width: none; }

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { JourneyIcon } from '../../journey/JourneyIcon'
 import { isAbortError } from '../../../shared/api/httpClient'
-import { getUpcomingDepartures, vietnamToday, type UpcomingItem } from '../upcomingDepartures/upcomingDeparturesApi'
 import {
   checkEligibility, confirmCheckIn, getBookingTickets, validateCode, validateTripId,
   type BookingTickets, type CheckInResult, type Eligibility,
@@ -27,14 +26,6 @@ type Stage =
  */
 export type CheckInHandoff = { tripId: string; ticketCode?: string; nonce: number }
 
-const MANUAL = '__manual__'
-
-function addDays(isoDate: string, days: number): string {
-  const [year, month, day] = isoDate.split('-').map(Number)
-  const date = new Date(Date.UTC(year, month - 1, day + days))
-  return date.toISOString().slice(0, 10)
-}
-
 export type StaffCheckInPanelProps = {
   handoff: CheckInHandoff | null
   onAccessLost?: (status: 401 | 403) => void
@@ -44,43 +35,22 @@ export type StaffCheckInPanelProps = {
 export function StaffCheckInPanel({ handoff, onAccessLost }: StaffCheckInPanelProps) {
   const handoffTrip = handoff?.tripId.toLowerCase() ?? null
   const handoffTicket = handoff?.ticketCode ?? null
-  const [trips, setTrips] = useState<UpcomingItem[]>([])
-  const [tripChoice, setTripChoice] = useState<string>(handoffTrip ? MANUAL : '')
-  const [manualTrip, setManualTrip] = useState(handoffTrip ?? '')
   const [codeKind, setCodeKind] = useState<CodeKind>('ticketCode')
   const [code, setCode] = useState(handoffTicket ?? '')
   const [errors, setErrors] = useState<{ trip?: string; code?: string }>({})
   const [stage, setStage] = useState<Stage>(handoffTicket
     ? { kind: 'busy', message: 'Đang kiểm tra điều kiện check-in của vé…' } : { kind: 'idle' })
-  const [activeTrip, setActiveTrip] = useState<string | null>(handoffTicket ? handoffTrip : null)
   const request = useRef<AbortController | null>(null)
-  const manualRef = useRef(manualTrip)
-  useEffect(() => { manualRef.current = manualTrip }, [manualTrip])
   const reviewHeading = useRef<HTMLHeadingElement>(null)
   const accessLost = useRef(onAccessLost)
   useEffect(() => { accessLost.current = onAccessLost }, [onAccessLost])
-
-  // Trips leaving today or tomorrow (Vietnam time) from S01, so Staff can pick instead of typing a UUID.
-  useEffect(() => {
-    const controller = new AbortController()
-    const today = vietnamToday()
-    getUpcomingDepartures({ fromDate: today, toDate: addDays(today, 1), routeId: null, status: null }, controller.signal)
-      .then(data => {
-        setTrips(data.items)
-        // Show a typed or handed-over Trip as the matching list entry once the list arrives.
-        const typed = manualRef.current.trim().toLowerCase()
-        setTripChoice(choice => choice === MANUAL && data.items.some(trip => trip.tripId === typed) ? typed : choice)
-      })
-      .catch(() => { /* Manual Trip ID stays available. */ })
-    return () => controller.abort()
-  }, [])
 
   useEffect(() => () => request.current?.abort(), [])
   useEffect(() => {
     if (stage.kind === 'review' || stage.kind === 'done') reviewHeading.current?.focus()
   }, [stage.kind])
 
-  const selectedTrip = tripChoice && tripChoice !== MANUAL ? tripChoice : manualTrip.trim().toLowerCase()
+  const selectedTrip = handoffTrip ?? ''
 
   function begin(): AbortController {
     request.current?.abort()
@@ -97,7 +67,6 @@ export function StaffCheckInPanel({ handoff, onAccessLost }: StaffCheckInPanelPr
 
   async function review(tripId: string, ticketCode: string) {
     const controller = begin()
-    setActiveTrip(tripId)
     setStage({ kind: 'busy', message: 'Đang kiểm tra điều kiện check-in của vé…' })
     try {
       const facts = await checkEligibility(tripId, ticketCode, controller.signal)
@@ -109,7 +78,6 @@ export function StaffCheckInPanel({ handoff, onAccessLost }: StaffCheckInPanelPr
 
   async function listTickets(tripId: string, reference: string) {
     const controller = begin()
-    setActiveTrip(tripId)
     setStage({ kind: 'busy', message: 'Đang tải danh sách vé của Booking…' })
     try {
       const data = await getBookingTickets(tripId, reference, controller.signal)
@@ -137,7 +105,10 @@ export function StaffCheckInPanel({ handoff, onAccessLost }: StaffCheckInPanelPr
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const next = { trip: validateTripId(selectedTrip) ?? undefined, code: validateCode(code) ?? undefined }
+    const next = {
+      trip: validateTripId(selectedTrip) ? 'Chọn chuyến trước khi kiểm tra vé' : undefined,
+      code: validateCode(code) ?? undefined,
+    }
     setErrors(next)
     if (next.trip || next.code) return
     if (codeKind === 'bookingReference') void listTickets(selectedTrip, code)
@@ -169,35 +140,16 @@ export function StaffCheckInPanel({ handoff, onAccessLost }: StaffCheckInPanelPr
   }
 
   const busy = stage.kind === 'busy' || stage.kind === 'saving'
-  const tripLabel = (trip: UpcomingItem) =>
-    `${formatDateTime(trip.firstStopDepartureTime)}, ${trip.route.routeName} (${tripLabels[trip.status].text})`
   const kinds: [CodeKind, string][] = [['ticketCode', 'Mã vé'], ['bookingReference', 'Mã đặt chỗ (chọn từng vé)']]
 
   return <div className="staff-ci-desk">
     <div className="staff-ci-desk-main">
       <form className="panel staff-ci-form" onSubmit={submit} noValidate aria-labelledby="s03-form-title">
         <h2 id="s03-form-title" className="staff-ci-form-title">Soát vé theo chuyến</h2>
-        <div className="field staff-ci-field">
-          <label htmlFor="s03-trip"><span className="staff-ci-step" aria-hidden="true">1</span>Chuyến đang đón khách</label>
-          <div className="select-wrap">
-            <select id="s03-trip" value={tripChoice} aria-invalid={errors.trip && tripChoice !== MANUAL ? true : undefined}
-              onChange={event => { setTripChoice(event.target.value); setStage({ kind: 'idle' }) }}>
-              <option value="" disabled>{trips.length ? 'Chọn chuyến hôm nay hoặc ngày mai' : 'Chưa có chuyến gợi ý, nhập mã chuyến'}</option>
-              {trips.map(trip => <option key={trip.tripId} value={trip.tripId}>{tripLabel(trip)}</option>)}
-              <option value={MANUAL}>Nhập mã chuyến (UUID)…</option>
-            </select>
-          </div>
-          {(tripChoice === MANUAL || (!trips.length && tripChoice === '')) && <>
-            <label htmlFor="s03-trip-id" className="staff-ci-sublabel">Mã chuyến (UUID)</label>
-            <input id="s03-trip-id" type="text" autoComplete="off" spellCheck={false} value={manualTrip}
-              className="staff-ci-code-input" placeholder="21000000-0000-4000-8000-000000000501"
-              aria-invalid={errors.trip ? true : undefined} aria-describedby={errors.trip ? 's03-trip-error' : undefined}
-              onChange={event => { setManualTrip(event.target.value); setTripChoice(MANUAL); setStage({ kind: 'idle' }) }} />
-          </>}
-          {errors.trip && <p id="s03-trip-error" className="field-error" role="alert">{errors.trip}</p>}
-        </div>
+        {errors.trip ? <p id="s03-trip-error" className="field-error" role="alert">{errors.trip}</p>
+          : !selectedTrip && <p>Chọn chuyến trước khi kiểm tra vé</p>}
         <fieldset className="staff-ci-kinds">
-          <legend><span className="staff-ci-step" aria-hidden="true">2</span>Hành khách đưa</legend>
+          <legend><span className="staff-ci-step" aria-hidden="true">1</span>Hành khách đưa</legend>
           <div className="staff-ci-segment">
             {kinds.map(([id, label]) =>
               <label key={id} className="staff-ci-kind" data-active={codeKind === id}>
@@ -281,7 +233,7 @@ export function StaffCheckInPanel({ handoff, onAccessLost }: StaffCheckInPanelPr
           </button>
         </div>
       </>}
-      {activeTrip && stage.kind !== 'idle' && <p className="staff-ci-pass-trip">Chuyến đang soát <span className="inline-code">{activeTrip}</span></p>}
+
     </aside>
   </div>
 }

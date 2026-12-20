@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ApiClientError, apiRequest } from '../../shared/api/httpClient'
 import { JourneyApiError, journeyApi } from '../../shared/api/journey'
 import type { TripDetails } from '../../shared/api/journeyTypes'
-import { uuid } from '../../shared/api/journeyValidation'
-import { JourneyIcon } from '../journey/JourneyIcon'
+import { UpcomingDeparturesPage } from './upcomingDepartures/UpcomingDeparturesPage'
+import type { UpcomingItem } from './upcomingDepartures/upcomingDeparturesApi'
 import './staffTripStatus.css'
 
 const labels: Record<TripDetails['status'], string> = {
@@ -17,16 +17,28 @@ const departureFormat = new Intl.DateTimeFormat('vi-VN', {
   timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23',
 })
 
-type StaffTripStatusPageProps = { initialTripId?: string; onBrowseTrips?: () => void }
+type StaffTripStatusPageProps = { initialTrip?: UpcomingItem; onBrowseTrips?: () => void }
 
-export function StaffTripStatusPage({ initialTripId, onBrowseTrips }: StaffTripStatusPageProps) {
-  const [tripId, setTripId] = useState(initialTripId ?? '')
+export function StaffTripStatusPage({ initialTrip, onBrowseTrips }: StaffTripStatusPageProps) {
+  const [selection, setSelection] = useState(initialTrip)
+  const [revision, setRevision] = useState(0)
+  const [refreshVersion, setRefreshVersion] = useState(0)
+  return <section className="page-section wrap trip-status-page">
+    <header className="trip-status-header"><div><h1>Trạng thái chuyến</h1><p>Xem thông tin chuyến trước khi xác nhận khởi hành, hoàn thành hoặc hủy.</p></div>
+      {onBrowseTrips && <button className="outline-button" onClick={onBrowseTrips}>Danh sách chuyến</button>}</header>
+    <UpcomingDeparturesPage picker initialTrip={initialTrip} refreshVersion={refreshVersion} onClearTrip={() => setSelection(undefined)} onPickTrip={trip => { setSelection(trip); setRevision(value => value + 1) }} />
+    {selection && <TripStatusOperations key={`${selection.tripId}-${revision}`} initialTripId={selection.tripId} onUpdated={() => setRefreshVersion(value => value + 1)} />}
+  </section>
+}
+
+function TripStatusOperations({ initialTripId, onUpdated }: { initialTripId: string; onUpdated: () => void }) {
   const [lookup, setLookup] = useState(initialTripId ? { id: initialTripId } : null)
   const [trip, setTrip] = useState<TripDetails | null>(null)
   const [cancellationReason, setCancellationReason] = useState('')
+  const mounted = useRef(true)
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   const cancellation = useRef<{ tripId: string; reason: string; operationId: string } | null>(null)
   const [updating, setUpdating] = useState(false)
-  const [invalidId, setInvalidId] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const busy = lookup !== null || updating
@@ -41,31 +53,13 @@ export function StaffTripStatusPage({ initialTripId, onBrowseTrips }: StaffTripS
     }).catch(failure => {
       if (controller.signal.aborted) return
       setError(failure instanceof JourneyApiError && failure.status === 404
-        ? 'Không tìm thấy chuyến. Hãy kiểm tra Trip ID hoặc chọn chuyến từ danh sách.'
+        ? 'Không tìm thấy chuyến. Hãy chọn chuyến từ danh sách.'
         : failure instanceof JourneyApiError ? failure.message : 'Không thể tải chuyến. Hãy thử lại.')
     }).finally(() => {
       if (!controller.signal.aborted) setLookup(null)
     })
     return () => controller.abort()
   }, [lookup])
-
-  function load(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (busy) return
-    const id = tripId.trim().toLowerCase()
-    setTrip(null)
-    setCancellationReason('')
-    setNotice('')
-    if (!uuid(id)) {
-      setInvalidId(true)
-      setError('Nhập Trip ID gồm 36 ký tự như ví dụ bên dưới.')
-      return
-    }
-    setInvalidId(false)
-    setError('')
-    setTripId(id)
-    setLookup({ id })
-  }
 
   async function advance(reviewedTrip: TripDetails, next: 'Departed' | 'Completed' | 'Cancelled') {
     const reason = cancellationReason.trim()
@@ -92,14 +86,16 @@ export function StaffTripStatusPage({ initialTripId, onBrowseTrips }: StaffTripS
             'status' in value && value.status === next,
         },
       )
+      if (!mounted.current) return
       setTrip({ ...reviewedTrip, status: updated.status })
+      onUpdated()
       setNotice(next === 'Cancelled'
         ? 'Đã hủy chuyến. Hệ thống ghi nhận yêu cầu hoàn 100% tiền vé cho các đặt chỗ đủ điều kiện.'
         : 'Đã cập nhật trạng thái chuyến.')
     } catch (failure) {
       if (failure instanceof ApiClientError && failure.body?.code === 'STATUS_CHANGED') {
         setTrip(null)
-        setError('Trạng thái chuyến đã thay đổi. Bấm Xem chuyến để tải lại trước khi thao tác.')
+        setError('Trạng thái chuyến đã thay đổi. Chọn lại chuyến để tải lại trước khi thao tác.')
       } else {
         setError(failure instanceof Error ? failure.message : 'Không thể cập nhật chuyến.')
       }
@@ -108,50 +104,9 @@ export function StaffTripStatusPage({ initialTripId, onBrowseTrips }: StaffTripS
     }
   }
 
-  const lookupForm = (
-    <div className="trip-status-lookup">
-      <h2>Tra cứu bằng Trip ID</h2>
-      <p id="staff-trip-id-hint">Sao chép mục <strong>Trip ID</strong> trên thẻ chuyến trong Chuyến sắp khởi hành.</p>
-      <form className="trip-status-lookup-form" onSubmit={load} noValidate>
-        <div className="field">
-          <label htmlFor="staff-trip-id">Trip ID (UUID)</label>
-          <input id="staff-trip-id" required value={tripId} disabled={busy}
-            autoComplete="off" autoCapitalize="none" spellCheck={false}
-            aria-invalid={invalidId || undefined}
-            aria-describedby={`staff-trip-id-hint staff-trip-id-example${invalidId ? ' staff-trip-error' : ''}`}
-            onChange={event => {
-              setTripId(event.target.value)
-              setTrip(null)
-              setInvalidId(false)
-              setError('')
-              setNotice('')
-            }} />
-        </div>
-        <button type="submit" className="outline-button" disabled={busy}>
-          <JourneyIcon name="search" /> Xem chuyến
-        </button>
-      </form>
-      {invalidId && <p id="staff-trip-error" className="field-error" role="alert">{error}</p>}
-      <p id="staff-trip-id-example" className="trip-status-example">Ví dụ <code>123e4567-e89b-12d3-a456-426614174000</code></p>
-    </div>
-  )
-
-  return (
-    <section className="page-section wrap trip-status-page" aria-labelledby="trip-status-title">
-      <header className="trip-status-header">
-        <div>
-          <h1 id="trip-status-title">Trạng thái chuyến</h1>
-          <p>Xem thông tin chuyến trước khi xác nhận khởi hành, hoàn thành hoặc hủy.</p>
-        </div>
-        {onBrowseTrips && (
-          <button type="button" className="primary-button" onClick={onBrowseTrips} disabled={busy}>
-            <JourneyIcon name="calendar" /> Chọn chuyến từ danh sách
-          </button>
-        )}
-      </header>
-
+  return (<div>
       {busy && <p className="trip-status-feedback" role="status">{updating ? 'Đang cập nhật trạng thái…' : 'Đang tải chuyến…'}</p>}
-      {error && !invalidId && <p className="trip-status-feedback trip-status-error" role="alert">{error}</p>}
+      {error && <p className="trip-status-feedback trip-status-error" role="alert">{error}</p>}
       {notice && <p className="trip-status-feedback trip-status-success" role="status">{notice}</p>}
 
       {trip && (
@@ -203,7 +158,6 @@ export function StaffTripStatusPage({ initialTripId, onBrowseTrips }: StaffTripS
           </div>
         </article>
       )}
-      {lookupForm}
-    </section>
+    </div>
   )
 }
