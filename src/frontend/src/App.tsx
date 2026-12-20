@@ -328,7 +328,7 @@ function AppShell() {
                 className={`sk-nav-link ${isJourneyActive ? 'nav-active' : ''}`}
                 onClick={() => navigateJourney('home')}
               >
-                Tìm chuyến
+                Trang chủ
               </button>
               {session.hasRole('PASSENGER') && (
                 <button

@@ -464,7 +464,7 @@ describe('public journey connected to API', () => {
     render(<App />)
     await waitFor(() => expect(resolveDepartures).toBeDefined())
 
-    fireEvent.click(screen.getByRole('button', { name: 'Tìm chuyến' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Trang chủ' }))
     expect(window.location.hash).toBe('#home')
     resolveDepartures?.(response({ code: 'UNAUTHENTICATED', message: 'Expired', fieldErrors: [] }, 401))
     await waitFor(() => expect(window.location.hash).toBe('#home'))
