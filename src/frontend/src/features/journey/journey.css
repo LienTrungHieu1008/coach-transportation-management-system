@@ -24,7 +24,7 @@
 }
 
 .main-inner {
-  padding-top: calc(var(--nav-offset) + 20px);
+  padding-top: 20px;
   background: linear-gradient(180deg, #dce9f7 0%, #eaf2fa 55%, #e3eef9 100%);
 }
 
@@ -284,15 +284,17 @@
 .site-header {
   --site-ink: #101010;
   --site-soft: #f1f8ce;
-  position: fixed;
-  inset: 0 0 auto;
+  position: relative;
   z-index: 50;
   color: var(--site-ink);
   background: var(--color-volt);
   border-bottom: 1px solid rgb(0 0 0 / 12%);
 }
-.site-header.is-scrolled { box-shadow: 0 4px 18px rgb(0 0 0 / 11%); }
-.site-bar, .site-actions, .site-links, .site-brand, .site-header button, #quick-search {
+.site-header[data-surface="light"] {
+  --site-ink: var(--color-navy);
+  background: var(--color-surface);
+}
+.site-bar, .site-actions, .site-links, .site-brand, .site-header button {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -335,13 +337,8 @@
 .site-actions { gap: 12px; font-size: 14px; }
 .site-actions button { border-radius: 24px; }
 .site-actions button:hover { background: var(--color-volt-hover); }
-.site-login, #quick-search { background: white; padding-inline: 18px; border-radius: 32px; }
+.site-login { background: white; padding-inline: 18px; border-radius: 32px; }
 .site-header .site-login { border: 1.5px solid var(--site-ink); }
-#quick-search { width: 202px; min-height: 44px; }
-#quick-search input { width: 100%; min-width: 0; background: transparent; color: inherit; }
-#quick-search input::placeholder { color: #485045; }
-#quick-search:focus-within { outline: 2px solid; }
-#quick-search input:focus-visible { outline: none; }
 .site-account span {
   display: grid;
   place-items: center;
@@ -351,9 +348,9 @@
   background: var(--site-ink);
   color: var(--color-volt);
 }
-.site-account b { max-width: 136px; overflow: hidden; text-overflow: ellipsis; }
-.site-actions :is(.site-menu-toggle,.site-search-toggle) { display: none; }
-#account-panel, .site-header[data-menu=navigation] .site-links, .site-header[data-menu=search] #quick-search {
+.site-account b { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.site-actions .site-menu-toggle { display: none; }
+#account-panel, .site-header[data-menu=navigation] .site-links {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
@@ -366,8 +363,6 @@
   overflow: auto;
 }
 #account-panel { width: min(100%,290px); overflow-wrap: anywhere; }
-#account-panel strong, #account-panel small { display: block; padding-inline: 10px; }
-#account-panel small { margin: 4px 0 10px; padding-bottom: 12px; border-bottom: 1px solid var(--color-border); }
 #account-panel button, .site-header[data-menu=navigation] .site-links button {
   width: 100%;
   justify-content: start;
@@ -377,14 +372,8 @@
 #account-panel button:hover, .site-header[data-menu=navigation] .site-links button:is(:hover,[aria-current]) { background: var(--site-soft); }
 .site-header[data-menu=navigation] .site-links { display: flex; flex-direction: column; gap: 4px; width: min(100%,340px); }
 .site-header[data-menu=navigation] .site-links button::after { display: none; }
-.site-header[data-menu=search] #quick-search { display: flex; width: min(100%,380px); }
 .site-header:is([data-role=STAFF],[data-role=ADMINISTRATOR]) .site-links { font-size: 14px; gap: 14px; }
-.site-header:is([data-role=STAFF],[data-role=ADMINISTRATOR]) :is(.site-account b,#quick-search) { display: none; }
-.site-header:is([data-role=STAFF],[data-role=ADMINISTRATOR]) .site-search-toggle { display: flex; }
-.site-header[data-menu=search] .site-actions #quick-search { display: flex; }
 @media (max-width: 1199px) {
-  .site-account b, #quick-search { display: none; }
-  .site-actions .site-search-toggle { display: flex; }
   .site-header:is([data-role=STAFF],[data-role=ADMINISTRATOR]) .site-menu-toggle { display: flex; }
   .site-header:is([data-role=STAFF],[data-role=ADMINISTRATOR]):not([data-menu=navigation]) .site-links { display: none; }
 }
@@ -397,12 +386,14 @@
   .site-brand { font-size: 22px; gap: 6px; }
   .site-brand svg { width: 34px; height: 34px; padding: 5px; }
   .site-account svg { display: none; }
+  .site-account b { max-width: clamp(84px, 23vw, 145px); font-size: 12px; }
+  .site-account span { width: 32px; height: 32px; }
   .site-header .site-login { padding-inline: 10px; font-size: 13px; }
   .site-header[data-menu=navigation] .site-links { width: calc(100% + 2 * var(--wrap-gutter)); right: calc(-1 * var(--wrap-gutter)); top: 100%; border-radius: 0 0 18px 18px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .site-links button::after { transition: transform .18s ease; }
-  .site-header, .site-header button { transition: background-color .18s, box-shadow .18s; }
+  .site-header button { transition: background-color .18s; }
 }
 
 /* ---------------------------------------------------------------- 1. SKILENS HERO + TOP TRIP SEARCH BAR */
@@ -411,7 +402,7 @@
   min-height: 100svh;
   display: flex;
   align-items: stretch;
-  padding: calc(var(--nav-offset) + 18px) 0 68px;
+  padding: 18px 0 68px;
   background-color: var(--color-ink);
   color: #ffffff;
   overflow: hidden;
@@ -3247,7 +3238,7 @@
 .fare-panel,
 .seat-summary {
   position: sticky;
-  top: calc(var(--nav-offset) + 20px);
+  top: 20px;
   border-top: 4px solid var(--color-ink);
 }
 
@@ -3638,7 +3629,7 @@
 @media (max-width: 960px) {
   .sk-hero {
     min-height: auto;
-    padding: calc(var(--nav-offset) + 28px) 0 56px;
+    padding: 28px 0 56px;
   }
 
   .search-fields {
@@ -3742,7 +3733,7 @@
   }
 
   .sk-hero {
-    padding: calc(var(--nav-offset) + 20px) 0 44px;
+    padding: 20px 0 44px;
   }
 
   .search-card {
@@ -4129,7 +4120,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: calc(var(--nav-offset) + 8px) auto 0;
+  margin: 8px auto 0;
   max-width: var(--wrap-max);
   width: min(100% - 2 * var(--wrap-gutter), var(--wrap-max));
   padding: 12px 16px;
@@ -4284,10 +4275,6 @@
   color: #713f12;
   background: #fef3c7;
   font-weight: 600;
-}
-
-.main-home:has(> .tourism-demo-banner) {
-  padding-top: calc(var(--nav-offset) + 20px);
 }
 
 .main-home > .tourism-demo-banner + .sk-hero {

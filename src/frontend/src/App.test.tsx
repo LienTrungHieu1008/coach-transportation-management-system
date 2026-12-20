@@ -389,7 +389,7 @@ describe('public journey connected to API', () => {
     render(<App />)
     await waitFor(() => expect(resolveStale401).toBeDefined())
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Tài khoản' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Xin chào,/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }))
     await screen.findByText(/Bạn đã đăng xuất khỏi hệ thống/)
 
@@ -631,10 +631,20 @@ describe('public journey connected to API', () => {
     expect(screen.queryByRole('button', { name: /Xem chi tiết/ })).toBeNull()
     expect(within(screen.getByLabelText('Điểm xuất phát').closest('form')!).getByRole('button', { name: /Tìm chuyến/ })).toBeTruthy()
   })
-  it('keeps header quick search, supports typing in stop fields, and traps focus in the guide modal', async () => {
+  it('hides the header sign-in entry while the sign-in form is open', async () => {
+    render(<App />)
+    const header = within(screen.getByRole('banner'))
+    fireEvent.click(await header.findByRole('button', { name: 'Đăng nhập' }))
+    await screen.findByLabelText('Email')
+    expect(header.queryByRole('button', { name: 'Đăng nhập' })).toBeNull()
+  })
+
+  it('keeps stop search in the trip form and traps focus in the guide modal', async () => {
     render(<App />)
     await waitForStops()
-    expect(screen.getByRole('searchbox', { name: 'Tìm điểm đón' })).toBeTruthy()
+    const header = within(screen.getByRole('banner'))
+    expect(header.queryByRole('searchbox')).toBeNull()
+    expect(header.queryByRole('button', { name: 'Tìm điểm đón' })).toBeNull()
     expect(screen.queryByText('Hành khách · Xem công khai')).toBeNull()
 
     const fromInput = screen.getByLabelText<HTMLInputElement>('Điểm xuất phát')

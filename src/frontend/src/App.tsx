@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AdminBookingPage } from './features/admin/AdminBookingPage'
 import { AdminRouteStopPage } from './features/admin/AdminRouteStopPage'
 import { AdminScheduleTripPage } from './features/admin/AdminScheduleTripPage'
@@ -29,7 +29,6 @@ import { RouteGuard } from './shared/navigation/RouteGuard'
 import { SessionProvider } from './shared/session/SessionProvider'
 import { useSession } from './shared/session/sessionContext'
 
-import { formatRoleLabel } from './shared/session/sessionTypes'
 
 const FOCUSABLE_SELECTOR =
   'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
@@ -41,10 +40,8 @@ function AppShell() {
   const bookingDraft = useBookingDraft()
   const [loggingOut, setLoggingOut] = useState(false)
   const [guideOpen, setGuideOpen] = useState(false)
-  const [menu, setMenu] = useState<'navigation' | 'account' | 'search' | null>(null)
+  const [menu, setMenu] = useState<'navigation' | 'account' | null>(null)
   const header = useRef<HTMLElement>(null)
-  const searchInput = useRef<HTMLInputElement>(null)
-  const [quickQuery, setQuickQuery] = useState('')
   const [staffTripSelection, setStaffTripSelection] = useState<{ tripId: string; accountId: string } | null>(null)
   // Trip picked in S01 "Chọn chuyến"; Soát vé (S03) opens on it, only for the same signed-in account.
   const [checkInTrip, setCheckInTrip] = useState<{ tripId: string; accountId: string } | null>(null)
@@ -83,7 +80,8 @@ function AppShell() {
   }
 
   useEffect(() => {
-    main.current?.focus()
+    header.current?.scrollIntoView?.({ behavior: 'instant', block: 'start' })
+    main.current?.focus({ preventScroll: true })
   }, [navigation.route, journey.page])
 
   useEffect(() => {
@@ -124,19 +122,15 @@ function AppShell() {
   }, [guideOpen])
 
   useEffect(() => {
-    const updateShadow = () => header.current?.classList.toggle('is-scrolled', window.scrollY > 0)
     const close = () => setMenu(null)
     let width = window.innerWidth
     function onResize() {
       if (width !== window.innerWidth) close()
       width = window.innerWidth
     }
-    updateShadow()
-    window.addEventListener('scroll', updateShadow, { passive: true })
     window.addEventListener('hashchange', close)
     window.addEventListener('resize', onResize)
     return () => {
-      window.removeEventListener('scroll', updateShadow)
       window.removeEventListener('hashchange', close)
       window.removeEventListener('resize', onResize)
     }
@@ -144,7 +138,6 @@ function AppShell() {
 
   useEffect(() => {
     if (!menu) return
-    if (menu === 'search') searchInput.current?.focus()
     if (menu === 'navigation') header.current?.querySelector<HTMLButtonElement>('nav button')?.focus()
     function dismiss(event: Event) {
       if (!header.current?.contains(event.target as Node)) setMenu(null)
@@ -202,18 +195,6 @@ function AppShell() {
         document.getElementById(focusId)?.focus()
       }
     })
-  }
-
-  function handleQuickOriginSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const term = quickQuery.trim().toLowerCase()
-    if (term && journey.catalogue.data?.length) {
-      const matched = journey.catalogue.data.find(s => s.name.toLowerCase().includes(term))
-      if (matched) {
-        journey.setDraftCriteria({ ...journey.draftCriteria, fromStopId: matched.id })
-      }
-    }
-    scrollToHomeSection('search-trip', 'from-stop')
   }
 
   function handleSubmitSearch() {
@@ -304,7 +285,8 @@ function AppShell() {
         Đến nội dung chính
       </a>
 
-      <header ref={header} className="site-header" data-menu={menu} data-role={session.user?.role}>
+      <header ref={header} className="site-header" data-menu={menu} data-role={session.user?.role}
+        data-surface={effectiveRoute === 'home' ? 'volt' : 'light'}>
         <div className="wrap site-bar">
           <a className="site-brand" href="#home" onClick={event => {
             event.preventDefault()
@@ -407,32 +389,16 @@ function AppShell() {
             )}
           </nav>
           <div className="site-actions">
-            <button type="button" className="site-search-toggle" aria-controls="quick-search"
-              aria-expanded={menu === 'search'} aria-label="Tìm điểm đón"
-              onClick={() => setMenu(menu === 'search' ? null : 'search')}>
-              <JourneyIcon name="search" />
-            </button>
-            <form id="quick-search" role="search" aria-label="Tìm điểm đón" onSubmit={handleQuickOriginSearch}>
-              <JourneyIcon name="search" />
-              <input ref={searchInput} type="search" value={quickQuery} placeholder="Tìm điểm đón"
-                aria-label="Tìm điểm đón" onChange={event => setQuickQuery(event.target.value)} />
-            </form>
             {session.user ? (
               <>
-                <button className="site-account" type="button" aria-label="Tài khoản"
+                <button className="site-account" type="button"
                   aria-controls="account-panel" aria-expanded={menu === 'account'}
                   onClick={() => setMenu(menu === 'account' ? null : 'account')}>
                   <span aria-hidden="true" style={{ background: avatarPreset.background, color: avatarPreset.color }}>{userProfile.avatarDataUrl ? <img src={userProfile.avatarDataUrl} alt="" style={{ width: "100%", height: "100%", borderRadius: "50%", objectFit: "cover" }} /> : userInitials}</span>
-                  <b>{userDisplayName}</b>
+                  <b>Xin chào, {userDisplayName}!</b>
                   <JourneyIcon name="chevronDown" />
                 </button>
                 {menu === 'account' && <div id="account-panel">
-                  <strong>{userDisplayName}</strong>
-                  <small>{formatRoleLabel(session.user.role)}</small>
-                  {session.hasRole('PASSENGER') && <button type="button" onClick={() => {
-                    setMenu(null)
-                    navigation.navigate('my-bookings')
-                  }}><JourneyIcon name="seat" /> Đặt chỗ của tôi</button>}
                   <button type="button" onClick={() => {
                     setMenu(null)
                     navigation.navigate('profile')
