@@ -14,6 +14,7 @@ export type AppRoute =
   | 'staff-checkin'
   | 'staff-trip-status'
   | 'admin-dashboard'
+  | 'admin-vehicles'
   | 'admin-routes'
   | 'admin-bookings'
   | 'ai-assistant'
@@ -134,6 +135,14 @@ export const APP_ROUTES: Record<AppRoute, RouteMeta> = {
     access: 'authenticated',
     allowedRoles: ['ADMINISTRATOR'],
     ownerNote: 'A04',
+  },
+  'admin-vehicles': {
+    id: 'admin-vehicles',
+    hash: '#admin-vehicles',
+    label: 'Quản lý xe',
+    access: 'authenticated',
+    allowedRoles: ['ADMINISTRATOR'],
+    ownerNote: 'A01',
   },
   'admin-routes': {
     id: 'admin-routes',
