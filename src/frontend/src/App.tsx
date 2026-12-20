@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AdminBookingPage } from './features/admin/AdminBookingPage'
 import { AdminRouteStopPage } from './features/admin/AdminRouteStopPage'
 import { AdminScheduleTripPage } from './features/admin/AdminScheduleTripPage'
+import { AdminVehiclePage } from './features/admin/AdminVehiclePage'
 import { AiAssistantHubPage } from './features/ai/AiAssistantHubPage'
 import { AiChatbotWidget } from './features/ai/AiChatbotWidget'
 import { AuthSlotPage } from './features/auth/AuthSlotPage'
@@ -396,6 +397,18 @@ function AppShell() {
               {session.hasRole('ADMINISTRATOR') && (
                 <button
                   type="button"
+                  className={`sk-nav-link ${effectiveRoute === 'admin-vehicles' ? 'nav-active' : ''}`}
+                  onClick={() => {
+                    setMenu(null)
+                    navigation.navigate('admin-vehicles')
+                  }}
+                >
+                  Quản lý xe
+                </button>
+              )}
+              {session.hasRole('ADMINISTRATOR') && (
+                <button
+                  type="button"
                   className={`sk-nav-link ${effectiveRoute === 'admin-routes' ? 'nav-active' : ''}`}
                   onClick={() => {
                     setMenu(null)
@@ -663,6 +676,11 @@ function AppShell() {
         {effectiveRoute === 'admin-bookings' && (
           <RouteGuard allowedRoles={['ADMINISTRATOR']} returnToRoute="admin-bookings">
             <AdminBookingPage />
+          </RouteGuard>
+        )}
+        {effectiveRoute === 'admin-vehicles' && (
+          <RouteGuard allowedRoles={['ADMINISTRATOR']} returnToRoute="admin-vehicles">
+            <AdminVehiclePage />
           </RouteGuard>
         )}
         {effectiveRoute === 'admin-routes' && (

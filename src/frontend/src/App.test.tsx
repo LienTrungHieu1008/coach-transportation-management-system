@@ -80,6 +80,38 @@ describe('public journey connected to API', () => {
     await waitForStops()
     expect(screen.queryByRole('heading', { name: 'Quản lý tuyến và điểm dừng' })).toBeNull()
   })
+  it.each(['anonymous', 'PASSENGER', 'STAFF'])('guards A01 for %s', async role => {
+    const base = fetcher.getMockImplementation()!
+    if (role !== 'anonymous') {
+      fetcher.mockImplementation(async (input: string) =>
+        input.includes('/api/v1/auth/session')
+          ? response({ accountId: 'account', fullName: 'User', role })
+          : base(input))
+    }
+    window.history.replaceState(null, '', '/#admin-vehicles')
+    render(<App />)
+    await screen.findByText(role === 'anonymous' ? '401' : '403')
+    expect(screen.queryByRole('region', { name: 'Quản lý xe' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Quản lý xe' })).toBeNull()
+    expect(fetcher.mock.calls.some(c => String(c[0]).includes('/api/v1/admin/vehicle'))).toBe(false)
+  })
+
+  it('opens A01 from shared Administrator navigation and loads its catalog', async () => {
+    const base = fetcher.getMockImplementation()!
+    fetcher.mockImplementation(async (input: string) => {
+      if (input.includes('/api/v1/auth/session'))
+        return response({ accountId: 'admin', fullName: 'Administrator', role: 'ADMINISTRATOR' })
+      if (input.includes('/api/v1/admin/vehicle')) return response([])
+      return base(input)
+    })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Quản lý xe' }))
+    await screen.findByRole('heading', { name: 'Danh sách xe (0)' })
+    expect(window.location.hash).toBe('#admin-vehicles')
+    expect(fetcher.mock.calls.some(c => String(c[0]).endsWith('/api/v1/admin/vehicles'))).toBe(true)
+    expect(fetcher.mock.calls.some(c => String(c[0]).endsWith('/api/v1/admin/vehicle-layout-templates'))).toBe(true)
+  })
+
   it('guards A02 for anonymous users', async () => {
     window.history.replaceState(null, '', '/#admin-routes')
     render(<App />)
