@@ -344,12 +344,14 @@ function AppShell() {
                 <JourneyIcon name="calendar" /> Chuyến sắp khởi hành
               </button>
             )}
-            {session.hasRole('STAFF', 'ADMINISTRATOR') && (
+            {session.hasRole('STAFF') && (
               <button
                 type="button"
                 aria-current={effectiveRoute === 'staff-checkin' ? 'page' : undefined}
                 onClick={() => {
                   setMenu(null)
+                  // Menu entry opens S02 lookup; a Trip is pre-selected only via S01 "Soát vé chuyến này".
+                  setCheckInTrip(null)
                   navigation.navigate('staff-checkin')
                 }}
               >
@@ -571,8 +573,10 @@ function AppShell() {
                 setStaffTripSelection({ tripId, accountId: session.user.accountId })
                 navigation.navigate('staff-trip-status')
               }}
-              onSelectTrip={tripId => {
-                if (session.user) setCheckInTrip({ tripId, accountId: session.user.accountId })
+              onOpenCheckIn={tripId => {
+                if (!session.user) return
+                setCheckInTrip({ tripId, accountId: session.user.accountId })
+                navigation.navigate('staff-checkin')
               }}
               onAccessLost={status => {
                 if (status === 403) {
@@ -583,7 +587,7 @@ function AppShell() {
           </RouteGuard>
         )}
         {effectiveRoute === 'staff-checkin' && (
-          <RouteGuard allowedRoles={['STAFF', 'ADMINISTRATOR']} returnToRoute="staff-checkin">
+          <RouteGuard allowedRoles={['STAFF']} returnToRoute="staff-checkin">
             <StaffCheckInPage
               initialTripId={checkInTripId}
               onAccessLost={status => {
