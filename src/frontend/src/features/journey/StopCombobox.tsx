@@ -105,10 +105,11 @@ export function StopCombobox({
     if (!trimmed) return stops
 
     const normalizedQuery = normalizeStopSearchText(trimmed)
-    const rawLower = trimmed.toLowerCase()
+    const compactQuery = normalizedQuery.replace(/[^a-z0-9]/g, '')
     return stops.filter(stop => {
-      if (stop.name.toLowerCase().includes(rawLower)) return true
-      return normalizeStopSearchText(stop.name).includes(normalizedQuery)
+      const normalizedName = normalizeStopSearchText(stop.name)
+      return normalizedName.includes(normalizedQuery)
+        || (compactQuery.length > 0 && normalizedName.replace(/[^a-z0-9]/g, '').includes(compactQuery))
     })
   }, [stops, activeQuery])
 

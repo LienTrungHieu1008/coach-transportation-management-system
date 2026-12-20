@@ -60,7 +60,7 @@ describe('public journey connected to API', () => {
     fireEvent.focus(destination)
     fireEvent.change(destination, { target: { value: query } })
     expect(screen.queryByRole('option', { name: stops[2].name })).toBeNull()
-    fireEvent.mouseDown(await screen.findByRole('option', { name: new RegExp(name) }))
+    fireEvent.mouseDown(await screen.findByRole('option', { name: (_accessibleName, option) => option?.textContent?.includes(name) ?? false }))
     const origin = screen.getByLabelText('Điểm xuất phát')
     fireEvent.focus(origin)
     fireEvent.mouseDown(await screen.findByRole('option', { name: /TP.HCM - Bến xe Miền Đông/ }))
@@ -631,10 +631,10 @@ describe('public journey connected to API', () => {
     expect(screen.queryByRole('button', { name: /Xem chi tiết/ })).toBeNull()
     expect(within(screen.getByLabelText('Điểm xuất phát').closest('form')!).getByRole('button', { name: /Tìm chuyến/ })).toBeTruthy()
   })
-  it('hides the removed header quick search, supports typing in stop fields, and traps focus in the guide modal', async () => {
+  it('keeps header quick search, supports typing in stop fields, and traps focus in the guide modal', async () => {
     render(<App />)
     await waitForStops()
-    expect(screen.queryByRole('searchbox', { name: 'Tìm điểm đón' })).toBeNull()
+    expect(screen.getByRole('searchbox', { name: 'Tìm điểm đón' })).toBeTruthy()
     expect(screen.queryByText('Hành khách · Xem công khai')).toBeNull()
 
     const fromInput = screen.getByLabelText<HTMLInputElement>('Điểm xuất phát')

@@ -78,14 +78,14 @@ describe('Header user greeting menu & Trang cá nhân', () => {
 
     render(<App />)
 
-    const menuTrigger = await screen.findByRole('button', { name: /Xin chào, Nguyễn Minh Anh!/ })
+    const menuTrigger = await screen.findByRole('button', { name: 'Tài khoản' })
     expect(screen.queryByText(/Nguyễn Minh Anh · Hành khách/)).toBeNull()
 
     fireEvent.click(menuTrigger)
-    expect(screen.getByRole('menuitem', { name: 'Trang cá nhân' })).toBeTruthy()
-    expect(screen.getByRole('menuitem', { name: 'Đăng xuất' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Trang cá nhân' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Đăng xuất' })).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Trang cá nhân' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Trang cá nhân' }))
     await screen.findByRole('heading', { name: 'Trang cá nhân' })
     expect(window.location.hash).toBe('#profile')
     expect(screen.queryByText('Đang hoạt động')).toBeNull()
@@ -130,7 +130,7 @@ describe('Header user greeting menu & Trang cá nhân', () => {
 
     await screen.findByText('Đã lưu thông tin trang cá nhân thành công.')
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Xin chào, Nguyễn Minh Anh Pro!/ })).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Tài khoản' }).textContent).toContain('Nguyễn Minh Anh Pro')
     })
 
     // Return to Home: Điểm xuất phát is already pre-filled and button also applies it
@@ -146,14 +146,14 @@ describe('Header user greeting menu & Trang cá nhân', () => {
     expect(fromInput.value).toBe('Demo Stop B')
 
     // Go back to profile and reset
-    fireEvent.click(screen.getByRole('button', { name: /Xin chào, Nguyễn Minh Anh Pro!/ }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Trang cá nhân' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tài khoản' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Trang cá nhân' }))
     await screen.findByRole('heading', { name: 'Trang cá nhân' })
 
     // Reset restores original session name
     fireEvent.click(screen.getByRole('button', { name: 'Khôi phục mặc định' }))
     await screen.findByText('Đã khôi phục thông tin trang cá nhân về mặc định.')
-    expect(screen.getByRole('button', { name: /Xin chào, Nguyễn Minh Anh!/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Tài khoản' }).textContent).toContain('Nguyễn Minh Anh')
     expect(screen.getByLabelText<HTMLInputElement>('Email liên hệ').value).toBe('')
 
     // Save custom name again, then logout and sign in as another user to confirm profile isolation
@@ -164,8 +164,8 @@ describe('Header user greeting menu & Trang cá nhân', () => {
     await screen.findByText('Đã lưu thông tin trang cá nhân thành công.')
 
     activeUser = passengerB
-    fireEvent.click(screen.getByRole('button', { name: /Xin chào, Tên Riêng Tài Khoản A!/ }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Đăng xuất' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tài khoản' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }))
     await screen.findByText(/Bạn đã đăng xuất khỏi hệ thống/)
 
     fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }))
@@ -173,10 +173,10 @@ describe('Header user greeting menu & Trang cá nhân', () => {
     fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'secret123' } })
     fireEvent.submit(screen.getByLabelText('Email').closest('form')!)
 
-    const staffTrigger = await screen.findByRole('button', { name: /Xin chào, Trần Quốc Bảo!/ })
+    const staffTrigger = await screen.findByRole('button', { name: 'Tài khoản' })
     expect(screen.queryByText(/Tên Riêng Tài Khoản A/)).toBeNull()
     fireEvent.click(staffTrigger)
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Trang cá nhân' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Trang cá nhân' }))
     await screen.findByRole('heading', { name: 'Trang cá nhân' })
     expect(screen.getByLabelText<HTMLInputElement>('Họ và tên *').value).toBe('Trần Quốc Bảo')
   })
