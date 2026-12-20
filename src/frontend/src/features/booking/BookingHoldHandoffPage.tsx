@@ -42,7 +42,12 @@ export function BookingHoldHandoffPage({ onReturnToSeats }: { onReturnToSeats: (
 
   const [preview, setPreview] = useState<BookingPreviewResponse | null>(null)
   const [busy, setBusy] = useState<'idle' | 'preview' | 'confirm'>('idle')
-  const [errorState, setErrorState] = useState<HoldErrorState | null>(null)
+  const [showValidation, setShowValidation] = useState(false)
+  const [requestError, setErrorState] = useState<HoldErrorState | null>(null)
+  const alertRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    alertRef.current?.scrollIntoView?.({ block: 'center' })
+  }, [requestError, showValidation])
 
   const initialized = useRef(false)
   useEffect(() => {
@@ -105,7 +110,7 @@ export function BookingHoldHandoffPage({ onReturnToSeats }: { onReturnToSeats: (
   if (!draft || draft.seats.length === 0) {
     return (
       <section className="page-section wrap booking-page">
-        <div className="empty-state">
+        <div className="booking-empty">
           <h2>Chưa có ghế nào được chọn</h2>
           <p>Hãy chọn chuyến và 1–{MAX_BOOKING_SEATS} ghế trống từ màn hình tình trạng ghế trước.</p>
           <div className="error-actions">
@@ -137,15 +142,16 @@ export function BookingHoldHandoffPage({ onReturnToSeats }: { onReturnToSeats: (
     return null
   }
 
+  const validationError = validateLocal()
+  const errorState = showValidation && validationError
+    ? { category: 'validation', title: 'Thiếu thông tin hành khách', message: validationError }
+    : requestError
+
   async function handlePreview() {
     if (!draft) return
-    const validationError = validateLocal()
+    setShowValidation(Boolean(validationError))
     if (validationError) {
-      setErrorState({
-        category: 'validation',
-        title: 'Thiếu thông tin hành khách',
-        message: validationError,
-      })
+      setErrorState(null)
       return
     }
 
@@ -216,7 +222,7 @@ export function BookingHoldHandoffPage({ onReturnToSeats }: { onReturnToSeats: (
       </div>
 
       {errorState && (
-        <div className="empty-state error-state" role="alert">
+        <div ref={alertRef} className="booking-alert" role="alert">
           <JourneyIcon name="alert" />
           <h2>{errorState.title}</h2>
           <p>{errorState.message}</p>

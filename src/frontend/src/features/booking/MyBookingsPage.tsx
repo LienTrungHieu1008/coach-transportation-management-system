@@ -3,7 +3,7 @@ import { JourneyIcon } from '../journey/JourneyIcon'
 import { useCallback, useEffect, useState } from 'react'
 import { useSession } from '../../shared/session/sessionContext'
 import { BookingDetail } from './BookingDetail'
-import { routeTitle, detail, history, message, money, remaining, returnedBooking, type Detail, type Page } from './bookingApi'
+import { routeTitle, detail, history, message, money, remaining, returnKey, returnedBooking, type Detail, type Page } from './bookingApi'
 import './booking.css'
 
 const filters = [
@@ -29,6 +29,7 @@ export function MyBookingsPage() {
       if (reference && !id) {
         const target = await returnedBooking(user.accountId, reference, request.signal)
         if (!request.signal.aborted) {
+          sessionStorage.removeItem(returnKey(user.accountId, reference))
           setId(target)
           window.history.replaceState(null, '', location.pathname + '#my-bookings')
         }
@@ -61,12 +62,12 @@ export function MyBookingsPage() {
     </header>}
     {!showingDetail && <div className="bk-filters" aria-label="Lọc theo trạng thái">
       {filters.map(([value, title]) => <button key={value} type="button"
-        className={filter === value ? 'primary-button' : 'outline-button'} aria-pressed={filter === value}
+        aria-pressed={filter === value}
         onClick={() => { if (filter !== value) { setList(undefined); setError(''); setPage(0); setFilter(value) } }}>{title}</button>)}
     </div>}
-    {error ? <div role="alert" className="panel"><p>{error}</p>
+    {error ? <div role="alert" className="booking-alert"><p>{error}</p>
       <button className="outline-button" onClick={() => { setError(''); reload() }}>Tải lại</button></div>
-      : showingDetail ? selected && id ? <BookingDetail key={id} data={selected} reload={reload} />
+      : showingDetail ? selected && id ? <BookingDetail key={id} returned={Boolean(reference)} data={selected} reload={reload} />
         : <p role="status">Đang tải chi tiết…</p>
         : list ? <>
           <div className="bk-list">{list.items.map(item => <article className="bk-row" key={item.bookingId}>
@@ -83,7 +84,7 @@ export function MyBookingsPage() {
             <button className="outline-button" aria-label={'Xem chi tiết ' + item.bookingReference}
               onClick={() => { setId(item.bookingId); setSelected(undefined) }}>Xem chi tiết</button></div>
           </article>)}</div>
-          {list.items.length === 0 && <p className="empty-state">Chưa có đặt chỗ phù hợp.</p>}
+          {list.items.length === 0 && <p className="booking-empty" role="status">Chưa có đặt chỗ phù hợp.</p>}
           {(page > 0 || list.totalItems > 20) && <div className="booking-actions" aria-label="Phân trang">
             <button className="outline-button" disabled={page === 0} onClick={() => { setList(undefined); setPage(page - 1) }}>Trang trước</button>
             <span>Trang {page + 1}</span>

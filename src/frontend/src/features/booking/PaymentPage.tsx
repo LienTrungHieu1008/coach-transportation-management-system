@@ -24,6 +24,7 @@ function PaymentView({ id, account }: { id: string; account: string }) {
   const [result, setResult] = useState<Payment>()
   const [revision, setRevision] = useState(0)
   const [notice, setNotice] = useState('')
+  const [errorText, setErrorText] = useState('')
   const [busy, setBusy] = useState(false)
   const action = useRef<AbortController | null>(null)
   const storage = attemptKey(account, id)
@@ -60,12 +61,12 @@ function PaymentView({ id, account }: { id: string; account: string }) {
           timer = window.setTimeout(() => void refresh(), 3000)
         }
       } catch (error) {
-        if (!request.signal.aborted) setNotice(message(error))
+        if (!request.signal.aborted) setErrorText(message(error))
       }
     }
     void detail(id, request.signal).then(value => {
       if (!request.signal.aborted) setBooking(value)
-    }).catch(error => { if (!request.signal.aborted) setNotice(message(error)) })
+    }).catch(error => { if (!request.signal.aborted) setErrorText(message(error)) })
     void refresh()
     return () => { request.abort(); window.clearTimeout(timer) }
   }, [id, revision, storage])
@@ -76,6 +77,7 @@ function PaymentView({ id, account }: { id: string; account: string }) {
     action.current = request
     setBusy(true)
     setNotice('')
+    setErrorText('')
     try {
       if (query) {
         await reconcile(id, request.signal)
@@ -97,7 +99,7 @@ function PaymentView({ id, account }: { id: string; account: string }) {
         }
       }
     } catch (error) {
-      if (!request.signal.aborted) setNotice(message(error))
+      if (!request.signal.aborted) setErrorText(message(error))
     } finally {
       if (!request.signal.aborted) {
         action.current = null
@@ -112,6 +114,7 @@ function PaymentView({ id, account }: { id: string; account: string }) {
   return <>
     <header className="bk-heading"><h1>Thanh toán</h1>
       {booking && <p><code className="inline-code">{booking.booking.bookingReference}</code></p>}</header>
+    {errorText && <p role="alert">{errorText}</p>}
     {notice && <p className="panel" role="status">{notice}</p>}
     {booking && result ? <div className="bk-checkout">
       <div className="bk-stack">
@@ -128,7 +131,7 @@ function PaymentView({ id, account }: { id: string; account: string }) {
         </article>
         <article className="bk-box bk-log" data-state={result.paymentStatus}>
           <h2>Lịch sử thanh toán</h2>
-          <p role="status">{pending ? 'Đang xác minh giao dịch từ máy chủ…' : label(result.paymentStatus)}</p>
+          <p role={result.paymentStatus === 'Failed' ? 'alert' : 'status'}>{pending ? 'Đang xác minh giao dịch từ máy chủ…' : label(result.paymentStatus)}</p>
           {result.attempts.map(attempt => <p key={attempt.attemptId}>Lượt {attempt.attemptOrdinal} · {label(attempt.status)} · {money(attempt.amountVnd)}</p>)}
           <PaymentNotes refunds={result.refunds} reconciliation={result.reconciliation} />
           {result.bookingStatus === 'Confirmed' && valid.length > 0 && <>
@@ -146,14 +149,14 @@ function PaymentView({ id, account }: { id: string; account: string }) {
         <div className="booking-actions">
           {(result.bookingStatus === 'Expired' || (result.bookingStatus === 'Pending' && !left)) &&
             <button className="primary-button" onClick={() => navigate('home')}>Chọn chuyến khác</button>}
-          {payable && <button className="primary-button" disabled={busy} onClick={() => void act(false)}>
+          {payable && <button className="primary-button" disabled={busy || !!errorText} onClick={() => void act(false)}>
             {key ? 'Tiếp tục lượt thanh toán' : result.attempts.length ? 'Thử thanh toán lại' : 'Thanh toán qua VNPay'}
           </button>}
           {pending && <button className="outline-button" disabled={busy} onClick={() => void act(true)}>Kiểm tra lại thanh toán</button>}
-          <button className="outline-button" disabled={busy} onClick={() => { setNotice(''); setRevision(value => value + 1) }}>Kiểm tra trạng thái</button>
+          <button className="outline-button" disabled={busy} onClick={() => { setErrorText(''); setNotice(''); setRevision(value => value + 1) }}>Kiểm tra trạng thái</button>
         </div>
       </aside>
-    </div> : notice ? <button className="outline-button" onClick={() => { setNotice(''); setRevision(value => value + 1) }}>Tải lại</button>
+    </div> : errorText ? <button className="outline-button" onClick={() => { setErrorText(''); setNotice(''); setRevision(value => value + 1) }}>Tải lại</button>
       : <p role="status">Đang xác minh giao dịch từ máy chủ…</p>}
   </>
 }
