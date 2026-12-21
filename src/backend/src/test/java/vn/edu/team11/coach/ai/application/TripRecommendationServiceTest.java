@@ -467,6 +467,8 @@ class TripRecommendationServiceTest {
         List<ConversationTurn> rawHistory = List.of(
                 new ConversationTurn(ConversationTurn.Role.USER, "Mình muốn đi Demo Stop A tới Demo Stop B"),
                 new ConversationTurn(ConversationTurn.Role.USER, "Liên hệ test@example.com nhé"),
+                new ConversationTurn(ConversationTurn.Role.USER, "Booking BK-EXAMPLE-123"),
+                new ConversationTurn(ConversationTurn.Role.MODEL, "Mã đặt chỗ: private"),
                 new ConversationTurn(ConversationTurn.Role.MODEL, "Bạn muốn đi ngày nào?"));
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<ConversationTurn>> historyCaptor = ArgumentCaptor.forClass(List.class);

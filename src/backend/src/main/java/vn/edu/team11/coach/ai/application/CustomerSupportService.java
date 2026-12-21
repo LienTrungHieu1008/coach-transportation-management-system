@@ -46,7 +46,6 @@ public final class CustomerSupportService {
     private static final DateTimeFormatter VIETNAM_DATE_TIME =
             DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy").withZone(VIETNAM_ZONE);
     private static final Pattern BOOKING_REF_PATTERN = Pattern.compile("^[A-Za-z0-9-]{1,64}$");
-    private static final Pattern EMBEDDED_BOOKING_REF_PATTERN = Pattern.compile("(?i)\\b(BK-[A-Za-z0-9-]{2,61})\\b");
     private static final Pattern ACTION_INTENT_HINT = Pattern.compile(
             "(?iu)\\b(đặt\\s+giúp|giữ\\s+ghế\\s+giúp|giữ\\s+giúp|đổi\\s+ghế|hủy\\s+giúp|hủy\\s+đặt\\s+chỗ\\s+này|hủy\\s+vé\\s+này|thanh\\s+toán\\s+giúp|xác\\s+nhận\\s+thanh\\s+toán|xuất\\s+vé\\s+giúp|hoàn\\s+tiền\\s+giúp)\\b");
     private static final Pattern DIGITS_PATTERN = Pattern.compile("\\d+");
@@ -152,7 +151,7 @@ public final class CustomerSupportService {
         // 3. Validate explicit reference inputs or embedded Booking reference in message BEFORE calling Gemini.
         String normalizedBookingRef = normalizeOptional(explicitBookingReference);
         if (normalizedBookingRef == null) {
-            normalizedBookingRef = extractEmbeddedBookingReference(safeInput.text());
+            normalizedBookingRef = InputSanitizer.extractEmbeddedBookingReference(safeInput.text());
         }
         String normalizedTripId = normalizeOptional(explicitTripId);
         if (normalizedBookingRef != null) {
@@ -781,19 +780,8 @@ public final class CustomerSupportService {
             if (turn == null) {
                 continue;
             }
-            var cleanOpt = inputSanitizer.sanitizeHistoryTurn(turn.text(), ConversationTurn.MAX_TURN_LENGTH);
-            if (cleanOpt.isEmpty()) {
-                continue;
-            }
-            String clean = cleanOpt.get();
-            String lower = clean.toLowerCase(Locale.ROOT);
-            // Never forward private Booking references or Booking facts to Gemini.
-            if (EMBEDDED_BOOKING_REF_PATTERN.matcher(clean).find()
-                    || lower.contains("mã đơn:")
-                    || lower.contains("mã đặt chỗ:")) {
-                continue;
-            }
-            sanitized.add(new ConversationTurn(turn.role(), clean));
+            inputSanitizer.sanitizeHistoryTurn(turn.text(), ConversationTurn.MAX_TURN_LENGTH)
+                    .ifPresent(clean -> sanitized.add(new ConversationTurn(turn.role(), clean)));
         }
         if (sanitized.size() > ConversationTurn.MAX_TURNS) {
             return List.copyOf(sanitized.subList(sanitized.size() - ConversationTurn.MAX_TURNS, sanitized.size()));
@@ -930,14 +918,6 @@ public final class CustomerSupportService {
 
     private static boolean hasText(String value) {
         return value != null && !value.isBlank();
-    }
-
-    private static String extractEmbeddedBookingReference(String text) {
-        if (text == null || text.isBlank()) {
-            return null;
-        }
-        var matcher = EMBEDDED_BOOKING_REF_PATTERN.matcher(text);
-        return matcher.find() ? matcher.group(1) : null;
     }
 
     private static String normalizeOptional(String value) {
