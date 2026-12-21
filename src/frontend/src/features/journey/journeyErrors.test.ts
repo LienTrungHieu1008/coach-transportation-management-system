@@ -22,6 +22,13 @@ describe('describeError', () => {
     expect(view.action).toBe(action)
     expect(view.message).not.toContain('server text')
   })
+  it('uses clear Vietnamese copy for INVALID_SEGMENT', () => {
+    expect(describeError(api(422, 'INVALID_SEGMENT'))).toEqual({
+      title: 'Đoạn đường chưa hợp lệ',
+      message: 'Không tồn tại tuyến đường này. Hãy chọn lại điểm đón, điểm trả phù hợp.',
+      action: 'edit-criteria',
+    })
+  })
   it('falls back by status for an unknown code', () => {
     expect(describeError(api(409, 'SOMETHING_NEW')).action).toBe('choose-other')
     expect(describeError(api(422, 'SOMETHING_NEW')).action).toBe('edit-criteria')

@@ -1,11 +1,13 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { aiApi } from '../../shared/api/ai'
 import type {
+  AiConversationTurn,
   AppliedCriteria,
   RecommendedTrip,
   TripRecommendationResponse,
   UnderstoodCriteria,
 } from '../../shared/api/aiTypes'
+import { formatTripAssistantTurn, trimHistory } from './aiConversationHistory'
 import { ApiClientError, isAbortError } from '../../shared/api/httpClient'
 import { JourneyIcon } from '../journey/JourneyIcon'
 import type { SelectedTripSummary } from '../journey/useJourneyState'
@@ -195,6 +197,7 @@ export function AiTripAssistantPage({
   const [result, setResult] = useState<TripRecommendationResponse | null>(null)
   const [errorView, setErrorView] = useState<AiFallbackView | null>(null)
   const [localNotice, setLocalNotice] = useState('')
+  const [history, setHistory] = useState<AiConversationTurn[]>([])
   const abortRef = useRef<AbortController | null>(null)
 
   async function runRecommendation(messageToSend: string) {
@@ -216,8 +219,16 @@ export function AiTripAssistantPage({
     setErrorView(null)
     setLoading(true)
     try {
-      const response = await aiApi.recommendTrips(trimmed, controller.signal)
+      const response = await aiApi.recommendTrips(trimmed, controller.signal, history)
       setResult(response)
+      const assistantText = formatTripAssistantTurn(response)
+      setHistory(prev =>
+        trimHistory([
+          ...prev,
+          { role: 'user', text: trimmed },
+          ...(assistantText ? [{ role: 'assistant' as const, text: assistantText }] : []),
+        ]),
+      )
     } catch (error) {
       if (isAbortError(error)) return
       setResult(null)
@@ -288,6 +299,23 @@ export function AiTripAssistantPage({
             {prompt.trim().length}/{MAX_INPUT_LENGTH} ký tự
           </span>
           <div className="ai-actions">
+            {history.length > 0 && (
+              <button
+                type="button"
+                className="outline-button"
+                disabled={loading}
+                onClick={() => {
+                  abortRef.current?.abort()
+                  setHistory([])
+                  setResult(null)
+                  setErrorView(null)
+                  setLocalNotice('')
+                  setPrompt('')
+                }}
+              >
+                Hội thoại mới
+              </button>
+            )}
             <button type="submit" className="primary-button" disabled={loading}>
               <JourneyIcon name="search" />
               {loading ? 'Đang phân tích & tìm chuyến…' : 'Gợi ý chuyến'}

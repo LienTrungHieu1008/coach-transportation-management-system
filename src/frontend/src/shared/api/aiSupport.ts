@@ -9,13 +9,22 @@ export function askCustomerSupport(
   request: CustomerSupportRequest,
   signal?: AbortSignal,
 ): Promise<CustomerSupportResponse> {
+  const body =
+    request.history && request.history.length > 0
+      ? {
+          message: request.message,
+          tripId: request.tripId ?? null,
+          bookingReference: request.bookingReference ?? null,
+          history: request.history,
+        }
+      : {
+          message: request.message,
+          tripId: request.tripId ?? null,
+          bookingReference: request.bookingReference ?? null,
+        }
   return apiRequest<CustomerSupportResponse>('/ai/support', {
     method: 'POST',
-    body: {
-      message: request.message,
-      tripId: request.tripId ?? null,
-      bookingReference: request.bookingReference ?? null,
-    },
+    body,
     signal,
     guard: isCustomerSupportResponse,
   })

@@ -75,7 +75,7 @@ export function MyBookingsPage() {
                 <Badge status={item.bookingStatus === 'Pending' && !remaining(item.expiresAt, list.serverTime) ? 'Expired' : item.bookingStatus} />
               </header>
               <BookingJourney booking={item} />
-              <code>{item.bookingReference}</code>
+              <p className="bk-ref">Mã đặt chỗ : <code>{item.bookingReference}</code></p>
             </div>
             <div className="bk-stub">
               <span><JourneyIcon name="seat" /> {item.seatCount} ghế</span>
