@@ -21,7 +21,7 @@ cáo này, trong [`pa5-test-cases.md`](pa5-test-cases.md) và trong hai file Exc
 | Commit | `main` `f12d9af` (21/12/2026). Mã ứng dụng của nhánh bàn giao này giống hệt `f12d9af`; nhánh chỉ thêm tài liệu, script kiểm thử và Katalon |
 | Môi trường | Windows 11, Docker Compose `compose.yaml` (nginx web, backend Spring Boot, PostgreSQL 16, Flyway). Bốn project dùng một lần: `team11-qa-final` (8092, runner API), `team11-qa-local` (8091, kiểm tay), `team11-qa-katalon` (8093, Katalon và kiểm tay), `team11-qa-close` (8094, lượt đóng ca: mốc giờ chính xác, provider AI giả, phiên và hold hết hạn trên UI), `team11-qa-ai` (8095, Gemini thật cho P11/P12; key lấy từ file env cục bộ ngoài repo), `team11-qa-vnp` (8096, VNPay Sandbox thật cho P09-01; TMN/secret lấy từ file env của nhóm) |
 | Dữ liệu | `identity_accounts.sql`, `trip_demo_runtime.sql`, `booking_availability_runtime.sql`, `pa5_trip_demo.sql`; D = ngày mai giờ VN lúc seed = 22/12/2026. Tài khoản thử sinh mỗi lượt, mật khẩu không commit |
-| VNPay | Lượt runner: mã TMN và secret **chỉ dùng cho QA**, IPN và return giả lập bằng chữ ký HMAC như `PaymentWorkflowIT`. Lượt P09-01 (`team11-qa-vnp`): merchant VNPay Sandbox của nhóm, thẻ test NCB; IPN là nguyên query do VNPay ký, QA chuyển tiếp vì tunnel IPN của nhóm không chạy trên máy QA |
+| VNPay | Lượt runner: mã TMN và secret **chỉ dùng cho QA**, IPN và return giả lập bằng chữ ký HMAC như `PaymentWorkflowIT`. Lượt P09-01 (`team11-qa-vnp`): merchant VNPay Sandbox của nhóm, thẻ test NCB; VNPay tự gọi IPN qua tunnel ngrok của nhóm (chỉ mở 2 callback GET) |
 | Công cụ | Runner Python gọi API thật; Chrome 159 cho bước UI; Katalon Studio 11.7.0 |
 | Tester | Đinh Đức Hiếu |
 
@@ -76,7 +76,6 @@ Số liệu sinh từ cùng nguồn với bảng mục 4 của `pa5-test-cases.m
 
 | ID | Status | Phần chưa xác minh | Lý do | Người xử lý tiếp |
 |---|---|---|---|---|
-| TC5-P09-01 | Pass | VNPay tự gọi IPN server-to-server: IPN URL của merchant trỏ tunnel ngrok của nhóm, tunnel không chạy trên máy QA nên QA chuyển tiếp nguyên query do VNPay ký (không ký lại, không sửa) | Thanh toán, chữ ký, mã giao dịch là thật từ VNPay Sandbox; querydr Sandbox trả 99 nên không đối soát tự động được | Trung Hiếu duyệt; Huy bật tunnel nếu cần xem VNPay tự gọi IPN |
 | TC5-P12-03 | Pass | Nhánh "FAQ lỗi": FAQ là bộ cố định trong mã (StaticApprovedFaqRepository) nên không làm lỗi được trên runtime; nhánh này có unit test CustomerSupportServiceTest.a7… | Phần câu hỏi ngoài FAQ đã chạy với Gemini thật | Trung Hiếu duyệt |
 
 ### Lỗi (Bug report)
@@ -90,7 +89,7 @@ Số liệu sinh từ cùng nguồn với bảng mục 4 của `pa5-test-cases.m
 
 Ghi nhận không mở bug:
 
-- P09 (VNPay Sandbox thật, 21/12 tối): API querydr của Sandbox trả 99 "Unexpected error" cho mọi giao dịch, kể cả giao dịch đã thành công, nên job đối soát không xác nhận được thanh toán khi IPN không tới. 2 lượt thử đầu đã trừ tiền test nhưng Booking vẫn Pending vì tunnel IPN của nhóm tắt. Chưa xác định lỗi ở ứng dụng hay ở merchant nên chưa mở bug; Huy kiểm tra quyền querydr của merchant. Khi demo phải bật tunnel IPN trước.
+- P09 (VNPay Sandbox thật, 21/12 tối): API querydr của Sandbox trả 99 "Unexpected error" cho mọi giao dịch, kể cả giao dịch đã thành công, nên job đối soát không xác nhận được thanh toán khi IPN không tới. 2 lượt thử đầu đã trừ tiền test nhưng Booking vẫn Pending khi tunnel IPN của nhóm chưa bật. Chưa xác định lỗi ở ứng dụng hay ở merchant nên chưa mở bug; Huy kiểm tra quyền querydr của merchant. Khi demo phải bật tunnel IPN trước.
 - P11 (Gemini thật, 21/12 tối): 2 lần gửi đầu tiên trên giao diện nhận "Trợ lý AI tạm thời không khả dụng" (503 AI_SERVICE_UNAVAILABLE). Log backend ghi Gemini trả upstream 503 UNAVAILABLE (provider quá tải tạm thời); bấm "Thử lại" thì có kết quả. Ứng dụng xử lý đúng UC-P11 A3 nên không mở bug; khi demo nên chuẩn bị nói trước tình huống này.
 - P06-03: khi DB dừng, thông báo lỗi hiện sau khoảng 60 giây (backend chờ kết nối DB, nginx trả 504). Đây là kịch bản làm hỏng hạ tầng có chủ đích; UI vẫn đúng: thông báo lỗi khác trạng thái rỗng.
 - S01 / bộ chọn chuyến: lượt QA trước có lúc phải bấm "Áp dụng bộ lọc" hai lần. Lượt 5 (tay và Katalon) không tái hiện.
@@ -128,7 +127,7 @@ các phần trước đó chỉ có test tự động hoặc chưa kiểm giao d
 | TC5-P11-03 | Pass (một phần) | **Pass**: provider giả trả lời sau 15 giây → 503 `AI_TIMEOUT` sau 10,0 giây; payload gửi provider không có PII; câu có PII → 422, không gọi provider | [`closeout/`](evidence/pa5-final/closeout/), [`round2/`](evidence/pa5-final/round2/) |
 | TC5-P11-01/02, TC5-P12-01/03 | Blocked | **Pass** với Gemini thật (lượt AI, `team11-qa-ai`): P11-01 đúng 5 chuyến thật, chuyến đã hủy bị loại; P11-02 hỏi lại / từ chối đặt giúp / báo không có chuyến, không tạo Booking; P12-01 4 câu trả lời đúng FAQ có nguồn; P12-03 không bịa chính sách, đưa kênh liên hệ. P12-03 nhánh "FAQ lỗi" chỉ có unit test (mục duyệt) | [`ai/`](evidence/pa5-final/ai/), [`p11-p12-ui-chat-transcript.txt`](evidence/pa5-final/ui/p11-p12-ui-chat-transcript.txt) |
 | 23 ca Pass (API) | Pass (API) | 16 ca thành **Pass** sau khi kiểm UI trên bản nộp: P01-01, P02-01, P03-01, P04-01/02/03, P05-01/02, P06-01, P07-01, P08-01, P10-01, S04-01, A01-01, A02-01, A03-01 (P04-03 qua Katalon). P05-03, P05-04, P12-04 là ca mức API, đạt đủ Expected nên thành **Pass**. Lượt đóng ca: P04-04 **Pass** (giờ đóng bán −999 ms còn Trip, +20 ms không còn); P02-04 **Pass** (UI rảnh 29:55 vẫn dùng được, 30:01 báo hết phiên); P07-03 **Pass** (UI giữ ghế thật, t0+9:59 còn khóa, t0+10:00 trống) | [`ui/`](evidence/pa5-final/ui/), [`regression/`](evidence/pa5-final/regression/), [`closeout/`](evidence/pa5-final/closeout/) |
-| TC5-P09-01 | Pass (API) | **Pass** với VNPay Sandbox thật (`team11-qa-vnp`): thanh toán thẻ test NCB 450.000đ, VNPay trả 00, mã GD 15776293; nguyên query VNPay ký vào IPN → 00, gửi lặp → 02, sửa số tiền → 97; Booking Confirmed, đúng 2 vé Valid, UI "Đã xác nhận". Còn trong mục duyệt: VNPay chưa tự gọi IPN vì tunnel của nhóm tắt | [`vnpay/`](evidence/pa5-final/vnpay/), [`round2/`](evidence/pa5-final/round2/) |
+| TC5-P09-01 | Pass (API) | **Pass** với VNPay Sandbox thật (`team11-qa-vnp`): thanh toán thẻ test NCB 450.000đ, VNPay tự gọi IPN qua tunnel của nhóm → Booking Confirmed, đúng 2 vé Valid, mã GD 15776327; Return về "Đặt chỗ của tôi" hiện "Thanh toán thành công"; gửi lặp IPN → 02, sửa số tiền → 97. Không còn trong mục duyệt | [`vnpay/`](evidence/pa5-final/vnpay/), [`round2/`](evidence/pa5-final/round2/) |
 | C01 | 1 ca trong S03 | Tính **độc lập**, đủ 3 ca: TC5-C01-01/02/03 đều Pass | [`c01/`](evidence/pa5-final/c01/) |
 
 Lỗi PA4 B01–B03 (sửa ở PR #20): hồi quy lượt 5 Pass. Thông báo lỗi tiếng Việt được KAT-P04-03 kiểm. Màn ghế xử lý 409
@@ -174,7 +173,7 @@ lượt 1. Bảng từng kịch bản (tên, mã TC5, bước, kết quả) ở 
 | Trang tổng kết, đối chiếu số liệu | Mục 2. Cùng nguồn `pa5_final_data.py`; script kiểm 72 ID khớp giữa thiết kế, kết quả và tên ca, và mọi link minh chứng tồn tại |
 | Ca bị chặn hoặc chạy một phần để duyệt | Mục 2 "Ca cần duyệt", `pa5-test-cases.md` mục 5, sheet Approval |
 | Katalon chạy lại trên bản chốt, có hướng dẫn và report xuất | Mục 4 |
-| TC5-P09-01 VNPay Sandbox | Pass với thanh toán Sandbox thật; IPN là payload VNPay ký do QA chuyển tiếp; phạm vi ghi ở "Ca cần duyệt" |
+| TC5-P09-01 VNPay Sandbox | Pass với thanh toán Sandbox thật, VNPay tự gọi IPN qua tunnel của nhóm |
 | C01 | Tính độc lập, 3 ca |
 | Cùng mã ca, mã lỗi | `TC5-<UC>-<số>`, `KAT-…`, `B5-…` dùng chung ở md, xlsx, README Katalon |
 | Link minh chứng mở được | Link tương đối trong repo; `build_pa5_docs.py` dừng nếu thiếu file |
@@ -185,10 +184,9 @@ lượt 1. Bảng từng kịch bản (tên, mã TC5, bước, kết quả) ở 
 1. **P11/P12 phụ thuộc Gemini thật:** lượt AI có 2 lần Gemini trả 503 UNAVAILABLE (quá tải tạm thời), ứng dụng hiện
    "Trợ lý AI tạm thời không khả dụng" và bấm "Thử lại" là có kết quả. Khi demo nên chuẩn bị tình huống này. Key Gemini
    dùng cho lượt này nằm trong file env cục bộ của nhóm; nên đổi key sau khi nộp nếu key đã được chia sẻ qua kênh khác.
-2. **TC5-P09-01 và querydr:** đã thanh toán thật trên VNPay Sandbox; VNPay chưa tự gọi IPN vào stack QA vì tunnel
-   ngrok của nhóm tắt, QA chuyển tiếp nguyên payload VNPay ký. API querydr của Sandbox trả 99 cho mọi giao dịch nên khi
-   IPN không tới, Booking đã trừ tiền test vẫn Pending (2 lượt thử đầu). Huy kiểm tra quyền querydr của merchant; khi
-   demo phải bật tunnel IPN trước. Nếu Trung Hiếu không chấp nhận IPN chuyển tiếp, đổi P09-01 thành Blocked.
+2. **querydr VNPay Sandbox:** API querydr của Sandbox trả 99 cho mọi giao dịch, kể cả giao dịch đã thành công, nên khi
+   IPN không tới thì Booking đã trừ tiền test vẫn Pending (gặp ở các lượt thử khi tunnel chưa bật). Huy kiểm tra quyền
+   querydr của merchant; khi demo phải bật tunnel IPN trước.
 3. **Định dạng nộp:** PA5 yêu cầu thư mục `PA5-Group[ID]` nén thành `PA5-Group[ID].zip`. Bản ZIP của nhánh này là gói
    kiểm thử để Trung Hiếu ghép vào bài nộp chung, không phải file nộp cuối.
 4. **Bốn lỗi Low B5-01…B5-04:** chưa mở ticket Jira vì không có ca Fail. Owner A02 (Phương) và A04 (Trung Hiếu) quyết

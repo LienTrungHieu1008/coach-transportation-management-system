@@ -18,7 +18,7 @@ Lượt 5 chạy lại toàn bộ 72 ca TC5, hồi quy PA4 + seed PA5 và 8 kị
 | `a03/` | Phần còn mở của A03-02/03: xe trùng khung giờ, Trip có Booking Confirmed, đổi xe/giá, song song (runner `pa5_cases_a03.py`) |
 | `s01-unavailable/` | S01-01: nguồn vé không đọc được → 503 `TRIP_DATA_UNAVAILABLE` (tạm đổi tên bảng `ticket` trên stack thử rồi đổi lại) |
 | `ai/` | Lượt AI trên `team11-qa-ai` (8095) với Gemini thật: P11-01/02, P12-01/03 (`pa5_cases_ai.py`, `ai-run-log.txt`, `responses.json` đủ request/response, `stack.txt`) |
-| `vnpay/` | P09-01 với VNPay Sandbox thật trên `team11-qa-vnp` (8096): 3 lượt thanh toán thẻ test NCB, IPN là query VNPay ký, kết quả DB, quan sát querydr 99 (`p09-01-sandbox-run-log.txt`, 4 ảnh) |
+| `vnpay/` | P09-01 với VNPay Sandbox thật trên `team11-qa-vnp` (8096): thanh toán thẻ test NCB, VNPay tự gọi IPN qua tunnel ngrok của nhóm, log nginx, DB, UI, quan sát querydr 99 (`p09-01-sandbox-run-log.txt`, 4 ảnh) |
 | `closeout/` | Lượt đóng ca trên `team11-qa-close` (8094): P04-04 và P10-02 đo mốc giờ đến từng giây, S03-02 với Booking Pending và Trip Cancelled, P11-03 với provider AI giả trả lời chậm (`gemini_stub.py`, `pa5_cases_closeout.py`, `closeout-run-log.txt`, `closeout-results.json`, payload provider nhận) |
 | `ui/` | Ảnh giao diện và snapshot DB của các bước kiểm tay |
 | `katalon/` | Report Katalon xuất từ lượt 1 (0/8, script cũ) và lượt cuối (8/8 Passed): CSV, JUnit, HTML, ảnh |
@@ -36,8 +36,8 @@ runner; trạng thái QA chính thức là cột Status trong `pa5-test-cases.md
 - Docker Compose `compose.yaml`, mỗi nhóm runner một stack mới (`down -v` rồi `up --build`), fixture
   `identity_accounts.sql`, `trip_demo_runtime.sql`, `booking_availability_runtime.sql`, `pa5_trip_demo.sql`.
 - VNPay bật với mã TMN và secret sinh ngẫu nhiên mỗi lượt, **chỉ dùng cho QA**; IPN ký HMAC giả lập như
-  `PaymentWorkflowIT`. Riêng `team11-qa-vnp` dùng merchant VNPay Sandbox của nhóm (TMN/secret đọc từ file env
-  cục bộ ngoài repo, không ghi vào log hay minh chứng) cho P09-01. Chỉ `team11-qa-ai` có `GEMINI_API_KEY` thật, đọc từ file env
+  `PaymentWorkflowIT`. Riêng `team11-qa-vnp` dùng merchant VNPay Sandbox của nhóm và tunnel ngrok của nhóm cho P09-01
+  (TMN/secret/authtoken đọc từ file cục bộ ngoài repo, không ghi vào log hay minh chứng). Chỉ `team11-qa-ai` có `GEMINI_API_KEY` thật, đọc từ file env
   cục bộ ngoài repo ngay lúc `docker compose up`; key không có trong repo, log hay minh chứng.
 - Kiểm tay: stack `team11-qa-local` (8091), `team11-qa-katalon` (8093) và `team11-qa-close` (8094), cùng mã ứng
   dụng, trình duyệt Chrome 159.

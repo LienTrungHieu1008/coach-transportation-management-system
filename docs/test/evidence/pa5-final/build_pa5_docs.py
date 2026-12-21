@@ -149,8 +149,8 @@ def results_md(total, per):
         "thật (`gemini-flash-lite-latest`), key lấy từ file env cục bộ ngoài repo, không ghi vào log hay minh chứng. Minh "
         "chứng ở [`evidence/pa5-final/ai/`](evidence/pa5-final/ai/) và ảnh giao diện trong `ui/`.",
         "- Lượt VNPay (21/12 tối, stack `team11-qa-vnp`, cổng 8096, cùng mã ứng dụng): P09-01 thanh toán thật trên VNPay "
-        "Sandbox bằng merchant của nhóm và thẻ test NCB; tunnel IPN của nhóm không chạy trên máy QA nên nguyên query do VNPay "
-        "ký được chuyển tiếp vào IPN. TMN/secret đọc từ file env ngoài repo. Minh chứng ở "
+        "Sandbox bằng merchant của nhóm và thẻ test NCB; VNPay tự gọi IPN qua tunnel ngrok của nhóm (chỉ mở 2 callback GET). "
+        "TMN/secret/authtoken đọc từ file ngoài repo. Minh chứng ở "
         "[`evidence/pa5-final/vnpay/`](evidence/pa5-final/vnpay/).",
         "- Tiền điều kiện khó tạo bằng luồng thật (lùi giờ chuyến, vé CheckedIn trước khi có S03, giá 100.005, đổi trạng thái "
         "Booking/Trip, lùi thời điểm hoạt động của phiên, tạm đổi tên bảng ticket) được đặt trong DB của stack thử và ghi "
