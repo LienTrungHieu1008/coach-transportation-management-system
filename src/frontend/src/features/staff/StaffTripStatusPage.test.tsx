@@ -61,7 +61,7 @@ it.each([200, 409])('handles HTTP %i when staff starts a trip', async status => 
   expect(JSON.parse(request.body)).toEqual({ reviewedStatus: 'Scheduled', nextStatus: 'Departed' })
 })
 
-it.each(['change-trip', 'change-filter', 'unavailable'] as const)('refreshes a successful status update under the Scheduled filter: %s', async action => {
+it.each(['change-trip', 'clear-empty', 'change-filter', 'unavailable'] as const)('refreshes a successful status update under the Scheduled filter: %s', async action => {
   csrfManager.clearToken()
   let updated = false
   const fetcher = vi.fn(async (input: string, init: RequestInit) => {
@@ -74,7 +74,8 @@ it.each(['change-trip', 'change-filter', 'unavailable'] as const)('refreshes a s
     return Response.json({ ...details, tripId, selectedSegment: null })
   })
   mockPicker(fetcher, () => updated
-    ? action === 'unavailable' ? [otherDeparture] : [{ ...departure, status: 'Departed' }, otherDeparture]
+    ? action === 'unavailable' ? [otherDeparture]
+      : [{ ...departure, status: 'Departed' }, ...(action === 'clear-empty' ? [] : [otherDeparture])]
     : [departure, otherDeparture])
 
   render(<StaffTripStatusPage />)
@@ -87,18 +88,31 @@ it.each(['change-trip', 'change-filter', 'unavailable'] as const)('refreshes a s
 
   const picker = within(screen.getByRole('region', { name: 'Chọn chuyến' }))
   await waitFor(() => expect(picker.getAllByRole('article')).toHaveLength(1))
-  expect(picker.getAllByRole('article')[0].textContent).toContain(otherDeparture.tripCode)
   if (action === 'unavailable') {
+    // The Trip is gone even without the status filter, so the selection clears and the filtered list returns.
+    await waitFor(() => expect(picker.getAllByRole('article')[0].textContent).toContain(otherDeparture.tripCode))
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Hoàn thành' })).toBeNull())
     expect(screen.queryByText('Đã cập nhật trạng thái chuyến.')).toBeNull()
   } else {
     await picker.findByText('Chuyến đang thao tác đã chuyển sang trạng thái ngoài bộ lọc.')
+    expect(picker.getByText('1 chuyến đang chọn ngoài bộ lọc')).toBeTruthy()
+    // The list stays collapsed on the Trip being worked on, even though it left the status filter.
+    expect(picker.getAllByRole('article')[0].textContent).toContain(departure.tripCode)
     expect(screen.getByText('Đã cập nhật trạng thái chuyến.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Hoàn thành' })).toBeTruthy()
     if (action === 'change-trip') {
-      fireEvent.click(picker.getByRole('button', { name: 'Chọn chuyến' }))
+      fireEvent.click(picker.getByRole('button', { name: 'Bỏ chọn chuyến' }))
+      expect(picker.getAllByRole('article')).toHaveLength(1)
+      expect(picker.getAllByRole('article')[0].textContent).toContain(otherDeparture.tripCode)
+      const nextTrip = picker.getByRole('button', { name: 'Chọn chuyến' })
+      expect(document.activeElement).toBe(nextTrip)
+      fireEvent.click(nextTrip)
       expect(await screen.findByRole('button', { name: 'Khởi hành' })).toBeTruthy()
       expect(fetcher.mock.calls.some(([input]) => input === `/api/v1/trips/${otherDeparture.tripId}`)).toBe(true)
+    } else if (action === 'clear-empty') {
+      fireEvent.click(picker.getByRole('button', { name: 'Bỏ chọn chuyến' }))
+      expect(picker.getByText('Không có chuyến phù hợp')).toBeTruthy()
+      expect(document.activeElement).toBe(picker.getByRole('button', { name: 'Áp dụng bộ lọc' }))
     } else {
       fireEvent.change(picker.getByLabelText('Trạng thái chuyến'), { target: { value: 'Cancelled' } })
       fireEvent.click(picker.getByRole('button', { name: 'Áp dụng bộ lọc' }))
@@ -140,16 +154,18 @@ it('requires a reason and reuses the cancellation operation ID on retry', async 
   expect(JSON.parse(fetcher.mock.calls[3][1].body)).toEqual(firstRequest)
 })
 
-it('finds a trip by its display code and requests its UUID', async () => {
+it('selects a trip from the list, shows only that trip and requests its UUID', async () => {
   const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ ...details, selectedSegment: null }))
   mockPicker(fetcher)
   render(<StaffTripStatusPage />)
   await screen.findByText('DEMO-002')
-  fireEvent.change(screen.getByLabelText('Tìm chuyến'), { target: { value: 'missing' } })
-  expect(screen.queryByRole('button', { name: 'Chọn chuyến' })).toBeNull()
-  fireEvent.change(screen.getByLabelText('Tìm chuyến'), { target: { value: 'DEMO-002' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Chọn chuyến' }))
+  expect(screen.queryByLabelText('Tìm chuyến')).toBeNull()
+  const row = screen.getAllByRole('article').find(article => article.textContent?.includes('DEMO-002'))!
+  fireEvent.click(within(row).getByRole('button', { name: 'Chọn chuyến' }))
   await screen.findByRole('button', { name: 'Khởi hành' })
+  const picker = within(screen.getByRole('region', { name: 'Chọn chuyến' }))
+  expect(picker.getAllByRole('article')).toHaveLength(1)
+  expect(picker.getByRole('article').textContent).toContain('DEMO-002')
   expect(fetcher.mock.calls[0][0]).toBe(`/api/v1/trips/${details.tripId}`)
 })
 
@@ -163,7 +179,9 @@ it('closes cancellation and clears reason on changing trips', async () => {
   fireEvent.click(a)
   fireEvent.click(await screen.findByText('Hủy chuyến', { selector: 'summary' }))
   fireEvent.change(screen.getByLabelText('Lý do hủy chuyến'), { target: { value: 'Lý do của A' } })
-  fireEvent.click(b)
+  expect(b.isConnected).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: 'Bỏ chọn chuyến' }))
+  fireEvent.click((await screen.findAllByRole('button', { name: 'Chọn chuyến' }))[1])
   const summary = await screen.findByText('Hủy chuyến', { selector: 'summary' })
   expect(summary.parentElement?.hasAttribute('open')).toBe(false)
   expect(screen.getByLabelText<HTMLInputElement>('Lý do hủy chuyến').value).toBe('')
