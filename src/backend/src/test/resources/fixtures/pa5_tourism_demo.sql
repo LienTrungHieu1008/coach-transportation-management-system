@@ -34,21 +34,24 @@ INSERT INTO stop (stop_id, stop_name, address)
 SELECT md5('tourism-stop-' || code)::uuid, name, address FROM tourism_points
 ON CONFLICT (stop_id) DO NOTHING;
 
-CREATE TEMP TABLE tourism_routes (code text, stops text[], minutes int[], fares int[]) ON COMMIT DROP;
+CREATE TEMP TABLE tourism_routes (
+    code text, stops text[], minutes int[], fares int[], plate_series text
+) ON COMMIT DROP;
+-- Fictional plate series per route. Slot 1, 2 or 3 supplies the final digit.
 INSERT INTO tourism_routes VALUES
-    ('hcm-da-lat', ARRAY['hcm','bao-loc','da-lat'], ARRAY[0,240,390], ARRAY[150000,95000]),
-    ('hcm-la-gi', ARRAY['hcm','la-gi'], ARRAY[0,180], ARRAY[150000]),
-    ('hcm-vinh-hy', ARRAY['hcm','phan-rang','vinh-hy'], ARRAY[0,360,430], ARRAY[220000,60000]),
-    ('hcm-nha-trang', ARRAY['hcm','phan-thiet','nha-trang'], ARRAY[0,230,570], ARRAY[160000,180000]),
-    ('hcm-vung-tau', ARRAY['hcm','vung-tau'], ARRAY[0,150], ARRAY[120000]),
-    ('can-tho-chau-doc', ARRAY['can-tho','long-xuyen','chau-doc'], ARRAY[0,120,210], ARRAY[105000,70000]),
-    ('can-tho-hcm', ARRAY['can-tho','hcm'], ARRAY[0,240], ARRAY[160000]),
-    ('da-nang-hue', ARRAY['da-nang','hue'], ARRAY[0,150], ARRAY[110000]),
-    ('da-nang-nha-trang', ARRAY['da-nang','tam-ky','nha-trang'], ARRAY[0,100,600], ARRAY[75000,300000]);
+    ('hcm-da-lat', ARRAY['hcm','bao-loc','da-lat'], ARRAY[0,240,390], ARRAY[150000,95000], '51B-3121'),
+    ('hcm-la-gi', ARRAY['hcm','la-gi'], ARRAY[0,180], ARRAY[150000], '51B-3122'),
+    ('hcm-vinh-hy', ARRAY['hcm','phan-rang','vinh-hy'], ARRAY[0,360,430], ARRAY[220000,60000], '51B-3123'),
+    ('hcm-nha-trang', ARRAY['hcm','phan-thiet','nha-trang'], ARRAY[0,230,570], ARRAY[160000,180000], '51B-3124'),
+    ('hcm-vung-tau', ARRAY['hcm','vung-tau'], ARRAY[0,150], ARRAY[120000], '51B-3125'),
+    ('can-tho-chau-doc', ARRAY['can-tho','long-xuyen','chau-doc'], ARRAY[0,120,210], ARRAY[105000,70000], '65B-2410'),
+    ('can-tho-hcm', ARRAY['can-tho','hcm'], ARRAY[0,240], ARRAY[160000], '65B-2411'),
+    ('da-nang-hue', ARRAY['da-nang','hue'], ARRAY[0,150], ARRAY[110000], '43B-2650'),
+    ('da-nang-nha-trang', ARRAY['da-nang','tam-ky','nha-trang'], ARRAY[0,100,600], ARRAY[75000,300000], '43B-2651');
 
 INSERT INTO route (route_id, route_code, route_name)
 SELECT md5('tourism-route-' || r.code)::uuid, 'TOURISM-' || r.code,
-       'Dữ liệu mô phỏng - ' || a.name || ' → ' || b.name
+       a.name || ' → ' || b.name
 FROM tourism_routes r JOIN tourism_points a ON a.code = r.stops[1]
 JOIN tourism_points b ON b.code = r.stops[cardinality(r.stops)]
 ON CONFLICT (route_id) DO NOTHING;
@@ -68,8 +71,8 @@ SELECT r.*, slot, (ARRAY[time '06:00', time '13:00', time '22:30'])[slot] AS dep
 FROM tourism_routes r CROSS JOIN generate_series(1,3) slot;
 
 INSERT INTO vehicle (vehicle_id, vehicle_code, license_plate, vehicle_type, capacity, layout_template, seat_layout_id)
-SELECT vehicle_id, 'TOURISM-' || code || '-' || slot, 'DEMO-' || code || '-' || slot,
-       CASE WHEN slot = 2 THEN 'Dữ liệu mô phỏng - Limousine 16' ELSE 'Dữ liệu mô phỏng - Xe ghế ngồi 29' END,
+SELECT vehicle_id, 'TOURISM-' || code || '-' || slot, plate_series || slot,
+       CASE WHEN slot = 2 THEN 'Limousine 16 chỗ' ELSE 'Xe ghế ngồi 29 chỗ' END,
        CASE WHEN slot = 2 THEN 16 ELSE 29 END,
        CASE WHEN slot = 2 THEN 'LIMO_16' ELSE 'SEATED_29' END,
        md5('tourism-layout-' || vehicle_id)::uuid
