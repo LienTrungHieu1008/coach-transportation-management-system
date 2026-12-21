@@ -12,11 +12,13 @@ import java.util.UUID;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 
 import vn.edu.team11.coach.ai.application.OwnedBookingFactsReader.BookingAccessException;
 import vn.edu.team11.coach.ai.application.OwnedBookingFactsReader.OwnedBookingFacts;
 import vn.edu.team11.coach.ai.application.OwnedBookingFactsReader.SeatTicketFact;
+import vn.edu.team11.coach.ai.domain.ConversationTurn;
 import vn.edu.team11.coach.ai.domain.FallbackReason;
 import vn.edu.team11.coach.ai.domain.InputSanitizer;
 import vn.edu.team11.coach.ai.domain.RequesterContext;
@@ -587,6 +589,33 @@ class CustomerSupportServiceTest {
         var fallback = (CustomerSupportOutcome.Fallback) outcome;
         assertThat(fallback.code()).isEqualTo("AI_USE_TRIP_RECOMMENDATION");
         assertThat(fallback.message()).contains("Gợi ý chuyến");
+    }
+
+    @Test
+    void passesSanitizedHistoryAndDropsBookingRefsFromSupportHistory() {
+        List<ConversationTurn> rawHistory = List.of(
+                new ConversationTurn(ConversationTurn.Role.USER, "Hủy vé hoàn bao nhiêu?"),
+                new ConversationTurn(ConversationTurn.Role.MODEL, "Khách tự hủy trước 12 giờ hoàn 90%."),
+                new ConversationTurn(ConversationTurn.Role.USER, "Xem đơn BK-2026-0001 giúp mình"),
+                new ConversationTurn(ConversationTurn.Role.USER, "email toi la a@b.com"));
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<ConversationTurn>> historyCaptor = ArgumentCaptor.forClass(List.class);
+        when(llmGateway.generateText(anyString(), historyCaptor.capture(), any(), any()))
+                .thenReturn(llmResult(
+                        "{\"language\":\"vi\",\"category\":\"GENERAL_POLICY\",\"topic\":\"cancellation_refund\",\"replyMessage\":\"Nếu nhà xe hủy chuyến, bạn được hoàn 100% nhé.\"}"));
+
+        CustomerSupportOutcome outcome = service.answer(
+                "Vậy nhà xe tự hủy thì sao?",
+                null,
+                null,
+                rawHistory,
+                RequesterContext.anonymous("anon-multi-turn-p12"));
+
+        assertThat(outcome).isInstanceOf(CustomerSupportOutcome.Success.class);
+        assertThat(historyCaptor.getValue())
+                .hasSize(2)
+                .extracting(ConversationTurn::text)
+                .containsExactly("Hủy vé hoàn bao nhiêu?", "Khách tự hủy trước 12 giờ hoàn 90%.");
     }
 
     private static LlmGenerationResult llmResult(String text) {
