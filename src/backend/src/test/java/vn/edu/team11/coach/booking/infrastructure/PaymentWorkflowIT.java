@@ -499,6 +499,11 @@ class PaymentWorkflowIT {
 
     @Test void returnNeverWritesAndUnknownReferenceHasProviderEnvelope() throws Exception {
         UUID b=booking();var a=attempt(b);
+        String lookup = "/api/v1/payments/" + a.reference() + "/booking";
+        mvc.perform(get(lookup).with(user(PASSENGER.toString()).roles("PASSENGER")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.bookingId").value(b.toString()));
+        mvc.perform(get(lookup).with(user(UUID.randomUUID().toString()).roles("PASSENGER")))
+                .andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/payments/vnpay/return").params(callback(a.reference(),"50001","00","00",500000)))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
                 .andExpect(jsonPath("$.status").value("CHECK_PAYMENT_STATUS"));

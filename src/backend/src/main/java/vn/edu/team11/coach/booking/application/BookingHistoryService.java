@@ -48,7 +48,7 @@ public class BookingHistoryService {
             List<String> refundStatuses, List<String> reconciliationStatuses) {}
     public record Ticket(String ticketCode, String status, Instant issuedAt, Instant checkedInAt) {}
     public record Seat(UUID physicalSeatId, String label, String travellerName, long fareAmountVnd, Ticket ticket) {}
-    public record Detail(Summary booking, List<Seat> seats, List<PaymentRepository.Refund> refunds,
+    public record Detail(Summary booking, String contactPhone, List<Seat> seats, List<PaymentRepository.Refund> refunds,
             List<PaymentRepository.Review> reconciliation, Instant serverTime) {}
     public record Page(List<Summary> items, int page, int size, long totalItems, Instant serverTime) {}
 
@@ -132,7 +132,7 @@ public class BookingHistoryService {
                     statuses(cases.stream().map(PaymentRepository.Review::status).toList()));
             var views = selected.stream().map(s -> new Seat(s.seatId(), s.label(), s.travellerName(), s.fareAmountVnd(),
                     s.ticketCode() == null ? null : new Ticket(s.ticketCode(), s.ticketStatus(), s.issuedAt(), s.checkedInAt()))).toList();
-            return new Detail(summary, views, obligations, cases, asOf);
+            return new Detail(summary, b.contactPhone(), views, obligations, cases, asOf);
         }).toList();
     }
 

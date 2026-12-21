@@ -16,6 +16,7 @@ export type Summary = {
 type Refund = { refundId: string; status: string; requestedAmountVnd: number }
 type Review = { reason: string; status: string; affectedAmountVnd: number | null }
 export type Detail = {
+  contactPhone: string | null
   booking: Summary
   serverTime: string
   seats: { physicalSeatId: string; label: string; travellerName: string; fareAmountVnd: number
@@ -26,7 +27,7 @@ export type Detail = {
 export type Page = { items: Summary[]; totalItems: number; serverTime: string }
 export type Payment = {
   bookingStatus: State; paymentStatus: string | null; expiresAt: string; serverTime: string
-  attempts: { attemptId: string; attemptOrdinal: number; amountVnd: number; status: string }[]
+  attempts: { attemptId: string; reference: string; attemptOrdinal: number; amountVnd: number; status: string }[]
   tickets: { ticketCode: string; status: string }[]
   refunds: Refund[]
   reconciliation: Review[]
@@ -40,7 +41,7 @@ export const history = (page: number, status: string, signal: AbortSignal) =>
 export const detail = (id: string, signal?: AbortSignal) => apiRequest<Detail>(path(id), { signal })
 export const payment = (id: string, signal?: AbortSignal) => apiRequest<Payment>(path(id) + '/payment-status', { signal })
 export const startPayment = (id: string, key: string, signal: AbortSignal) =>
-  apiRequest<{ checkoutUrl: string | null }>(path(id) + '/payment-attempts', {
+  apiRequest<{ reference: string; checkoutUrl: string | null }>(path(id) + '/payment-attempts', {
     method: 'POST', headers: { 'Idempotency-Key': key }, signal,
   })
 export const reconcile = (id: string, signal: AbortSignal) =>
@@ -92,4 +93,29 @@ export function recoverPayment(account: string): string | null {
   } catch {
     return null
   }
+}
+
+export const attemptKey = (account: string, id: string) => 'checkout:' + account + ':' + id
+export const returnKey = (account: string, ref: string) => 'return:' + account + ':' + ref
+
+export async function returnedBooking(account: string, ref: string, signal: AbortSignal) {
+  const saved = sessionStorage.getItem(returnKey(account, ref))
+  if (saved) return saved
+  const result = await apiRequest<{ bookingId: string }>('/payments/' + encodeURIComponent(ref) + '/booking', { signal })
+  return result.bookingId
+}
+
+export function checkoutState(result: Payment | undefined, account: string, id: string, left: number) {
+  const waiting = result?.paymentStatus === 'Pending' || result?.paymentStatus === 'Unknown'
+  const pending = result?.attempts.find(attempt => attempt.status === 'Pending')
+  const key = sessionStorage.getItem(attemptKey(account, id))
+  const resume = result?.paymentStatus === 'Pending' && key && pending &&
+    sessionStorage.getItem(returnKey(account, pending.reference)) === id
+  const payable = result?.bookingStatus === 'Pending' && left > 0 && result.paymentStatus !== 'Succeeded'
+    && (resume || (!waiting && result.attempts.length < 3))
+  return { waiting, payable }
+}
+
+export function routeTitle(name: string) {
+  return name.replace(/^Dữ liệu mô phỏng\s*[-–—]\s*/iu, '')
 }
