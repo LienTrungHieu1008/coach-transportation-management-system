@@ -123,6 +123,9 @@ export function AdminScheduleTripPage({ onOpenRoutes }: { onOpenRoutes?: () => v
   const [preview, setPreview] = useState<{ input: GenerationInput; result: Preview } | null>(null)
   const previewRevision = useRef(0)
   const [message, setMessage] = useState('')
+  const [formFeedback, setFormFeedback] = useState<{
+    section: 'schedule' | 'trip'; text: string; failed: boolean
+  } | null>(null)
   const [kpiState, setKpiState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [busy, setBusy] = useState(false)
   const [showRouteStop, setShowRouteStop] = useState(false)
@@ -164,11 +167,20 @@ export function AdminScheduleTripPage({ onOpenRoutes }: { onOpenRoutes?: () => v
       })
   }, [])
 
-  async function run(action: () => Promise<unknown>, success: string) {
-    setBusy(true); setMessage('')
-    try { await action(); await reload(); setMessage(success) }
-    catch (error) { setMessage((error as Error).message) }
-    finally { setBusy(false) }
+  async function run(action: () => Promise<unknown>, success: string, section?: 'schedule' | 'trip') {
+    setBusy(true); setMessage(''); setFormFeedback(null)
+    let saved = false
+    try {
+      await action()
+      saved = true
+      await reload()
+      if (section) setFormFeedback({ section, text: success, failed: false })
+      else setMessage(success)
+    } catch (error) {
+      const text = saved ? `${success} Chưa tải lại được danh sách.` : (error as Error).message
+      if (section) setFormFeedback({ section, text, failed: true })
+      else setMessage(text)
+    } finally { setBusy(false) }
   }
 
   function selectSchedule(schedule: Schedule) {
@@ -206,7 +218,10 @@ export function AdminScheduleTripPage({ onOpenRoutes }: { onOpenRoutes?: () => v
   function updateStop(index: number, key: 'arrivalOffsetMinutes' | 'departureOffsetMinutes', raw: string) {
     const value = raw === '' ? null : Number(raw)
     if (tripId) setEdit(current => ({ ...current, stops: current.stops.map((stop, position) =>
-      position === index ? { ...stop, [key]: value } : stop) }))
+      position === index
+        ? { ...stop, [key]: value, departureOffsetMinutes: position === current.stops.length - 1
+          ? null : key === 'departureOffsetMinutes' ? value : stop.departureOffsetMinutes }
+        : stop) }))
     else setGeneration(current => ({ ...current, stops: current.stops.map((stop, position) =>
       position === index ? { ...stop, [key]: value } : stop) }))
     invalidatePreview()
@@ -224,7 +239,7 @@ export function AdminScheduleTripPage({ onOpenRoutes }: { onOpenRoutes?: () => v
   async function previewGeneration() {
     const input = structuredClone(generation)
     const revision = ++previewRevision.current
-    setPreview(null); setBusy(true); setMessage('')
+    setPreview(null); setBusy(true); setMessage(''); setFormFeedback(null)
     try {
       const result = await apiRequest<Preview>('/admin/trip-generations/preview', { method: 'POST', body: input })
       if (revision === previewRevision.current) {
@@ -376,7 +391,7 @@ export function AdminScheduleTripPage({ onOpenRoutes }: { onOpenRoutes?: () => v
                     scheduleId ? `/admin/schedules/${scheduleId}` : '/admin/schedules',
                     { method: scheduleId ? 'PUT' : 'POST', body: scheduleForm },
                   )
-                }, 'Đã lưu lịch.')
+                }, 'Lưu lịch thành công.', 'schedule')
               }}
             >
               <p className="adm-form-title">
@@ -472,6 +487,11 @@ export function AdminScheduleTripPage({ onOpenRoutes }: { onOpenRoutes?: () => v
                   </button>
                 )}
               </div>
+              {formFeedback?.section === 'schedule' && (
+                <p role={formFeedback.failed ? 'alert' : 'status'} className={formFeedback.failed ? 'adm-alert' : 'admin-message'}>
+                  {formFeedback.text}
+                </p>
+              )}
             </form>
           </div>
         </section>
@@ -593,7 +613,7 @@ export function AdminScheduleTripPage({ onOpenRoutes }: { onOpenRoutes?: () => v
 
             <hr className="adm-divider" />
 
-            <p className="adm-hint">Giờ tại điểm dừng tính bằng phút từ giờ khởi hành đầu tiên.</p>
+            <p className="adm-hint">Nhập số phút tính từ giờ khởi hành. Điểm đầu rời bến ở phút 0.</p>
 
             {active.stops.length > 0 ? (
               <div className="adm-stop-timeline">
@@ -604,24 +624,29 @@ export function AdminScheduleTripPage({ onOpenRoutes }: { onOpenRoutes?: () => v
                       <strong>{stopNames.get(stop.stopId) ?? stop.stopId}</strong>
                     </div>
                     <div className="adm-stop-fields">
-                      <label className="adm-field">
-                        Đến
-                        <input
-                          type="number"
-                          min="0"
-                          value={stop.arrivalOffsetMinutes ?? ''}
-                          onChange={event => updateStop(index, 'arrivalOffsetMinutes', event.target.value)}
-                        />
-                      </label>
-                      <label className="adm-field">
-                        Đi
-                        <input
-                          type="number"
-                          min="0"
-                          value={stop.departureOffsetMinutes ?? ''}
-                          onChange={event => updateStop(index, 'departureOffsetMinutes', event.target.value)}
-                        />
-                      </label>
+                      {index > 0 && (
+                        <label className="adm-field">
+                          Cập bến (phút)
+                          <input
+                            type="number"
+                            min="0"
+                            value={stop.arrivalOffsetMinutes ?? ''}
+                            onChange={event => updateStop(index, 'arrivalOffsetMinutes', event.target.value)}
+                          />
+                        </label>
+                      )}
+                      {index < active.stops.length - 1 && (
+                        <label className="adm-field">
+                          Rời bến (phút)
+                          <input
+                            type="number"
+                            min="0"
+                            readOnly={index === 0}
+                            value={stop.departureOffsetMinutes ?? ''}
+                            onChange={event => updateStop(index, 'departureOffsetMinutes', event.target.value)}
+                          />
+                        </label>
+                      )}
                       {index < active.fares.length && (
                         <label className="adm-field">
                           Giá chặng tới (VND)
@@ -648,7 +673,7 @@ export function AdminScheduleTripPage({ onOpenRoutes }: { onOpenRoutes?: () => v
 
             {!tripId && !canPreview && (
               <p className="adm-notice-lock">
-                Điền đủ giờ đến, giờ đi và giá từng chặng trước khi xem trước. Giá 0 cần được nhập rõ.
+                Điền các ô giờ cập bến, rời bến và giá chặng đang hiển thị trước khi xem trước. Giá 0 cần được nhập rõ.
               </p>
             )}
 
@@ -672,7 +697,8 @@ export function AdminScheduleTripPage({ onOpenRoutes }: { onOpenRoutes?: () => v
                     if (preview) {
                       void run(
                         () => apiRequest<Trip[]>('/admin/trip-generations', { method: 'POST', body: preview.input }),
-                        'Đã tạo chuyến.',
+                        'Tạo chuyến thành công.',
+                        'trip',
                       )
                     }
                   }}
@@ -704,6 +730,11 @@ export function AdminScheduleTripPage({ onOpenRoutes }: { onOpenRoutes?: () => v
               )}
             </div>
 
+            {formFeedback?.section === 'trip' && (
+              <p role={formFeedback.failed ? 'alert' : 'status'} className={formFeedback.failed ? 'adm-alert' : 'admin-message'}>
+                {formFeedback.text}
+              </p>
+            )}
             {!tripId && preview && (
               <div className="adm-preview-box" aria-label="Chi tiết xem trước">
                 <p>
@@ -715,9 +746,11 @@ export function AdminScheduleTripPage({ onOpenRoutes }: { onOpenRoutes?: () => v
                 </p>
                 <div className="adm-preview-lists">
                   <ul>
-                    {preview.result.sampleStops.map(stop => (
+                    {preview.result.sampleStops.map((stop, index, stops) => (
                       <li key={stop.stopId}>
-                        {stopNames.get(stop.stopId) ?? stop.stopId}: đến {localDateTime(stop.arrival)}, đi {localDateTime(stop.departure)}
+                        {stopNames.get(stop.stopId) ?? stop.stopId}
+                        {index > 0 && ` · Cập bến ${localDateTime(stop.arrival)}`}
+                        {index < stops.length - 1 && ` · Rời bến ${localDateTime(stop.departure)}`}
                       </li>
                     ))}
                   </ul>
