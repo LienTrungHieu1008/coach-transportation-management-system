@@ -3,7 +3,7 @@ import { JourneyIcon } from '../journey/JourneyIcon'
 import { useCallback, useEffect, useState } from 'react'
 import { useSession } from '../../shared/session/sessionContext'
 import { BookingDetail } from './BookingDetail'
-import { routeTitle, detail, history, message, money, remaining, returnKey, returnedBooking, type Detail, type Page } from './bookingApi'
+import { routeTitle, detail, history, message, money, remaining, returnedBooking, type Detail, type Page } from './bookingApi'
 import './booking.css'
 
 const filters = [
@@ -29,7 +29,6 @@ export function MyBookingsPage() {
       if (reference && !id) {
         const target = await returnedBooking(user.accountId, reference, request.signal)
         if (!request.signal.aborted) {
-          sessionStorage.removeItem(returnKey(user.accountId, reference))
           setId(target)
           window.history.replaceState(null, '', location.pathname + '#my-bookings')
         }

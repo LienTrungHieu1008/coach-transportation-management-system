@@ -20,17 +20,17 @@ afterEach(() => {
   window.history.replaceState(null, '', '#home')
 })
 
-function mockApi() {
+function mockApi(booking = summary, attempts: Payment['attempts'] = []) {
   const fetcher = vi.fn(async (input: string) => {
     const url = new URL(input, window.location.origin)
     if (url.pathname === '/api/v1/auth/session') return response({ accountId, fullName: 'Nguyễn Văn A', role: 'PASSENGER' })
     if (url.pathname.endsWith('/payment-status')) return response({
-      ...summary, serverTime, attempts: [], tickets: [], refunds: [],
-      reconciliation: [{ reason: 'LATE', status: 'ReviewRequired', affectedAmountVnd: 100000 }],
+      ...booking, serverTime, attempts, tickets: [], refunds: [],
+      reconciliation: attempts.length ? [] : [{ reason: 'LATE', status: 'ReviewRequired', affectedAmountVnd: 100000 }],
     })
     if (url.pathname.endsWith('/payments/REF121/booking')) return response({ bookingId })
     if (url.pathname.endsWith(bookingId)) return response({
-      booking: summary, contactPhone: '0900000012', serverTime, seats: [], refunds: [], reconciliation: [],
+      booking, contactPhone: '0900000012', serverTime, seats: [], refunds: [], reconciliation: [],
     })
     if (url.pathname.endsWith('/bookings')) return response({ items: [summary], serverTime, totalItems: 1 })
     return response({ items: [], serverTime })
@@ -70,6 +70,20 @@ it('resolves a returned reference without using the last selected order', async 
   expect(screen.queryByRole('button', { name: 'Tiếp tục thanh toán' })).toBeNull()
   expect(fetcher.mock.calls.map(([url]) => url)).toContain('/api/v1/bookings/' + bookingId)
   expect(location.search).toBe('')
+})
+
+it('resumes the same pending attempt after VNPay Return in the same tab', async () => {
+  window.history.replaceState(null, '', '/?paymentRef=REF121#my-bookings')
+  sessionStorage.setItem(attemptKey(accountId, bookingId), 'saved-key')
+  sessionStorage.setItem(returnKey(accountId, 'REF121'), bookingId)
+  mockApi({
+    ...summary, bookingStatus: 'Pending', paymentStatus: 'Pending', expiresAt: '2026-12-19T01:10:00Z',
+  }, [{ reference: 'REF121', attemptId: 'a', attemptOrdinal: 1, amountVnd: 100000, status: 'Pending' }])
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Tiếp tục thanh toán' }))
+  expect(await screen.findByRole('button', { name: 'Tiếp tục lượt thanh toán' })).toBeTruthy()
+  expect(screen.getByText('VNPay Sandbox')).toBeTruthy()
+  expect(sessionStorage.getItem(attemptKey(accountId, bookingId))).toBe('saved-key')
 })
 
 it('only offers the saved pending attempt while the hold is valid', () => {

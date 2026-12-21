@@ -127,7 +127,7 @@ function PaymentView({ id, account }: { id: string; account: string }) {
         </article>
         <article className="bk-box">
           <h2>Phương thức thanh toán</h2>
-          <div className="bk-provider"><img src={logo} alt="VNPay" /> Cổng thanh toán VNPay <JourneyIcon name="check" /></div>
+          <div className="bk-provider"><img src={logo} alt="" /> <strong>VNPay Sandbox</strong> <JourneyIcon name="check" /></div>
         </article>
         <article className="bk-box bk-log" data-state={result.paymentStatus}>
           <h2>Lịch sử thanh toán</h2>
