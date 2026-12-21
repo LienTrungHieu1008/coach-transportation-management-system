@@ -148,6 +148,10 @@ def results_md(total, per):
         "- Lượt AI (21/12 tối, stack `team11-qa-ai`, cổng 8095, cùng mã ứng dụng): P11-01/02, P12-01/03 chạy với Gemini "
         "thật (`gemini-flash-lite-latest`), key lấy từ file env cục bộ ngoài repo, không ghi vào log hay minh chứng. Minh "
         "chứng ở [`evidence/pa5-final/ai/`](evidence/pa5-final/ai/) và ảnh giao diện trong `ui/`.",
+        "- Lượt VNPay (21/12 tối, stack `team11-qa-vnp`, cổng 8096, cùng mã ứng dụng): P09-01 thanh toán thật trên VNPay "
+        "Sandbox bằng merchant của nhóm và thẻ test NCB; tunnel IPN của nhóm không chạy trên máy QA nên nguyên query do VNPay "
+        "ký được chuyển tiếp vào IPN. TMN/secret đọc từ file env ngoài repo. Minh chứng ở "
+        "[`evidence/pa5-final/vnpay/`](evidence/pa5-final/vnpay/).",
         "- Tiền điều kiện khó tạo bằng luồng thật (lùi giờ chuyến, vé CheckedIn trước khi có S03, giá 100.005, đổi trạng thái "
         "Booking/Trip, lùi thời điểm hoạt động của phiên, tạm đổi tên bảng ticket) được đặt trong DB của stack thử và ghi "
         "ở Actual hoặc log.",
@@ -344,9 +348,9 @@ def write_report_xlsx(total, per):
         ("Project", "CTMS — Coach Transportation Management System (BusTrip), Team 11, PA5"),
         ("Build", f"main {D.COMMIT} (merge PR #77) — bản nộp"),
         ("Environment", "Windows 11, Docker Compose (nginx web, Spring Boot backend, PostgreSQL 16); stack dùng một lần "
-                        "team11-qa-final/-local/-katalon/-close; Chrome 159; Katalon Studio 11.7.0"),
+                        "team11-qa-final/-local/-katalon/-close/-ai/-vnp; Chrome 159; Katalon Studio 11.7.0"),
         ("Test data", "Fixture repo identity_accounts, trip_demo_runtime, booking_availability_runtime, pa5_trip_demo "
-                      "(D = ngày mai giờ VN lúc seed = 22/12/2026); tài khoản thử sinh mỗi lượt; VNPay TMN/secret chỉ dùng cho QA"),
+                      "(D = ngày mai giờ VN lúc seed = 22/12/2026); tài khoản thử sinh mỗi lượt; VNPay TMN/secret chỉ dùng cho QA, riêng P09-01 dùng merchant Sandbox của nhóm"),
         ("Evidence", "docs/test/evidence/pa5-final/ (log runner, JSON, ảnh UI, snapshot DB, report Katalon)"),
     ]
     for n, (k, v) in enumerate(meta, start=1):

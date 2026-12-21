@@ -15,6 +15,7 @@ SS, A4, C1, A3, UI, KAT, S1U = (E + "s02s03/", E + "a04/", E + "c01/", E + "a03/
                                 E + "s01-unavailable/")
 CO = E + "closeout/"
 AI = E + "ai/"
+VNP = E + "vnpay/"
 
 # Thứ tự in bảng; tên theo UC Specification v2 (docs/requirements).
 FEATURES = [
@@ -136,9 +137,10 @@ ROWS = {
     "TC5-P08-03": ("Pass", "2 confirm đồng thời cùng ghế → 201 và 409 SEAT_CONFLICT; expectedTotal cũ → 409 PRICE_CHANGED", [MAIN], []),
     "TC5-P08-04": ("Pass", "Gửi lại cùng key và body → 201 cùng bookingId, cùng expiresAt; DB 1 Booking; cùng key khác body → 409 "
                    "IDEMPOTENCY_CONFLICT", [MAIN], []),
-    "TC5-P09-01": ("Pass", "Attempt 201, checkout về sandbox.vnpayment.vn; IPN thành công giả lập (ký HMAC bằng secret thử "
-                   "của stack QA) → 00; Booking Confirmed, Payment Succeeded, đúng 2 vé Valid; return URL chỉ trả "
-                   "CHECK_PAYMENT_STATUS, không phát thêm vé", [R2], []),
+    "TC5-P09-01": ("Pass", "Thanh toán thật trên VNPay Sandbox (merchant của nhóm, thẻ test NCB) 450.000đ → VNPay trả "
+                   "ResponseCode 00, mã GD 15776293; nguyên query VNPay ký chuyển vào IPN → 00 (gửi lặp → 02, sửa số tiền → 97); "
+                   "Booking Confirmed, Payment Succeeded, đúng 2 vé Valid S05, S06; return chỉ trả CHECK_PAYMENT_STATUS; UI "
+                   "\"Đã xác nhận\", \"Đã nhận thanh toán\"", [VNP, R2], []),
     "TC5-P09-02": ("Pass", "Gửi lại IPN cũ → 02; IPN thứ hai khác mã giao dịch → 00 nhưng vẫn 2 vé cũ; sai chữ ký → 97; sai số "
                    "tiền → 04; redirect giả chữ ký → 400; Booking khác vẫn Pending, 0 vé", [R2], []),
     "TC5-P09-03": ("Pass", "Hủy Booking Pending rồi IPN thành công đến muộn → 00: Booking Cancelled, 0 vé, đối soát "
@@ -273,8 +275,9 @@ APPROVAL = {
     "TC5-P12-03": ("Nhánh \"FAQ lỗi\": FAQ là bộ cố định trong mã (StaticApprovedFaqRepository) nên không làm lỗi được trên "
                    "runtime; nhánh này có unit test CustomerSupportServiceTest.a7…", "Phần câu hỏi ngoài FAQ đã chạy với Gemini thật",
                    "Trung Hiếu duyệt"),
-    "TC5-P09-01": ("IPN do VNPay Sandbox gửi thật (stack QA tự ký IPN bằng secret thử)", "Không có merchant VNPay Sandbox "
-                   "của nhóm trên máy QA; luồng hệ thống từ attempt đến phát vé đã chạy thật", "Huy gửi minh chứng lần chạy Sandbox ở PR #77"),
+    "TC5-P09-01": ("VNPay tự gọi IPN server-to-server: IPN URL của merchant trỏ tunnel ngrok của nhóm, tunnel không chạy "
+                   "trên máy QA nên QA chuyển tiếp nguyên query do VNPay ký (không ký lại, không sửa)", "Thanh toán, chữ ký, mã giao dịch "
+                   "là thật từ VNPay Sandbox; querydr Sandbox trả 99 nên không đối soát tự động được", "Trung Hiếu duyệt; Huy bật tunnel nếu cần xem VNPay tự gọi IPN"),
 }
 
 # Lỗi phát hiện ở lượt 5. Không ca nào Fail vì các lỗi này; không lỗi nào chặn Expected của ca.
@@ -303,6 +306,10 @@ BUGS = [
 
 # Ghi nhận không mở bug (không tái hiện ổn định hoặc là hành vi hạ tầng của stack thử).
 OBSERVATIONS = [
+    "P09 (VNPay Sandbox thật, 21/12 tối): API querydr của Sandbox trả 99 \"Unexpected error\" cho mọi giao dịch, kể cả "
+    "giao dịch đã thành công, nên job đối soát không xác nhận được thanh toán khi IPN không tới. 2 lượt thử đầu đã trừ tiền "
+    "test nhưng Booking vẫn Pending vì tunnel IPN của nhóm tắt. Chưa xác định lỗi ở ứng dụng hay ở merchant nên chưa mở bug; "
+    "Huy kiểm tra quyền querydr của merchant. Khi demo phải bật tunnel IPN trước.",
     "P11 (Gemini thật, 21/12 tối): 2 lần gửi đầu tiên trên giao diện nhận \"Trợ lý AI tạm thời không khả dụng\" (503 "
     "AI_SERVICE_UNAVAILABLE). Log backend ghi Gemini trả upstream 503 UNAVAILABLE (provider quá tải tạm thời); bấm \"Thử lại\" "
     "thì có kết quả. Ứng dụng xử lý đúng UC-P11 A3 nên không mở bug; khi demo nên chuẩn bị nói trước tình huống này.",
