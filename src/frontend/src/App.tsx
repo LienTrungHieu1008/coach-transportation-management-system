@@ -289,6 +289,9 @@ function AppShell() {
   const isBrandOnLight = effectiveRoute !== 'home'
   const isNavigationMenuOpen = menu === 'navigation'
   const isUserMenuOpen = Boolean(session.user) && menu === 'account'
+  const hasSessionBanner = Boolean(
+    session.notice && !(session.notice.type === 'logged_out' && effectiveRoute !== 'home'),
+  )
 
 
   return (
@@ -325,7 +328,7 @@ function AppShell() {
                 className={`sk-nav-link ${isJourneyActive ? 'nav-active' : ''}`}
                 onClick={() => navigateJourney('home')}
               >
-                Tìm chuyến
+                Trang chủ
               </button>
               {session.hasRole('PASSENGER') && (
                 <button
@@ -501,7 +504,7 @@ function AppShell() {
                     </div>
                   )}
                 </div>
-              ) : effectiveRoute !== 'login' ? (
+              ) : effectiveRoute !== 'login' && effectiveRoute !== 'register' ? (
                 <button
                   type="button"
                   aria-label="Đăng nhập"
@@ -509,10 +512,7 @@ function AppShell() {
                   onClick={() => {
                     setMenu(null)
                     navigation.navigate('login', {
-                      returnTo:
-                        effectiveRoute === 'register'
-                          ? null
-                          : effectiveRoute,
+                      returnTo: effectiveRoute,
                     })
                   }}
                 >
@@ -527,7 +527,7 @@ function AppShell() {
             <button
               type="button"
               className="sk-menu-toggle"
-              aria-label={isNavigationMenuOpen ? '─É├│ng menu ─æiß╗üu h╞░ß╗¢ng' : 'Mß╗ƒ menu ─æiß╗üu h╞░ß╗¢ng'}
+              aria-label={isNavigationMenuOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
               aria-expanded={isNavigationMenuOpen}
               onClick={() => setMenu(isNavigationMenuOpen ? null : 'navigation')}
             >
@@ -537,7 +537,7 @@ function AppShell() {
         </div>
       </header>
 
-      {session.notice && !(session.notice.type === 'logged_out' && effectiveRoute !== 'home') && (
+      {hasSessionBanner && session.notice && (
         <div
           className={
             session.notice.type === 'error'
@@ -557,7 +557,7 @@ function AppShell() {
         id="main-content"
         ref={main}
         tabIndex={-1}
-        className={effectiveRoute === 'home' ? 'main-home' : 'main-inner'}
+        className={`${effectiveRoute === 'home' ? 'main-home' : 'main-inner'}${hasSessionBanner ? ' has-session-banner' : ''}`}
       >
         {effectiveRoute === 'home' && (
           <HomePage
@@ -676,7 +676,12 @@ function AppShell() {
         )}
         {effectiveRoute === 'admin-dashboard' && (
           <RouteGuard allowedRoles={['ADMINISTRATOR']} returnToRoute="admin-dashboard">
-            <AdminScheduleTripPage />
+            <AdminScheduleTripPage
+              onOpenRoutes={() => {
+                setMenu(null)
+                navigation.navigate('admin-routes')
+              }}
+            />
           </RouteGuard>
         )}
         {effectiveRoute === 'admin-bookings' && (
@@ -822,8 +827,8 @@ function AppShell() {
                   <JourneyIcon name="info" />
                 </span>
                 <div>
-                  <p className="section-kicker">Thông báo hệ thống</p>
-                  <h2 id="guide-modal-title">Hướng dẫn tra cứu công khai</h2>
+                  <p className="section-kicker">Hướng dẫn nhanh</p>
+                  <h2 id="guide-modal-title">Hướng dẫn tìm chuyến</h2>
                 </div>
               </div>
               <button

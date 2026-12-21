@@ -83,7 +83,7 @@ it('shows the duplicate email error at the email field and stays on registration
 it.each([
   { status: 400, code: 'INVALID_REGISTRATION_INPUT', message: 'Kiểm tra lại thông tin đăng ký.', fieldErrors: [{ field: 'phone', message: 'Nhập số điện thoại.' }], expected: 'Kiểm tra lại thông tin đăng ký.' },
   { status: 503, code: 'REGISTRATION_UNAVAILABLE', message: 'Chưa thể lưu tài khoản. Vui lòng thử lại sau.', fieldErrors: [], expected: 'Chưa thể lưu tài khoản. Vui lòng thử lại sau.' },
-  { status: 403, code: 'CSRF_INVALID', message: 'CSRF token is missing or invalid.', fieldErrors: [], expected: 'Yêu cầu đăng ký bị từ chối (lỗi quyền hoặc mã bảo vệ phiên CSRF).' },
+  { status: 403, code: 'CSRF_INVALID', message: 'CSRF token is missing or invalid.', fieldErrors: [], expected: 'Yêu cầu đăng ký không hợp lệ. Vui lòng tải lại trang và thử lại.' },
 ])('shows a localized $status error and preserves registration input', async ({ status, code, message, fieldErrors, expected }) => {
   mockRegistration(new Response(JSON.stringify({ code, message, fieldErrors }), { status }))
   await submitRegistration()

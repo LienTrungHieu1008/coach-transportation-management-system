@@ -161,12 +161,15 @@ describe('public journey connected to API', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Chuyến sắp khởi hành' }))
     await screen.findByRole('heading', { name: 'Chuyến sắp khởi hành' })
     expect(window.location.hash).toBe('#staff-departures')
-    const [first, second] = await screen.findAllByRole('button', { name: 'Chọn chuyến' })
+    const [first] = await screen.findAllByRole('button', { name: 'Chọn chuyến' })
     expect(screen.queryByRole('button', { name: 'Cập nhật trạng thái' })).toBeNull()
 
     fireEvent.click(first)
     expect(await screen.findByText('Đã chọn chuyến')).toBeTruthy()
     expect(window.location.hash).toBe('#staff-departures')
+    expect(screen.getAllByRole('article')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ chọn chuyến' }))
+    const second = (await screen.findAllByRole('button', { name: 'Chọn chuyến' }))[1]
     fireEvent.click(second)
     expect(second.getAttribute('aria-pressed')).toBe('true')
 
@@ -464,7 +467,7 @@ describe('public journey connected to API', () => {
     render(<App />)
     await waitFor(() => expect(resolveDepartures).toBeDefined())
 
-    fireEvent.click(screen.getByRole('button', { name: 'Tìm chuyến' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Trang chủ' }))
     expect(window.location.hash).toBe('#home')
     resolveDepartures?.(response({ code: 'UNAUTHENTICATED', message: 'Expired', fieldErrors: [] }, 401))
     await waitFor(() => expect(window.location.hash).toBe('#home'))
@@ -594,6 +597,11 @@ describe('public journey connected to API', () => {
     render(<App />)
     await screen.findByRole('heading', { name: 'Quản lý lịch và chuyến' })
     expect(window.location.hash).toBe('#admin-dashboard')
+    fireEvent.click(screen.getByRole('button', { name: 'Quản lý tuyến và điểm dừng' }))
+    await screen.findByRole('region', { name: 'Route and Stop management' })
+    expect(window.location.hash).toBe('#admin-routes')
+    expect(screen.getByRole('button', { name: 'Tuyến và trạm' }).classList.contains('nav-active')).toBe(true)
+    expect(screen.getByRole('button', { name: 'Quản trị' }).classList.contains('nav-active')).toBe(false)
   })
   it.each(['login', 'register'])('keeps the %s route available anonymously', async route => {
     window.history.replaceState(null, '', `/#${route}`)
@@ -768,7 +776,7 @@ describe('public journey connected to API', () => {
     trigger.focus()
     fireEvent.click(trigger)
 
-    const dialog = screen.getByRole('dialog', { name: 'Hướng dẫn tra cứu công khai' })
+    const dialog = screen.getByRole('dialog', { name: 'Hướng dẫn tìm chuyến' })
     expect(document.activeElement).toBe(dialog)
 
     const closeBtn = within(dialog).getByRole('button', { name: 'Đóng hộp thoại' })
