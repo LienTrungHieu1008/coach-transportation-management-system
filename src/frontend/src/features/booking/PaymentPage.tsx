@@ -94,7 +94,7 @@ function PaymentView({ id }: { id: string }) {
     && (result.attempts.length < 3 || key !== null)
   const valid = result?.tickets.filter(ticket => ticket.status === 'Valid') ?? []
   return <>
-    <header className="bk-heading"><h1>Thanh toán</h1><span className="bk-sandbox">VNPay</span>
+    <header className="bk-heading"><h1>Thanh toán</h1><span className="bk-sandbox">VNPay Sandbox</span>
       {booking && <p><code className="inline-code">{booking.booking.bookingReference}</code></p>}</header>
     {notice && <p className="panel" role="status">{notice}</p>}
     {booking && result ? <div className="bk-checkout">
