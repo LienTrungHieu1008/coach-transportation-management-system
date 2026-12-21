@@ -112,7 +112,11 @@ function PaymentView({ id, account }: { id: string; account: string }) {
   const { waiting: pending, payable } = checkoutState(result, account, id, left)
   const valid = result?.tickets.filter(ticket => ticket.status === 'Valid') ?? []
   return <>
+<<<<<<< HEAD
     <header className="bk-heading"><h1>Thanh toán</h1>
+=======
+    <header className="bk-heading"><h1>Thanh toán</h1><span className="bk-sandbox">VNPay Sandbox</span>
+>>>>>>> 10b0e0377be31e3026e12a7fcdcff39858ebd3b9
       {booking && <p><code className="inline-code">{booking.booking.bookingReference}</code></p>}</header>
     {errorText && <p role="alert">{errorText}</p>}
     {notice && <p className="panel" role="status">{notice}</p>}
