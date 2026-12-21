@@ -1,7 +1,7 @@
-# Hướng dẫn chạy TC5-P11-01/02, TC5-P12-01/03 với Gemini thật (owner: Hoàng)
+# Hướng dẫn chạy lại TC5-P11-01/02, TC5-P12-01/03 với Gemini thật
 
-Bốn ca này còn Blocked vì stack QA không có `GEMINI_API_KEY`. TC5-P11-03 đã Pass ở lượt đóng ca 21/12 với
-provider giả (`closeout/`), không cần chạy lại. Người có key chạy trên máy mình. **Không** gửi key qua
+Bốn ca này đã Pass ở lượt AI 21/12 (minh chứng `ai/`, runner `ai/pa5_cases_ai.py`). File này để chạy lại khi mã
+ứng dụng đổi. TC5-P11-03 đã Pass ở lượt đóng ca với provider giả (`closeout/`). Người có key chạy trên máy mình. **Không** gửi key qua
 chat, không ghi key vào file trong repo, không chụp màn hình có key. Key chỉ nằm trong biến môi trường của shell đang
 chạy; trình duyệt không bao giờ thấy key vì backend gọi Gemini.
 

@@ -17,6 +17,7 @@ Lượt 5 chạy lại toàn bộ 72 ca TC5, hồi quy PA4 + seed PA5 và 8 kị
 | `c01/` | C01-01…03 (runner `pa5_cases_c01.py`) |
 | `a03/` | Phần còn mở của A03-02/03: xe trùng khung giờ, Trip có Booking Confirmed, đổi xe/giá, song song (runner `pa5_cases_a03.py`) |
 | `s01-unavailable/` | S01-01: nguồn vé không đọc được → 503 `TRIP_DATA_UNAVAILABLE` (tạm đổi tên bảng `ticket` trên stack thử rồi đổi lại) |
+| `ai/` | Lượt AI trên `team11-qa-ai` (8095) với Gemini thật: P11-01/02, P12-01/03 (`pa5_cases_ai.py`, `ai-run-log.txt`, `responses.json` đủ request/response, `stack.txt`) |
 | `closeout/` | Lượt đóng ca trên `team11-qa-close` (8094): P04-04 và P10-02 đo mốc giờ đến từng giây, S03-02 với Booking Pending và Trip Cancelled, P11-03 với provider AI giả trả lời chậm (`gemini_stub.py`, `pa5_cases_closeout.py`, `closeout-run-log.txt`, `closeout-results.json`, payload provider nhận) |
 | `ui/` | Ảnh giao diện và snapshot DB của các bước kiểm tay |
 | `katalon/` | Report Katalon xuất từ lượt 1 (0/8, script cũ) và lượt cuối (8/8 Passed): CSV, JUnit, HTML, ảnh |
@@ -24,7 +25,7 @@ Lượt 5 chạy lại toàn bộ 72 ca TC5, hồi quy PA4 + seed PA5 và 8 kị
 | `pa5_steps.py` | Dữ liệu thử cụ thể và bước đánh số của 72 ca, dùng cho cột Test step của Excel |
 | `case_names.json` | Tên ngắn của 72 ca, dùng chung cho md và Excel |
 | `run_group.sh` | Chạy một nhóm runner trên stack dùng một lần `team11-qa-final` (cổng 8092) |
-| [`p11-p12-gemini-runbook.md`](p11-p12-gemini-runbook.md) | Hướng dẫn owner P11/P12 chạy 4 ca Blocked với Gemini thật |
+| [`p11-p12-gemini-runbook.md`](p11-p12-gemini-runbook.md) | Hướng dẫn chạy lại P11/P12 với Gemini thật (lượt AI 21/12 đã chạy theo cách tương tự) |
 
 Mỗi thư mục runner có `stack.txt` ghi commit và giờ chạy (UTC). Dòng `PASS`/`16/16 Pass` trong log là tổng kết của
 runner; trạng thái QA chính thức là cột Status trong `pa5-test-cases.md`.
@@ -34,7 +35,8 @@ runner; trạng thái QA chính thức là cột Status trong `pa5-test-cases.md
 - Docker Compose `compose.yaml`, mỗi nhóm runner một stack mới (`down -v` rồi `up --build`), fixture
   `identity_accounts.sql`, `trip_demo_runtime.sql`, `booking_availability_runtime.sql`, `pa5_trip_demo.sql`.
 - VNPay bật với mã TMN và secret sinh ngẫu nhiên mỗi lượt, **chỉ dùng cho QA**; IPN ký HMAC giả lập như
-  `PaymentWorkflowIT`. Không có merchant thật, không có `GEMINI_API_KEY`.
+  `PaymentWorkflowIT`. Không có merchant thật. Chỉ `team11-qa-ai` có `GEMINI_API_KEY` thật, đọc từ file env
+  cục bộ ngoài repo ngay lúc `docker compose up`; key không có trong repo, log hay minh chứng.
 - Kiểm tay: stack `team11-qa-local` (8091), `team11-qa-katalon` (8093) và `team11-qa-close` (8094), cùng mã ứng
   dụng, trình duyệt Chrome 159.
 - `team11-qa-close` tắt job dọn hold (`BOOKING_EXPIRY_CLEANUP_ENABLED=false`) và trỏ `GEMINI_BASE_URL` tới
@@ -69,3 +71,6 @@ python -I docs/test/evidence/pa5-final/build_pa5_docs.py   # sinh lại bảng m
   S03-02; `closeout-results.json` là kết quả cuối, log giữ cả ba lần.
 - P02-04 và P07-03 trên giao diện: thời điểm hoạt động của phiên được lùi trong DB của stack thử (`spring_session`)
   để mô phỏng rảnh 29:55 và 30:01; P07-03 giữ ghế thật rồi chờ đủ 10 phút, không sửa DB.
+- Lượt AI: lần chạy runner đầu dừng sau TC5-P11-02 vì câu SQL đếm Booking của runner sai tên cột (lỗi runner). Lần 2
+  chạy lại cả 4 ca, dùng lại 4 Trip đã thêm; lần 3 chạy riêng P11-01 với câu "sau 2 giờ chiều" để chuyến 20:00 đã hủy
+  nằm trong 5 chuyến đầu theo giờ. `responses.json` là kết quả cuối, `ai-run-log.txt` giữ cả ba lần.

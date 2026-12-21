@@ -19,7 +19,7 @@ cáo này, trong [`pa5-test-cases.md`](pa5-test-cases.md) và trong hai file Exc
 | Mục | Giá trị |
 |---|---|
 | Commit | `main` `f12d9af` (21/12/2026). Mã ứng dụng của nhánh bàn giao này giống hệt `f12d9af`; nhánh chỉ thêm tài liệu, script kiểm thử và Katalon |
-| Môi trường | Windows 11, Docker Compose `compose.yaml` (nginx web, backend Spring Boot, PostgreSQL 16, Flyway). Bốn project dùng một lần: `team11-qa-final` (8092, runner API), `team11-qa-local` (8091, kiểm tay), `team11-qa-katalon` (8093, Katalon và kiểm tay), `team11-qa-close` (8094, lượt đóng ca: mốc giờ chính xác, provider AI giả, phiên và hold hết hạn trên UI) |
+| Môi trường | Windows 11, Docker Compose `compose.yaml` (nginx web, backend Spring Boot, PostgreSQL 16, Flyway). Bốn project dùng một lần: `team11-qa-final` (8092, runner API), `team11-qa-local` (8091, kiểm tay), `team11-qa-katalon` (8093, Katalon và kiểm tay), `team11-qa-close` (8094, lượt đóng ca: mốc giờ chính xác, provider AI giả, phiên và hold hết hạn trên UI), `team11-qa-ai` (8095, Gemini thật cho P11/P12; key lấy từ file env cục bộ ngoài repo) |
 | Dữ liệu | `identity_accounts.sql`, `trip_demo_runtime.sql`, `booking_availability_runtime.sql`, `pa5_trip_demo.sql`; D = ngày mai giờ VN lúc seed = 22/12/2026. Tài khoản thử sinh mỗi lượt, mật khẩu không commit |
 | VNPay | Bật với mã TMN và secret **chỉ dùng cho QA**; IPN và return được giả lập bằng chữ ký HMAC như `PaymentWorkflowIT` |
 | Công cụ | Runner Python gọi API thật; Chrome 159 cho bước UI; Katalon Studio 11.7.0 |
@@ -38,9 +38,9 @@ Bản nộp `main` `f12d9af`, chạy lại toàn bộ ngày 21/12/2026, tester �
 |---|---|
 | Số use-case đã kiểm thử | **21** (20 UC + UC-C01 tính độc lập) |
 | Số ca kiểm thử | **72** |
-| Passed | **68** |
+| Passed | **72** |
 | Failed | **0** |
-| Blocked (chưa chạy được, cần duyệt) | **4** |
+| Blocked (chưa chạy được, cần duyệt) | **0** |
 
 - Lỗi mới: 4 (đều Low, Open), không gắn ca Fail nào.
 - Katalon: 8/8 Passed (21/12/2026 14:18:40, 2 phút 15,7 giây).
@@ -59,8 +59,8 @@ Số liệu sinh từ cùng nguồn với bảng mục 4 của `pa5-test-cases.m
 | UC-P08 | Create Temporary Booking — Giữ chỗ 10 phút, tạo Booking Pending | Huy | 4 | 4 | 0 | 0 |
 | UC-P09 | Make Test Payment — Thanh toán VNPay Sandbox, IPN, phát vé | Huy | 3 | 3 | 0 | 0 |
 | UC-P10 | Cancel Booking — Hủy Booking và yêu cầu hoàn tiền | Huy | 3 | 3 | 0 | 0 |
-| UC-P11 | Get AI Trip Recommendations — Gợi ý chuyến bằng AI (Gemini) | Hoàng | 3 | 1 | 0 | 2 |
-| UC-P12 | Ask AI Customer Support — Hỏi đáp hỗ trợ khách hàng bằng AI | Hoàng | 4 | 2 | 0 | 2 |
+| UC-P11 | Get AI Trip Recommendations — Gợi ý chuyến bằng AI (Gemini) | Hoàng | 3 | 3 | 0 | 0 |
+| UC-P12 | Ask AI Customer Support — Hỏi đáp hỗ trợ khách hàng bằng AI | Hoàng | 4 | 4 | 0 | 0 |
 | UC-S01 | View Upcoming Departures — Chuyến sắp khởi hành và số vé | Phương | 3 | 3 | 0 | 0 |
 | UC-S02 | Look Up Booking — Staff tra cứu Booking/vé | Đức Hiếu | 4 | 4 | 0 | 0 |
 | UC-S03 | Check In Passenger — Staff check-in từng vé | Đức Hiếu | 5 | 5 | 0 | 0 |
@@ -70,17 +70,14 @@ Số liệu sinh từ cùng nguồn với bảng mục 4 của `pa5-test-cases.m
 | UC-A02 | Manage Routes and Stops — Quản lý tuyến và điểm dừng | Phương | 4 | 4 | 0 | 0 |
 | UC-A03 | Manage Schedules and Trip Instances — Lịch chạy và sinh chuyến | Phương | 3 | 3 | 0 | 0 |
 | UC-A04 | Review Bookings and Operations Overview — Tổng quan Booking (chỉ đọc) | Trung Hiếu | 3 | 3 | 0 | 0 |
-| **Tổng** | 21 mục | | **72** | **68** | **0** | **4** |
+| **Tổng** | 21 mục | | **72** | **72** | **0** | **0** |
 
 ### Ca cần duyệt
 
 | ID | Status | Phần chưa xác minh | Lý do | Người xử lý tiếp |
 |---|---|---|---|---|
-| TC5-P11-01 | Blocked | Toàn bộ Expected: gợi ý đúng 5 chuyến thật từ provider | Môi trường QA không có `GEMINI_API_KEY`; không gửi key qua chat hay repo | Hoàng chạy trên máy có key theo runbook, gửi minh chứng đã che key |
-| TC5-P11-02 | Blocked | Toàn bộ Expected: câu mơ hồ, yêu cầu đặt giúp, không có chuyến khớp | Như TC5-P11-01 | Hoàng |
-| TC5-P12-01 | Blocked | Toàn bộ Expected: trả lời FAQ đã duyệt cho câu hỏi tự do | Như TC5-P11-01 | Hoàng |
-| TC5-P12-03 | Blocked | Toàn bộ Expected: câu ngoài FAQ, không bịa chính sách | Như TC5-P11-01 | Hoàng |
 | TC5-P09-01 | Pass | IPN do VNPay Sandbox gửi thật (stack QA tự ký IPN bằng secret thử) | Không có merchant VNPay Sandbox của nhóm trên máy QA; luồng hệ thống từ attempt đến phát vé đã chạy thật | Huy gửi minh chứng lần chạy Sandbox ở PR #77 |
+| TC5-P12-03 | Pass | Nhánh "FAQ lỗi": FAQ là bộ cố định trong mã (StaticApprovedFaqRepository) nên không làm lỗi được trên runtime; nhánh này có unit test CustomerSupportServiceTest.a7… | Phần câu hỏi ngoài FAQ đã chạy với Gemini thật | Trung Hiếu duyệt |
 
 ### Lỗi (Bug report)
 
@@ -93,6 +90,7 @@ Số liệu sinh từ cùng nguồn với bảng mục 4 của `pa5-test-cases.m
 
 Ghi nhận không mở bug:
 
+- P11 (Gemini thật, 21/12 tối): 2 lần gửi đầu tiên trên giao diện nhận "Trợ lý AI tạm thời không khả dụng" (503 AI_SERVICE_UNAVAILABLE). Log backend ghi Gemini trả upstream 503 UNAVAILABLE (provider quá tải tạm thời); bấm "Thử lại" thì có kết quả. Ứng dụng xử lý đúng UC-P11 A3 nên không mở bug; khi demo nên chuẩn bị nói trước tình huống này.
 - P06-03: khi DB dừng, thông báo lỗi hiện sau khoảng 60 giây (backend chờ kết nối DB, nginx trả 504). Đây là kịch bản làm hỏng hạ tầng có chủ đích; UI vẫn đúng: thông báo lỗi khác trạng thái rỗng.
 - S01 / bộ chọn chuyến: lượt QA trước có lúc phải bấm "Áp dụng bộ lọc" hai lần. Lượt 5 (tay và Katalon) không tái hiện.
 
@@ -127,7 +125,7 @@ các phần trước đó chỉ có test tự động hoặc chưa kiểm giao d
 | TC5-P10-02 | Pass (một phần): thiếu đúng mốc 12:00:00 | **Pass**: còn 12:00:00.500 → được hủy, hoàn 58.500; còn 11:59:59.500 → 409 `CANCELLATION_NOT_ALLOWED`, Booking vẫn Confirmed | [`closeout/`](evidence/pa5-final/closeout/) |
 | TC5-S03-02 | Pass (một phần): 2 nhánh không tạo được | **Pass**: Booking Pending → 409 `BOOKING_NOT_CONFIRMED`; Trip Cancelled, vé Valid → 409 `TRIP_NOT_ACTIVE`; vé không đổi, 0 audit | [`closeout/`](evidence/pa5-final/closeout/), [`s02s03/`](evidence/pa5-final/s02s03/), [`katalon/`](evidence/pa5-final/katalon/) |
 | TC5-P11-03 | Pass (một phần) | **Pass**: provider giả trả lời sau 15 giây → 503 `AI_TIMEOUT` sau 10,0 giây; payload gửi provider không có PII; câu có PII → 422, không gọi provider | [`closeout/`](evidence/pa5-final/closeout/), [`round2/`](evidence/pa5-final/round2/) |
-| TC5-P11-01/02, TC5-P12-01/03 | Blocked | Không đổi: thiếu `GEMINI_API_KEY`. Hoàng chạy và gửi minh chứng đã che key | — |
+| TC5-P11-01/02, TC5-P12-01/03 | Blocked | **Pass** với Gemini thật (lượt AI, `team11-qa-ai`): P11-01 đúng 5 chuyến thật, chuyến đã hủy bị loại; P11-02 hỏi lại / từ chối đặt giúp / báo không có chuyến, không tạo Booking; P12-01 4 câu trả lời đúng FAQ có nguồn; P12-03 không bịa chính sách, đưa kênh liên hệ. P12-03 nhánh "FAQ lỗi" chỉ có unit test (mục duyệt) | [`ai/`](evidence/pa5-final/ai/), [`p11-p12-ui-chat-transcript.txt`](evidence/pa5-final/ui/p11-p12-ui-chat-transcript.txt) |
 | 23 ca Pass (API) | Pass (API) | 16 ca thành **Pass** sau khi kiểm UI trên bản nộp: P01-01, P02-01, P03-01, P04-01/02/03, P05-01/02, P06-01, P07-01, P08-01, P10-01, S04-01, A01-01, A02-01, A03-01 (P04-03 qua Katalon). P05-03, P05-04, P12-04 là ca mức API, đạt đủ Expected nên thành **Pass**. Lượt đóng ca: P04-04 **Pass** (giờ đóng bán −999 ms còn Trip, +20 ms không còn); P02-04 **Pass** (UI rảnh 29:55 vẫn dùng được, 30:01 báo hết phiên); P07-03 **Pass** (UI giữ ghế thật, t0+9:59 còn khóa, t0+10:00 trống) | [`ui/`](evidence/pa5-final/ui/), [`regression/`](evidence/pa5-final/regression/), [`closeout/`](evidence/pa5-final/closeout/) |
 | TC5-P09-01 | Pass (API) | **Pass**, phạm vi ghi ở cột Actual và mục "Ca cần duyệt": luồng hệ thống attempt → IPN → phát vé chạy thật, IPN do stack QA ký bằng secret thử. Chưa có lần chạy với merchant VNPay Sandbox thật; Huy gửi minh chứng ở PR #77 | [`round2/`](evidence/pa5-final/round2/) |
 | C01 | 1 ca trong S03 | Tính **độc lập**, đủ 3 ca: TC5-C01-01/02/03 đều Pass | [`c01/`](evidence/pa5-final/c01/) |
@@ -170,7 +168,7 @@ lượt 1. Bảng từng kịch bản (tên, mã TC5, bước, kết quả) ở 
 | Yêu cầu | Kết quả |
 |---|---|
 | Mỗi UC đã hiện thực ≥ 3 ca, có mã, điều kiện/dữ liệu, bước, Expected | 21 mục, 72 ca; mục 2 của `pa5-test-cases.md`, sheet Test cases |
-| Chạy toàn bộ, đủ Actual/Status/Tester/Tested Date | 72/72 dòng đủ 4 cột. 68 Pass; 4 ca Blocked ghi lần thử (503 khi không có key) và lý do ở Actual |
+| Chạy toàn bộ, đủ Actual/Status/Tester/Tested Date | 72/72 dòng đủ 4 cột, 72 Pass |
 | Mỗi ca Failed dẫn tới mã lỗi | 0 ca Failed. 4 lỗi Low (B5-01…B5-04) gắn vào ca Pass đã phát hiện ra chúng |
 | Trang tổng kết, đối chiếu số liệu | Mục 2. Cùng nguồn `pa5_final_data.py`; script kiểm 72 ID khớp giữa thiết kế, kết quả và tên ca, và mọi link minh chứng tồn tại |
 | Ca bị chặn hoặc chạy một phần để duyệt | Mục 2 "Ca cần duyệt", `pa5-test-cases.md` mục 5, sheet Approval |
@@ -183,9 +181,9 @@ lượt 1. Bảng từng kịch bản (tên, mã TC5, bước, kết quả) ở 
 
 ## 6. Rủi ro và việc còn lại
 
-1. **4 ca Blocked (P11-01/02, P12-01/03):** cần provider Gemini thật. Hoàng chạy trên máy có key
-   theo [`p11-p12-gemini-runbook.md`](evidence/pa5-final/p11-p12-gemini-runbook.md) và trả minh chứng đã che key. Nếu
-   nộp trước khi có, giữ Blocked.
+1. **P11/P12 phụ thuộc Gemini thật:** lượt AI có 2 lần Gemini trả 503 UNAVAILABLE (quá tải tạm thời), ứng dụng hiện
+   "Trợ lý AI tạm thời không khả dụng" và bấm "Thử lại" là có kết quả. Khi demo nên chuẩn bị tình huống này. Key Gemini
+   dùng cho lượt này nằm trong file env cục bộ của nhóm; nên đổi key sau khi nộp nếu key đã được chia sẻ qua kênh khác.
 2. **TC5-P09-01:** chờ minh chứng VNPay Sandbox của Huy. Nếu Trung Hiếu không chấp nhận IPN tự ký, đổi thành Blocked.
 3. **Định dạng nộp:** PA5 yêu cầu thư mục `PA5-Group[ID]` nén thành `PA5-Group[ID].zip`. Bản ZIP của nhánh này là gói
    kiểm thử để Trung Hiếu ghép vào bài nộp chung, không phải file nộp cuối.

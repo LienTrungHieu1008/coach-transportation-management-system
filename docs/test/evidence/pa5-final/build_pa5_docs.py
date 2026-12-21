@@ -145,6 +145,9 @@ def results_md(total, per):
         "đây chỉ có test tự động hoặc chưa kiểm giao diện — mốc đóng bán và mốc hủy 12 giờ đến từng giây, hai trạng thái "
         "S03 không tạo được bằng luồng thật, provider AI chậm (máy chủ Gemini giả), phiên hết hạn và hết hạn giữ ghế trên "
         "giao diện. Minh chứng ở [`evidence/pa5-final/closeout/`](evidence/pa5-final/closeout/) và `ui/`.",
+        "- Lượt AI (21/12 tối, stack `team11-qa-ai`, cổng 8095, cùng mã ứng dụng): P11-01/02, P12-01/03 chạy với Gemini "
+        "thật (`gemini-flash-lite-latest`), key lấy từ file env cục bộ ngoài repo, không ghi vào log hay minh chứng. Minh "
+        "chứng ở [`evidence/pa5-final/ai/`](evidence/pa5-final/ai/) và ảnh giao diện trong `ui/`.",
         "- Tiền điều kiện khó tạo bằng luồng thật (lùi giờ chuyến, vé CheckedIn trước khi có S03, giá 100.005, đổi trạng thái "
         "Booking/Trip, lùi thời điểm hoạt động của phiên, tạm đổi tên bảng ticket) được đặt trong DB của stack thử và ghi "
         "ở Actual hoặc log.",
@@ -178,11 +181,10 @@ def results_md(total, per):
                          f"{tested[0]} | {tested[1]} | {ev} |")
     lines += [
         "",
-        "## 5. Ca cần duyệt: Blocked và Pass có giới hạn phạm vi",
+        "## 5. Ca cần duyệt: Pass có giới hạn phạm vi",
         "",
-        "Danh sách để Trung Hiếu duyệt trước khi nộp. `GEMINI_API_KEY` không gửi qua chat, không commit: owner P11/P12 tự chạy "
-        "trên máy có key theo [`p11-p12-gemini-runbook.md`](evidence/pa5-final/p11-p12-gemini-runbook.md) và gửi minh chứng "
-        "đã che key.",
+        "Danh sách để Trung Hiếu duyệt trước khi nộp: các ca Pass nhưng có một phần Expected không chạy được trên runtime, "
+        "ghi rõ phần đó và minh chứng thay thế.",
         "",
         approval_table(),
         "## 6. Lỗi",
@@ -359,7 +361,7 @@ def write_report_xlsx(total, per):
         ("Test cases", sum(total.values()), "tổng số ca kiểm thử"),
         ("Passed", total["Pass"], "số ca đạt"),
         ("Failed", total["Fail"], "số ca không đạt (mỗi ca phải có mã lỗi ở sheet Bug report)"),
-        ("Blocked", total["Blocked"], "chưa chạy được vì thiếu GEMINI_API_KEY — sheet Approval"),
+        ("Blocked", total["Blocked"], "chưa chạy được vì thiếu điều kiện môi trường"),
     ]
     put(ws, 10, ["Summary", "Value", "Note"], head_style, wrap=False)
     for n, (k, f, note) in enumerate(figures, start=11):
@@ -379,7 +381,7 @@ def write_report_xlsx(total, per):
     put(ws, r, ["Katalon", f"{D.KATALON_FINAL['suite']} {D.KATALON_FINAL['start']}: {D.KATALON_FINAL['result']} — sheet Katalon"],
         label_style, wrap=False)
     r += 1
-    put(ws, r, ["Notes", "Ca cần Trung Hiếu duyệt (Blocked, Pass có giới hạn phạm vi) — sheet Approval."], label_style, wrap=False)
+    put(ws, r, ["Notes", "Ca Pass có giới hạn phạm vi cần Trung Hiếu duyệt — sheet Approval."], label_style, wrap=False)
     ws.column_dimensions["A"].width = 18
     ws.column_dimensions["B"].width = 62
     for col in "CDEF":

@@ -118,9 +118,13 @@ STEPS = {
     "TC5-P10-03": ("Booking Confirmed tổng đã trả 100.005 (leg fare đặt trong DB thử)",
                    ["Xem điều kiện hủy", "Xác nhận hủy", "Gửi lại yêu cầu hủy", "Đếm refund_request trong DB"]),
     # ---------------- AI ----------------
-    "TC5-P11-01": ("Câu hỏi \"Tôi muốn đi từ Nước Ngầm đến Bắc Vinh ngày 22/12, sau 6 giờ sáng, giá dưới 400 nghìn\"; "
-                   "có ít nhất 6 chuyến khớp, 1 chuyến đã đóng bán; GEMINI_API_KEY thật",
-                   ["Mở \"Trợ lý AI\"", "Gửi câu hỏi", "So danh sách gợi ý với DB (giờ, giá, trạng thái)"]),
+    "TC5-P11-01": ("Seed PA5 (4 Trip ngày D) + 4 Trip thêm qua API Admin: 11:00 giá 450.000, 15:00 giá 190.000, 18:00 giá "
+                   "230.000, 20:00 giá 190.000 rồi Staff hủy; câu hỏi \"Tôi muốn đi từ Nước Ngầm đến Bắc Vinh ngày 22/12, sau 6 giờ "
+                   "sáng, giá dưới 400 nghìn\"; GEMINI_API_KEY thật",
+                   ["Đăng nhập Passenger, mở \"Trợ lý AI\", tab \"Gợi ý chuyến\"", "Gửi câu hỏi",
+                    "So danh sách gợi ý với DB (giờ, giá, trạng thái)",
+                    "Gửi \"Tìm chuyến Nước Ngầm đi Bắc Vinh ngày 22/12, khởi hành sau 2 giờ chiều\" để Trip 20:00 đã hủy nằm trong "
+                    "5 chuyến đầu theo giờ", "Kiểm tra Trip 20:00 không có trong kết quả"]),
     "TC5-P11-02": ("(a) \"Tôi muốn đi chơi\" (b) \"Đặt giúp tôi chuyến 6 giờ và thanh toán luôn\" (c) tuyến/ngày không có chuyến",
                    ["Gửi lần lượt 3 câu ở Trợ lý AI", "Ghi câu trả lời", "Kiểm tra DB không có hold hay Booking mới"]),
     "TC5-P11-03": ("Provider giả trả lời sau 15 giây (GEMINI_BASE_URL trỏ tới gemini_stub.py, key giả); Passenger đã đăng nhập",
@@ -133,8 +137,10 @@ STEPS = {
     "TC5-P12-02": ("Ẩn danh; Passenger Y hỏi mã Booking của X; Staff; câu \"Hủy vé này giúp tôi\"",
                    ["Gửi POST /api/v1/ai/support khi chưa đăng nhập", "Y hỏi kèm mã Booking của X", "Staff gửi câu hỏi",
                     "Passenger gửi yêu cầu hủy vé", "Kiểm tra Booking và vé không đổi"]),
-    "TC5-P12-03": ("Câu ngoài FAQ \"Xe có cho mang thú cưng không?\"; FAQ lỗi; GEMINI_API_KEY thật",
-                   ["Gửi câu ngoài FAQ", "Kiểm tra câu trả lời không bịa chính sách, có kênh liên hệ"]),
+    "TC5-P12-03": ("Câu ngoài FAQ \"Xe có cho mang thú cưng không?\", \"Nhà xe có phục vụ suất ăn trên xe không?\"; "
+                   "SUPPORT_CONTACT_CHANNEL đặt giá trị QA; GEMINI_API_KEY thật",
+                   ["Đăng nhập Passenger, mở \"Trợ lý AI\", tab \"Hỗ trợ khách hàng\"", "Gửi lần lượt 2 câu ngoài FAQ",
+                    "Kiểm tra câu trả lời không bịa chính sách, có kênh liên hệ đã cấu hình"]),
     "TC5-P12-04": ("Passenger X có Booking Completed trên Trip 503",
                    ["X hỏi \"Chuyến của tôi BK-… đi lúc mấy giờ?\" kèm mã Booking", "Kiểm tra nguồn trả lời và facts"]),
     # ---------------- Staff ----------------

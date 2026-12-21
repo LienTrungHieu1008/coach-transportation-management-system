@@ -14,6 +14,7 @@ REG, MAIN, R2, R3 = E + "regression/", E + "main/", E + "round2/", E + "round3/"
 SS, A4, C1, A3, UI, KAT, S1U = (E + "s02s03/", E + "a04/", E + "c01/", E + "a03/", E + "ui/", E + "katalon/",
                                 E + "s01-unavailable/")
 CO = E + "closeout/"
+AI = E + "ai/"
 
 # Thứ tự in bảng; tên theo UC Specification v2 (docs/requirements).
 FEATURES = [
@@ -151,21 +152,34 @@ ROWS = {
                    "Confirmed; Booking có vé CheckedIn → TICKET_ALREADY_CHECKED_IN, UI chặn \"Đặt chỗ có vé đã check-in.\"",
                    [CO, R2, UI + "p10-cancel-blocked-checked-in.jpg"], []),
     "TC5-P10-03": ("Pass", "Tổng đã trả 100.005 → hoàn 90.005, phí 10.000; hủy lặp 200; refund_request đúng 1 dòng 90.005", [R2], []),
-    "TC5-P11-01": ("Blocked", "Đã thử trên bản nộp: câu hỏi tìm chuyến hợp lệ → 503 AI_SERVICE_UNAVAILABLE, gợi ý UC-P04 (không "
-                   "có `GEMINI_API_KEY`). Chưa đối chiếu được Expected vì cần provider thật trả gợi ý", [R2], []),
-    "TC5-P11-02": ("Blocked", "Như TC5-P11-01: không có provider thật nên chưa kiểm được câu trả lời cho câu mơ hồ, yêu cầu "
-                   "đặt giúp, tuyến không có chuyến", [R2], []),
+    "TC5-P11-01": ("Pass", "Gemini thật; thêm 4 Trip ngày D qua API Admin (11:00 giá 450.000; 15:00; 18:00; 20:00 bị Staff hủy) → "
+                   "8 Trip, 6 Trip khớp. Câu \"…ngày 22/12, sau 6 giờ sáng, giá dưới 400 nghìn\" → 200, tiêu chí áp dụng ≥06:00, "
+                   "≤400.000; đúng 5 Trip 06:00/09:00/13:00/15:00/18:00, tăng dần giờ lên, giá 225.000/210.000/325.000/190.000/"
+                   "230.000 khớp DB; không có Trip 450.000. Câu \"sau 2 giờ chiều\" → 15:00, 18:00, 22:30: Trip 20:00 đã hủy bị "
+                   "loại dù nằm trong 5 chuyến đầu theo giờ. UI: 5 thẻ chuyến cùng giờ, giá, giờ đóng bán",
+                   [AI, UI + "p11-01-ui-retry-5-trips.jpg", UI + "p11-01-ui-trip-cards-15h-18h.jpg",
+                    UI + "p11-p12-ui-chat-transcript.txt"], []),
+    "TC5-P11-02": ("Pass", "Gemini thật: \"Tôi muốn đi chơi\" → Clarification INVALID_CRITERIA, hỏi lại điểm đi/đến, thiếu "
+                   "fromStop/toStop/boardingDate; \"Đặt giúp … và thanh toán luôn\" → ACTION_NOT_ALLOWED \"…không thực hiện đặt vé, "
+                   "giữ ghế, thanh toán…\", gợi ý UC-P04; ngày 30/12 không có chuyến → NO_RESULT \"Không có chuyến xe thật nào phù "
+                   "hợp…\". DB booking/seat_allocation/ticket 5/5/0 trước và sau, tài khoản hỏi 0 Booking. UI: thông báo không hỗ "
+                   "trợ đặt giúp", [AI, UI + "p11-02-ui-action-not-allowed.jpg", UI + "p11-p12-ui-chat-transcript.txt"], []),
     "TC5-P11-03": ("Pass", "Provider giả trả lời sau 15 giây: câu hợp lệ → 503 AI_TIMEOUT sau 10,0 giây, gợi ý UC-P04; "
                    "provider nhận 1 request, không có email, SĐT, họ tên tài khoản hay mã Booking; câu có email/SĐT → 422 "
                    "AI_UNSAFE_INPUT, provider không nhận thêm request; 6 yêu cầu/phút → yêu cầu thứ 6 bị 429",
                    [CO, CO + "p11-03-provider-payload.json", R2], []),
-    "TC5-P12-01": ("Blocked", "Đã thử trên bản nộp: câu hỏi tự do không kèm mã → 503 AI_SERVICE_UNAVAILABLE, gợi ý UC-P04 "
-                   "(không có `GEMINI_API_KEY`). Chưa đối chiếu được câu trả lời FAQ", [R3], []),
+    "TC5-P12-01": ("Pass", "Gemini thật, 4 câu → 200 FAQ_APPROVED: giữ ghế → seat_hold \"10 phút kể từ lúc tạo\"; thanh toán "
+                   "→ payment \"VNPay Sandbox\"; hủy/hoàn → cancellation_refund 90%, ≥12 giờ, nhà xe hủy 100%; check-in → "
+                   "check_in \"mỗi vé chỉ check-in được một lần\". Mỗi câu có sourceRef <chủ đề>:faq-pa5-v1.0 và nhãn chủ đề; "
+                   "nội dung khớp FAQ đã duyệt. UI: nhãn \"GIỮ GHẾ\" và câu trả lời 10 phút",
+                   [AI, UI + "p12-01-ui-seat-hold-faq.jpg", UI + "p11-p12-ui-chat-transcript.txt"], []),
     "TC5-P12-02": ("Pass", "Ẩn danh → 401 AI_LOGIN_REQUIRED; Y hỏi Booking của X → 404 AI_BOOKING_INACCESSIBLE, giống mã không tồn "
                    "tại; Staff → 403; \"Hủy vé này giúp tôi\" → 200 Fallback ACTION_NOT_ALLOWED; không lộ facts; Booking và vé "
                    "không đổi", [R3], []),
-    "TC5-P12-03": ("Blocked", "Như TC5-P12-01: câu ngoài FAQ → 503 AI_SERVICE_UNAVAILABLE; chưa kiểm được câu trả lời của "
-                   "provider thật", [R3], []),
+    "TC5-P12-03": ("Pass", "Gemini thật: \"Xe có cho mang thú cưng không?\" và \"…suất ăn trên xe…\" → 200 Fallback "
+                   "POLICY_UNKNOWN (UC-P12-A2): nói chưa có chính sách được duyệt, không bịa quy định, đưa kênh liên hệ đã cấu hình "
+                   "(contactChannel = giá trị QA), gợi ý UC-P04. UI: thẻ \"Kênh liên hệ\" và nút \"Tìm chuyến thủ công\"",
+                   [AI, UI + "p12-03-ui-out-of-faq-contact.jpg", UI + "p11-p12-ui-chat-transcript.txt"], []),
     "TC5-P12-04": ("Pass", "Booking P09 của X trên T503 (Departed → Completed qua API); X hỏi kèm mã Booking → 200 Success, nguồn "
                    "BOOKING_QUERY_PORT, facts đúng Booking của X; stack không có GEMINI_API_KEY vẫn 200 → nhánh này không gọi "
                    "Gemini, facts không rời backend", [R3], []),
@@ -256,11 +270,9 @@ ROWS = {
 # Ca cần Trung Hiếu duyệt: mọi ca Blocked và ca Pass có giới hạn phạm vi.
 # id: (phần chưa xác minh, lý do, người xử lý tiếp)
 APPROVAL = {
-    "TC5-P11-01": ("Toàn bộ Expected: gợi ý đúng 5 chuyến thật từ provider", "Môi trường QA không có `GEMINI_API_KEY`; "
-                   "không gửi key qua chat hay repo", "Hoàng chạy trên máy có key theo runbook, gửi minh chứng đã che key"),
-    "TC5-P11-02": ("Toàn bộ Expected: câu mơ hồ, yêu cầu đặt giúp, không có chuyến khớp", "Như TC5-P11-01", "Hoàng"),
-    "TC5-P12-01": ("Toàn bộ Expected: trả lời FAQ đã duyệt cho câu hỏi tự do", "Như TC5-P11-01", "Hoàng"),
-    "TC5-P12-03": ("Toàn bộ Expected: câu ngoài FAQ, không bịa chính sách", "Như TC5-P11-01", "Hoàng"),
+    "TC5-P12-03": ("Nhánh \"FAQ lỗi\": FAQ là bộ cố định trong mã (StaticApprovedFaqRepository) nên không làm lỗi được trên "
+                   "runtime; nhánh này có unit test CustomerSupportServiceTest.a7…", "Phần câu hỏi ngoài FAQ đã chạy với Gemini thật",
+                   "Trung Hiếu duyệt"),
     "TC5-P09-01": ("IPN do VNPay Sandbox gửi thật (stack QA tự ký IPN bằng secret thử)", "Không có merchant VNPay Sandbox "
                    "của nhóm trên máy QA; luồng hệ thống từ attempt đến phát vé đã chạy thật", "Huy gửi minh chứng lần chạy Sandbox ở PR #77"),
 }
@@ -291,6 +303,9 @@ BUGS = [
 
 # Ghi nhận không mở bug (không tái hiện ổn định hoặc là hành vi hạ tầng của stack thử).
 OBSERVATIONS = [
+    "P11 (Gemini thật, 21/12 tối): 2 lần gửi đầu tiên trên giao diện nhận \"Trợ lý AI tạm thời không khả dụng\" (503 "
+    "AI_SERVICE_UNAVAILABLE). Log backend ghi Gemini trả upstream 503 UNAVAILABLE (provider quá tải tạm thời); bấm \"Thử lại\" "
+    "thì có kết quả. Ứng dụng xử lý đúng UC-P11 A3 nên không mở bug; khi demo nên chuẩn bị nói trước tình huống này.",
     "P06-03: khi DB dừng, thông báo lỗi hiện sau khoảng 60 giây (backend chờ kết nối DB, nginx trả 504). Đây là kịch bản "
     "làm hỏng hạ tầng có chủ đích; UI vẫn đúng: thông báo lỗi khác trạng thái rỗng.",
     "S01 / bộ chọn chuyến: lượt QA trước có lúc phải bấm \"Áp dụng bộ lọc\" hai lần. Lượt 5 (tay và Katalon) không tái hiện.",
