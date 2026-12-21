@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -23,6 +24,7 @@ import org.slf4j.LoggerFactory;
 import vn.edu.team11.coach.ai.application.OwnedBookingFactsReader.BookingAccessException;
 import vn.edu.team11.coach.ai.application.OwnedBookingFactsReader.OwnedBookingFacts;
 import vn.edu.team11.coach.ai.application.OwnedBookingFactsReader.SeatTicketFact;
+import vn.edu.team11.coach.ai.domain.ConversationTurn;
 import vn.edu.team11.coach.ai.domain.FallbackReason;
 import vn.edu.team11.coach.ai.domain.FaqEntry;
 import vn.edu.team11.coach.ai.domain.InputSanitizer;
@@ -44,7 +46,6 @@ public final class CustomerSupportService {
     private static final DateTimeFormatter VIETNAM_DATE_TIME =
             DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy").withZone(VIETNAM_ZONE);
     private static final Pattern BOOKING_REF_PATTERN = Pattern.compile("^[A-Za-z0-9-]{1,64}$");
-    private static final Pattern EMBEDDED_BOOKING_REF_PATTERN = Pattern.compile("(?i)\\b(BK-[A-Za-z0-9-]{2,61})\\b");
     private static final Pattern ACTION_INTENT_HINT = Pattern.compile(
             "(?iu)\\b(đặt\\s+giúp|giữ\\s+ghế\\s+giúp|giữ\\s+giúp|đổi\\s+ghế|hủy\\s+giúp|hủy\\s+đặt\\s+chỗ\\s+này|hủy\\s+vé\\s+này|thanh\\s+toán\\s+giúp|xác\\s+nhận\\s+thanh\\s+toán|xuất\\s+vé\\s+giúp|hoàn\\s+tiền\\s+giúp)\\b");
     private static final Pattern DIGITS_PATTERN = Pattern.compile("\\d+");
@@ -96,6 +97,15 @@ public final class CustomerSupportService {
             String explicitTripId,
             String explicitBookingReference,
             RequesterContext requester) {
+        return answer(rawMessage, explicitTripId, explicitBookingReference, List.of(), requester);
+    }
+
+    public CustomerSupportOutcome answer(
+            String rawMessage,
+            String explicitTripId,
+            String explicitBookingReference,
+            List<ConversationTurn> rawHistory,
+            RequesterContext requester) {
         Objects.requireNonNull(requester, "requester must not be null");
         String requestId = "req-" + UUID.randomUUID();
         Instant now = clock.instant();
@@ -141,7 +151,7 @@ public final class CustomerSupportService {
         // 3. Validate explicit reference inputs or embedded Booking reference in message BEFORE calling Gemini.
         String normalizedBookingRef = normalizeOptional(explicitBookingReference);
         if (normalizedBookingRef == null) {
-            normalizedBookingRef = extractEmbeddedBookingReference(safeInput.text());
+            normalizedBookingRef = InputSanitizer.extractEmbeddedBookingReference(safeInput.text());
         }
         String normalizedTripId = normalizeOptional(explicitTripId);
         if (normalizedBookingRef != null) {
@@ -175,12 +185,13 @@ public final class CustomerSupportService {
             LOG.warn("Unable to preload approved FAQs for prompt: requestId={}", requestId);
         }
 
+        List<ConversationTurn> safeHistory = sanitizeSupportHistory(rawHistory);
         LlmGenerationResult classificationResult;
         try {
-            classificationResult = llmGateway.generateText(
-                    promptBuilder.buildClassificationSystemInstruction(approvedFaqsForPrompt),
-                    safeInput,
-                    deadline);
+            String classificationPrompt = promptBuilder.buildClassificationSystemInstruction(approvedFaqsForPrompt);
+            classificationResult = safeHistory.isEmpty()
+                    ? llmGateway.generateText(classificationPrompt, safeInput, deadline)
+                    : llmGateway.generateText(classificationPrompt, safeHistory, safeInput, deadline);
         } catch (AiProviderAccessException ex) {
             LOG.warn("Support intent classification failed: requestId={} errorCode={}", requestId, ex.errorCode());
             return mapProviderException(requestId, ex, defaultFallbackUc);
@@ -760,6 +771,24 @@ public final class CustomerSupportService {
                 null);
     }
 
+    private List<ConversationTurn> sanitizeSupportHistory(List<ConversationTurn> rawHistory) {
+        if (rawHistory == null || rawHistory.isEmpty()) {
+            return List.of();
+        }
+        List<ConversationTurn> sanitized = new ArrayList<>();
+        for (ConversationTurn turn : rawHistory) {
+            if (turn == null) {
+                continue;
+            }
+            inputSanitizer.sanitizeHistoryTurn(turn.text(), ConversationTurn.MAX_TURN_LENGTH)
+                    .ifPresent(clean -> sanitized.add(new ConversationTurn(turn.role(), clean)));
+        }
+        if (sanitized.size() > ConversationTurn.MAX_TURNS) {
+            return List.copyOf(sanitized.subList(sanitized.size() - ConversationTurn.MAX_TURNS, sanitized.size()));
+        }
+        return List.copyOf(sanitized);
+    }
+
     private boolean isUnsafeReference(String reference) {
         return inputSanitizer.sanitizeOrReject(reference) instanceof SafeInputResult.Rejected;
     }
@@ -889,14 +918,6 @@ public final class CustomerSupportService {
 
     private static boolean hasText(String value) {
         return value != null && !value.isBlank();
-    }
-
-    private static String extractEmbeddedBookingReference(String text) {
-        if (text == null || text.isBlank()) {
-            return null;
-        }
-        var matcher = EMBEDDED_BOOKING_REF_PATTERN.matcher(text);
-        return matcher.find() ? matcher.group(1) : null;
     }
 
     private static String normalizeOptional(String value) {

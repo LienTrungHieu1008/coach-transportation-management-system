@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -19,6 +20,7 @@ import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import vn.edu.team11.coach.ai.domain.ConversationTurn;
 import vn.edu.team11.coach.ai.domain.CriteriaValidationResult;
 import vn.edu.team11.coach.ai.domain.FallbackReason;
 import vn.edu.team11.coach.ai.domain.InputSanitizer;
@@ -97,6 +99,13 @@ public final class TripRecommendationService {
     }
 
     public TripRecommendationOutcome recommend(String rawMessage, String principalKey) {
+        return recommend(rawMessage, List.of(), principalKey);
+    }
+
+    public TripRecommendationOutcome recommend(
+            String rawMessage,
+            List<ConversationTurn> rawHistory,
+            String principalKey) {
         String requestId = "req-" + UUID.randomUUID();
         Instant now = clock.instant();
         Instant deadline = now.plus(requestBudget);
@@ -149,12 +158,15 @@ public final class TripRecommendationService {
             return timeoutFallback(requestId);
         }
 
-        // 4. Ask Gemini (backend-only) to extract structured criteria draft.
+        // 4. Ask Gemini (backend-only) to extract structured criteria draft with sanitized conversation history.
         LocalDate todayVietnam = clock.instant().atZone(VIETNAM_ZONE).toLocalDate();
         String systemInstruction = promptBuilder.buildSystemInstruction(catalog, todayVietnam);
+        List<ConversationTurn> safeHistory = sanitizeHistory(rawHistory);
         TripCriteriaDraft draft;
         try {
-            LlmGenerationResult llmResult = llmGateway.generateText(systemInstruction, accepted.input(), deadline);
+            LlmGenerationResult llmResult = safeHistory.isEmpty()
+                    ? llmGateway.generateText(systemInstruction, accepted.input(), deadline)
+                    : llmGateway.generateText(systemInstruction, safeHistory, accepted.input(), deadline);
             draft = draftParser.parse(llmResult.text());
         } catch (AiProviderAccessException ex) {
             if (ex.errorCode() != AiAccessErrorCode.PROVIDER_QUOTA_EXCEEDED && isDeadlineExceeded(deadline)) {
@@ -218,6 +230,24 @@ public final class TripRecommendationService {
                 valid.summary(),
                 trips,
                 null);
+    }
+
+    private List<ConversationTurn> sanitizeHistory(List<ConversationTurn> rawHistory) {
+        if (rawHistory == null || rawHistory.isEmpty()) {
+            return List.of();
+        }
+        List<ConversationTurn> sanitized = new ArrayList<>();
+        for (ConversationTurn turn : rawHistory) {
+            if (turn == null) {
+                continue;
+            }
+            inputSanitizer.sanitizeHistoryTurn(turn.text(), ConversationTurn.MAX_TURN_LENGTH)
+                    .ifPresent(clean -> sanitized.add(new ConversationTurn(turn.role(), clean)));
+        }
+        if (sanitized.size() > ConversationTurn.MAX_TURNS) {
+            return List.copyOf(sanitized.subList(sanitized.size() - ConversationTurn.MAX_TURNS, sanitized.size()));
+        }
+        return List.copyOf(sanitized);
     }
 
     private <T> T executeWithinDeadline(Supplier<T> queryAction, Instant deadline) throws DeadlineExceededException {
