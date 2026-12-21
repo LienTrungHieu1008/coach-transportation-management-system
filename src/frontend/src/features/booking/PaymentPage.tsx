@@ -112,11 +112,7 @@ function PaymentView({ id, account }: { id: string; account: string }) {
   const { waiting: pending, payable } = checkoutState(result, account, id, left)
   const valid = result?.tickets.filter(ticket => ticket.status === 'Valid') ?? []
   return <>
-<<<<<<< HEAD
-    <header className="bk-heading"><h1>Thanh toán</h1><span className="bk-sandbox">VNPay</span>
-=======
     <header className="bk-heading"><h1>Thanh toán</h1>
->>>>>>> main
       {booking && <p><code className="inline-code">{booking.booking.bookingReference}</code></p>}</header>
     {errorText && <p role="alert">{errorText}</p>}
     {notice && <p className="panel" role="status">{notice}</p>}
@@ -135,11 +131,7 @@ function PaymentView({ id, account }: { id: string; account: string }) {
         </article>
         <article className="bk-box bk-log" data-state={result.paymentStatus}>
           <h2>Lịch sử thanh toán</h2>
-<<<<<<< HEAD
-          <p role="status">{pending ? 'Đang kiểm tra giao dịch…' : label(result.paymentStatus)}</p>
-=======
           <p role={result.paymentStatus === 'Failed' ? 'alert' : 'status'}>{pending ? 'Đang kiểm tra giao dịch…' : label(result.paymentStatus)}</p>
->>>>>>> main
           {result.attempts.map(attempt => <p key={attempt.attemptId}>Lượt {attempt.attemptOrdinal} · {label(attempt.status)} · {money(attempt.amountVnd)}</p>)}
           <PaymentNotes refunds={result.refunds} reconciliation={result.reconciliation} />
           {result.bookingStatus === 'Confirmed' && valid.length > 0 && <>
@@ -164,11 +156,7 @@ function PaymentView({ id, account }: { id: string; account: string }) {
           <button className="outline-button" disabled={busy} onClick={() => { setErrorText(''); setNotice(''); setRevision(value => value + 1) }}>Kiểm tra trạng thái</button>
         </div>
       </aside>
-<<<<<<< HEAD
-    </div> : notice ? <button className="outline-button" onClick={() => { setNotice(''); setRevision(value => value + 1) }}>Tải lại</button>
-=======
     </div> : errorText ? <button className="outline-button" onClick={() => { setErrorText(''); setNotice(''); setRevision(value => value + 1) }}>Tải lại</button>
->>>>>>> main
       : <p role="status">Đang kiểm tra giao dịch…</p>}
   </>
 }

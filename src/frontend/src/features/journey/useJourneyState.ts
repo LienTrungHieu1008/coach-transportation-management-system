@@ -57,7 +57,12 @@ export function useJourneyState() {
     setSubmittedCriteria({ ...draftCriteria }); setSearchIndex(0); setSelectedTrip(null)
     setSearch(waiting()); setDetail(initial()); setPage('results')
   }
-  function selectTrip(trip: SelectedTripSummary) { setSelectedTrip(trip); setDetail(waiting()); setPage('details') }
+  function selectTrip(trip: SelectedTripSummary) {
+    setSelectedTrip({ ...trip })
+    setDetail(waiting())
+    setRetries(old => ({ ...old, detail: old.detail + 1 }))
+    setPage('details')
+  }
   function retry(target: keyof typeof retries) {
     if (target === 'catalogue') setCatalogue(waiting())
     if (target === 'search') setSearch(waiting())

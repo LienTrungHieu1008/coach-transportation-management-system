@@ -43,6 +43,18 @@ describe('journey request ownership', () => {
     await act(async () => oldResolve?.(details))
     expect(result.current.detail.data?.description).toBe('New details')
   })
+  it('re-fetches details when re-selecting the same trip reference while on details', async () => {
+    vi.spyOn(journeyApi, 'listStops').mockResolvedValue(stops)
+    const getDetails = vi.spyOn(journeyApi, 'getTripDetails').mockResolvedValue(details)
+    const { result } = renderHook(useJourneyState)
+    act(() => result.current.selectTrip(trip))
+    await waitFor(() => expect(result.current.detail.data).toBe(details))
+    expect(getDetails).toHaveBeenCalledTimes(1)
+    act(() => result.current.selectTrip(trip))
+    await waitFor(() => expect(getDetails).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(result.current.detail.loading).toBe(false))
+    expect(result.current.detail.data).toBe(details)
+  })
   it('uses the Vietnamese boarding date across UTC midnight', () => {
     expect(vietnamDate(new Date('2026-11-20T17:30:00Z'))).toBe('2026-11-21')
   })

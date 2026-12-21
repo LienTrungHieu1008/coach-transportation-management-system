@@ -1,3 +1,8 @@
+export type AiConversationTurn = {
+  role: 'user' | 'assistant'
+  text: string
+}
+
 export type AppliedCriteria = {
   fromStopId: string
   fromStopName: string

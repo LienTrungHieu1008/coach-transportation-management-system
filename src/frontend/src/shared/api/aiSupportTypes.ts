@@ -1,3 +1,5 @@
+import type { AiConversationTurn } from './aiTypes'
+
 export type SupportStatus = 'Success' | 'Clarification' | 'Fallback'
 
 export type SupportTripStop = {
@@ -48,6 +50,7 @@ export type CustomerSupportRequest = {
   message: string
   tripId?: string | null
   bookingReference?: string | null
+  history?: AiConversationTurn[]
 }
 
 export type CustomerSupportResponse = {

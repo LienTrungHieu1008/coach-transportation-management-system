@@ -25,7 +25,7 @@ export function describeError(error: Error): ErrorView {
       return { title: 'Thông tin tra cứu chưa hợp lệ', message: fields.length ? `Hãy kiểm tra lại ${fields.join(', ')}.` : 'Hãy kiểm tra lại thông tin tra cứu.', action: 'edit-criteria' }
     }
     case 'INVALID_SEGMENT':
-      return { title: 'Đoạn đường chưa hợp lệ', message: 'Điểm đón phải đứng trước điểm trả trên cùng tuyến. Hãy chọn lại điểm đón, điểm trả.', action: 'edit-criteria' }
+      return { title: 'Đoạn đường chưa hợp lệ', message: 'Không tồn tại tuyến đường này. Hãy chọn lại điểm đón, điểm trả phù hợp.', action: 'edit-criteria' }
     case 'STOP_NOT_SERVED':
       return { title: 'Điểm dừng chưa được phục vụ', message: 'Điểm đón hoặc điểm trả không thuộc tuyến đang phục vụ. Hãy chọn điểm khác trong danh mục.', action: 'edit-criteria' }
     case 'PAST_BOARDING_DATE':

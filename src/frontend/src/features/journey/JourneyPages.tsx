@@ -383,10 +383,9 @@ export function HomePage({
   }
 
   function focusSearchForm() {
-    const section = document.getElementById('search-trip')
-    section?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
     const input = document.getElementById('from-stop')
-    input?.focus()
+    input?.focus({ preventScroll: true })
   }
 
   function focusFeaturedRoutes() {

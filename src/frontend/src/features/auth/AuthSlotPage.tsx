@@ -133,8 +133,10 @@ export function AuthSlotPage({ onLogoutSuccess }: AuthSlotPageProps = {}) {
               navigation.returnTo !== 'login' &&
               navigation.returnTo !== 'register' && (
                 <p className="state-message" role="status">
-                  Sau khi đăng nhập, bạn sẽ quay lại màn hình{' '}
-                  <b>{APP_ROUTES[navigation.returnTo].label}</b>.
+                  <span>
+                    Sau khi đăng nhập, bạn sẽ quay lại màn hình{' '}
+                    <b>{APP_ROUTES[navigation.returnTo].label}</b>.
+                  </span>
                 </p>
               )}
             <form className="auth-form" onSubmit={handleSubmit}>

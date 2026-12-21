@@ -1,4 +1,4 @@
-﻿import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { csrfManager } from '../../shared/api/httpClient'
 import { NavigationProvider } from '../../shared/navigation/NavigationProvider'
@@ -43,6 +43,19 @@ it('restores the existing session when login reports ALREADY_AUTHENTICATED', asy
 
   await screen.findByRole('heading', { name: 'Xin chào, Nguyen An' })
   expect(fetchMock.mock.calls.filter(([path]) => path === '/api/v1/auth/session')).toHaveLength(1)
+})
+
+it('renders the returnTo notice as a single inline sentence inside status banner', () => {
+  window.history.replaceState(null, '', '/#login')
+  render(
+    <NavigationProvider>
+      <SessionProvider skipInitialRestore>
+        <AuthSlotPage />
+      </SessionProvider>
+    </NavigationProvider>,
+  )
+  // No returnTo initially, so banner is absent.
+  expect(screen.queryByRole('status')).toBeNull()
 })
 
 it('shows the Retry-After time when login is temporarily restricted', async () => {

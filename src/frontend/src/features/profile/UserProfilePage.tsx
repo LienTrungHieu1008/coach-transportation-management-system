@@ -66,6 +66,7 @@ export function UserProfilePage({ stops = [], onSelectPreferredStop }: UserProfi
   const session = useSession()
   const navigation = useNavigation()
   const user = session.user
+  const isPassenger = session.hasRole('PASSENGER')
   const { profile, saveProfile, resetProfile } = useUserProfile(user)
 
   const [draftOverride, setDraftOverride] = useState<UserProfileData | null>(null)
@@ -137,7 +138,7 @@ export function UserProfilePage({ stops = [], onSelectPreferredStop }: UserProfi
     setDraftOverride(null)
     setErrors({})
     setAvatarError(null)
-    const matchedStop = findMatchingStop(stops, saved.preferredBoardingStop)
+    const matchedStop = isPassenger ? findMatchingStop(stops, saved.preferredBoardingStop) : null
     if (matchedStop) {
       onSelectPreferredStop?.(matchedStop.id)
     }
@@ -174,7 +175,9 @@ export function UserProfilePage({ stops = [], onSelectPreferredStop }: UserProfi
           <p className="section-kicker">TÀI KHOẢN CÁ NHÂN</p>
           <h1>Trang cá nhân</h1>
           <p className="page-subtitle">
-            Cập nhật ảnh đại diện, họ tên, thông tin liên hệ và tùy chọn hành trình của bạn trên BusTrip.
+            {isPassenger
+              ? 'Cập nhật ảnh đại diện, họ tên, thông tin liên hệ và tùy chọn hành trình của bạn trên BusTrip.'
+              : 'Cập nhật ảnh đại diện, họ tên và thông tin liên hệ của bạn trên BusTrip.'}
           </p>
         </div>
       </header>
@@ -483,6 +486,7 @@ export function UserProfilePage({ stops = [], onSelectPreferredStop }: UserProfi
             </div>
           </section>
 
+          {isPassenger && (
           <section className="panel profile-form-panel" aria-labelledby="profile-pref-heading">
             <div className="panel-heading">
               <div>
@@ -558,6 +562,7 @@ export function UserProfilePage({ stops = [], onSelectPreferredStop }: UserProfi
               </div>
             </div>
           </section>
+          )}
 
           {saveMessage && (
             <div className="state-message profile-save-status" role="status">

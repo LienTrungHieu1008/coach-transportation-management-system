@@ -44,9 +44,9 @@
 .bk-row { display: grid; grid-template-columns: minmax(0,1fr) 260px; overflow: hidden; }
 .bk-row > div, .bk-box, .bk-pay { padding: var(--bk-pad); }
 .bk-row header, .bk-ticket header { justify-content: space-between; }
-.bk-stub { display: grid; gap: 12px; justify-items: end; align-content: center; background: var(--bk-ice); border-left: 2px dashed var(--bk-edge); }
+.bk-stub { display: grid; gap: 12px; justify-items: start; align-content: center; background: var(--bk-ice); border-left: 2px dashed var(--bk-edge); }
 .bk-stub strong { font-size: 26px; }
-.bk-stub button { justify-self: end; background: var(--color-navy); color: white; }
+.bk-stub button { background: var(--color-navy); color: white; }
 .bk-badge { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; font-weight: 600; padding: 6px 12px; border-radius: 24px; color: var(--color-slate); background: var(--color-surface-subtle); }
 .bk-badge[data-state=Pending] { background: var(--color-warning-bg); color: var(--color-warning); }
 .bk-badge:is([data-state=Valid],[data-state=Confirmed]) { background: var(--color-success-bg); color: var(--color-success); }

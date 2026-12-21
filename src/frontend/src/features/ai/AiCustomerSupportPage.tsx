@@ -10,6 +10,8 @@ import { ApiClientError, isAbortError } from '../../shared/api/httpClient'
 import { useNavigation } from '../../shared/navigation/navigationContext'
 import { useSession } from '../../shared/session/sessionContext'
 import { subscribeSessionLifecycle } from '../../shared/session/sessionEvents'
+import type { AiConversationTurn } from '../../shared/api/aiTypes'
+import { containsBookingRef, formatSupportAssistantTurn, trimHistory } from './aiConversationHistory'
 import './aiSupport.css'
 
 const FAQ_PROMPTS: ReadonlyArray<{ label: string; question: string }> = [
@@ -215,6 +217,7 @@ export function AiCustomerSupportPage() {
   const [submitting, setSubmitting] = useState(false)
   const [response, setResponse] = useState<CustomerSupportResponse | null>(null)
   const [errorState, setErrorState] = useState<SupportErrorState | null>(null)
+  const [history, setHistory] = useState<AiConversationTurn[]>([])
   const abortRef = useRef<AbortController | null>(null)
   const currentAccountId = session.user?.accountId ?? null
   const currentAccountIdRef = useRef<string | null>(currentAccountId)
@@ -231,6 +234,7 @@ export function AiCustomerSupportPage() {
       setMessage('')
       setBookingReference('')
       setErrorState(null)
+      setHistory([])
       setResponse(prev => (prev?.bookingFacts ? null : prev))
     }
   }, [currentAccountId])
@@ -245,6 +249,7 @@ export function AiCustomerSupportPage() {
         setMessage('')
         setBookingReference('')
         setErrorState(null)
+        setHistory([])
         setResponse(prev => (prev?.bookingFacts ? null : prev))
       }
     })
@@ -286,17 +291,30 @@ export function AiCustomerSupportPage() {
       requestGeneration !== sessionGenerationRef.current ||
       requestAccountId !== currentAccountIdRef.current
 
+    const usedBookingRef = nextBookingRef.trim()
+    const canShareHistory = !usedBookingRef && !containsBookingRef(trimmedMessage)
     try {
       const data = await askCustomerSupport(
         {
           message: trimmedMessage,
           tripId: nextTripId.trim() || null,
-          bookingReference: nextBookingRef.trim() || null,
+          bookingReference: usedBookingRef || null,
+          history: canShareHistory ? history : undefined,
         },
         controller.signal,
       )
       if (isStaleRequest()) return
       setResponse(data)
+      if (canShareHistory && !data.bookingFacts) {
+        const assistantText = formatSupportAssistantTurn(data)
+        setHistory(prev =>
+          trimHistory([
+            ...prev,
+            { role: 'user', text: trimmedMessage },
+            ...(assistantText ? [{ role: 'assistant' as const, text: assistantText }] : []),
+          ]),
+        )
+      }
     } catch (error) {
       if (isAbortError(error) || isStaleRequest()) return
       if (error instanceof ApiClientError) {
@@ -470,6 +488,7 @@ export function AiCustomerSupportPage() {
                   setBookingReference('')
                   setResponse(null)
                   setErrorState(null)
+                  setHistory([])
                 }}
               >
                 Xóa nội dung

@@ -279,4 +279,94 @@ describe('AiChatbotWidget (Messenger-style floating AI assistant)', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Gợi ý chuyến' }))
     expect(screen.getByText('Tìm thấy 1 chuyến phù hợp.')).toBeTruthy()
   })
+
+  it('sends multi-turn conversation history in Gợi ý chuyến and Hỗ trợ khách hàng while excluding booking refs', async () => {
+    const tripBodies: Array<Record<string, unknown>> = []
+    const supportBodies: Array<Record<string, unknown>> = []
+    const base = fetcher.getMockImplementation()!
+    fetcher.mockImplementation(async (input: string, init?: RequestInit) => {
+      if (input.includes('/api/v1/ai/trip-recommendations')) {
+        const parsed = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
+        tripBodies.push(parsed)
+        if (tripBodies.length === 1) {
+          return response({
+            requestId: 'req-p11-turn-1',
+            status: 'Clarification',
+            sourceType: 'TRIP_CRITERIA_VALIDATOR',
+            sourceRef: 'UC-P11',
+            message: 'Bạn muốn đi vào ngày nào?',
+            reason: 'INVALID_CRITERIA',
+            appliedCriteria: null,
+            understoodCriteria: {
+              fromStopName: 'TP.HCM',
+              toStopName: 'Đà Nẵng',
+              boardingDate: null,
+              earliestBoardingTime: null,
+              latestBoardingTime: null,
+              maxFareAmountVnd: null,
+              vehicleType: null,
+            },
+            missingFields: ['boardingDate'],
+            invalidFields: [],
+            trips: [],
+            suggestedUseCase: 'UC-P04',
+          })
+        }
+        return base(input, init)
+      }
+      if (input.includes('/api/v1/ai/support')) {
+        const parsed = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
+        supportBodies.push(parsed)
+        return response({
+          requestId: `req-p12-turn-${supportBodies.length}`,
+          status: 'Success',
+          sourceType: 'FAQ_APPROVED',
+          sourceRef: 'cancellation_refund:faq-pa5-v1.0',
+          topic: 'cancellation_refund',
+          topicLabel: 'Hủy vé & hoàn tiền',
+          answer: supportBodies.length === 1
+            ? 'Khách tự hủy trước 12 giờ được hoàn 90%.'
+            : 'Nhà xe hủy chuyến được hoàn 100%.',
+        })
+      }
+      return base(input, init)
+    })
+
+    renderWidget()
+    fireEvent.click(screen.getByRole('button', { name: 'Mở Trợ lý AI' }))
+
+    // P11 Turn 1
+    const tripInput = screen.getByLabelText('Nhập tin nhắn gợi ý chuyến xe')
+    fireEvent.change(tripInput, { target: { value: 'Mình muốn đi TP.HCM tới Đà Nẵng' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi tin nhắn' }))
+    await screen.findByText('Bạn muốn đi vào ngày nào?')
+    expect(tripBodies[0].history).toBeUndefined()
+
+    // P11 Turn 2 sends Turn 1 context including extracted criteria
+    fireEvent.change(tripInput, { target: { value: 'thời gian đi là ngày mai' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi tin nhắn' }))
+    await screen.findByText('Tìm thấy 1 chuyến phù hợp.')
+    const sentTripHistory = tripBodies[1].history as Array<{ role: string; text: string }>
+    expect(sentTripHistory).toHaveLength(2)
+    expect(sentTripHistory[0]).toEqual({ role: 'user', text: 'Mình muốn đi TP.HCM tới Đà Nẵng' })
+    expect(sentTripHistory[1].role).toBe('assistant')
+    expect(sentTripHistory[1].text).toContain('TP.HCM')
+    expect(sentTripHistory[1].text).toContain('Đà Nẵng')
+
+    // P12 Turn 1 & Turn 2 link context
+    fireEvent.click(screen.getByRole('tab', { name: 'Hỗ trợ khách hàng' }))
+    const supportInput = screen.getByLabelText('Nhập tin nhắn hỗ trợ khách hàng')
+    fireEvent.change(supportInput, { target: { value: 'Hủy vé hoàn bao nhiêu?' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi tin nhắn' }))
+    await screen.findByText('Khách tự hủy trước 12 giờ được hoàn 90%.')
+
+    fireEvent.change(supportInput, { target: { value: 'Vậy nhà xe tự hủy thì sao?' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi tin nhắn' }))
+    await screen.findByText('Nhà xe hủy chuyến được hoàn 100%.')
+
+    const sentSupportHistory = supportBodies[1].history as Array<{ role: string; text: string }>
+    expect(sentSupportHistory).toHaveLength(2)
+    expect(sentSupportHistory[0]).toEqual({ role: 'user', text: 'Hủy vé hoàn bao nhiêu?' })
+    expect(sentSupportHistory[1]).toEqual({ role: 'assistant', text: 'Khách tự hủy trước 12 giờ được hoàn 90%.' })
+  })
 })

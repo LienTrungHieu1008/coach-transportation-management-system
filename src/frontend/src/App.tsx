@@ -185,6 +185,11 @@ function AppShell() {
     setMenu(null)
     journey.navigate(next)
     navigation.navigate(next)
+    if (next === 'home') {
+      window.requestAnimationFrame(() => {
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      })
+    }
   }
 
   function scrollToHomeSection(sectionId: string, focusId?: string) {
@@ -196,6 +201,9 @@ function AppShell() {
     window.requestAnimationFrame(() => {
       if (sectionId === 'top') {
         window.scrollTo({ top: 0, behavior: 'smooth' })
+        if (focusId) {
+          document.getElementById(focusId)?.focus({ preventScroll: true })
+        }
         return
       }
       const section = document.getElementById(sectionId)
@@ -728,7 +736,7 @@ function AppShell() {
             <button
               type="button"
               className="sk-action sk-action-light"
-              onClick={() => scrollToHomeSection('search-trip', 'from-stop')}
+              onClick={() => scrollToHomeSection('top', 'from-stop')}
             >
               <span>Tìm chuyến ngay</span>
               <span className="sk-action-icon" aria-hidden="true">

@@ -14,11 +14,18 @@ import {
   type PublicTripFactsDto,
 } from '../../shared/api/aiSupportTypes'
 import type {
+  AiConversationTurn,
   AppliedCriteria,
   RecommendedTrip,
   TripRecommendationResponse,
   UnderstoodCriteria,
 } from '../../shared/api/aiTypes'
+import {
+  containsBookingRef,
+  formatSupportAssistantTurn,
+  formatTripAssistantTurn,
+  trimHistory,
+} from './aiConversationHistory'
 import { ApiClientError, isAbortError } from '../../shared/api/httpClient'
 import { useNavigation } from '../../shared/navigation/navigationContext'
 import type { AppRoute } from '../../shared/navigation/navigationTypes'
@@ -926,7 +933,17 @@ export function AiChatbotWidget({
 
     try {
       if (targetMode === 'trip-suggestion') {
-        const response = await aiApi.recommendTrips(trimmed, controller.signal)
+        const tripHistory: AiConversationTurn[] = trimHistory(
+          messagesByMode['trip-suggestion'].flatMap<AiConversationTurn>(msg => {
+            if (msg.sender === 'user') return [{ role: 'user', text: msg.text }]
+            if (msg.sender === 'assistant' && msg.kind === 'trip-result') {
+              const text = formatTripAssistantTurn(msg.response)
+              return text ? [{ role: 'assistant', text }] : []
+            }
+            return []
+          }),
+        )
+        const response = await aiApi.recommendTrips(trimmed, controller.signal, tripHistory)
         if (isStale()) return
         appendMessage(targetMode, {
           id: nextId('ai'),
@@ -936,11 +953,35 @@ export function AiChatbotWidget({
           createdAt: new Date().toISOString(),
         })
       } else {
+        const supportList = messagesByMode['customer-support']
+        const includeHistory = !usedBookingRef && !containsBookingRef(trimmed)
+        const supportHistory: AiConversationTurn[] = includeHistory
+          ? trimHistory(
+              supportList.flatMap<AiConversationTurn>((msg, idx) => {
+                if (msg.sender === 'user') {
+                  if (msg.refMeta?.bookingReference || containsBookingRef(msg.text)) {
+                    return []
+                  }
+                  const nextMsg = supportList[idx + 1]
+                  if (nextMsg?.sender === 'assistant' && nextMsg.kind === 'support-result' && nextMsg.response.bookingFacts) {
+                    return []
+                  }
+                  return [{ role: 'user', text: msg.text }]
+                }
+                if (msg.sender === 'assistant' && msg.kind === 'support-result') {
+                  const text = formatSupportAssistantTurn(msg.response)
+                  return text ? [{ role: 'assistant', text }] : []
+                }
+                return []
+              }),
+            )
+          : []
         const response = await askCustomerSupport(
           {
             message: trimmed,
             tripId: usedTripId || null,
             bookingReference: usedBookingRef || null,
+            history: supportHistory,
           },
           controller.signal,
         )
