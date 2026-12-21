@@ -39,7 +39,7 @@ export function AuthSlotPage({ onLogoutSuccess }: AuthSlotPageProps = {}) {
         if (error.status === 401) {
           setErrorMessage('Email hoặc mật khẩu chưa đúng, hoặc tài khoản đã bị vô hiệu hóa.')
         } else if (error.status === 403) {
-          setErrorMessage('Yêu cầu đăng nhập bị từ chối (lỗi quyền hoặc mã bảo vệ phiên CSRF).')
+          setErrorMessage('Yêu cầu đăng nhập không hợp lệ. Vui lòng tải lại trang và thử lại.')
         } else if (error.status === 429) {
           const seconds = error.retryAfterSeconds
           setErrorMessage(seconds === null
@@ -84,7 +84,7 @@ export function AuthSlotPage({ onLogoutSuccess }: AuthSlotPageProps = {}) {
           <span className="section-kicker">PHIÊN ĐĂNG NHẬP HIỆN TẠI</span>
           <h1>Xin chào, {session.user.fullName}</h1>
           <p>
-            Vai trò: <b>{formatRoleLabel(session.user.role)}</b> ({session.user.role})
+            Vai trò: <b>{formatRoleLabel(session.user.role)}</b>
           </p>
           {errorMessage && (
             <p className="form-notice" role="alert">

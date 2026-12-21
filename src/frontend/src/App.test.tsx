@@ -467,7 +467,7 @@ describe('public journey connected to API', () => {
     render(<App />)
     await waitFor(() => expect(resolveDepartures).toBeDefined())
 
-    fireEvent.click(screen.getByRole('button', { name: 'Tìm chuyến' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Trang chủ' }))
     expect(window.location.hash).toBe('#home')
     resolveDepartures?.(response({ code: 'UNAUTHENTICATED', message: 'Expired', fieldErrors: [] }, 401))
     await waitFor(() => expect(window.location.hash).toBe('#home'))
@@ -771,7 +771,7 @@ describe('public journey connected to API', () => {
     trigger.focus()
     fireEvent.click(trigger)
 
-    const dialog = screen.getByRole('dialog', { name: 'Hướng dẫn tra cứu công khai' })
+    const dialog = screen.getByRole('dialog', { name: 'Hướng dẫn tìm chuyến' })
     expect(document.activeElement).toBe(dialog)
 
     const closeBtn = within(dialog).getByRole('button', { name: 'Đóng hộp thoại' })

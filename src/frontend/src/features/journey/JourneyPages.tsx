@@ -105,9 +105,9 @@ const servicePackages = [
     image: '/images/skilens-station.jpg',
     alt: 'Bến xe khách hiện đại và khu vực đón trả khách',
     points: [
-      'Danh mục điểm phục vụ hiện hành đồng bộ trực tiếp và liên tục',
-      'Xác thực hợp lệ thứ tự điểm đón và điểm trả',
-      'Thực hiện chọn điểm đón & điểm trả chỉ với vài click chuột',
+      'Danh sách điểm đón, trả luôn được cập nhật đầy đủ',
+      'Tự động kiểm tra thứ tự điểm đón và điểm trả hợp lệ',
+      'Chọn điểm đón và điểm trả nhanh chóng chỉ với vài thao tác',
     ],
   },
   {
@@ -116,8 +116,8 @@ const servicePackages = [
     alt: 'Cung đường ven biển với xe khách di chuyển',
     points: [
       'Hiển thị chi tiết toàn bộ các điểm dừng theo thứ tự',
-      'Mốc giờ đến, giờ rời và đóng bán chuẩn theo giờ Việt Nam (UTC+7)',
-      'Giá niêm yết của từng chặng do hệ thống xác minh, đảm bảo tính minh bạch',
+      'Giờ đón, giờ trả và thời gian đóng bán hiển thị theo giờ Việt Nam',
+      'Giá vé từng chặng niêm yết rõ ràng, minh bạch',
     ],
   },
   {
@@ -126,8 +126,8 @@ const servicePackages = [
     alt: 'Khoang ghế xe khách hiện đại nhìn qua cửa sổ toàn cảnh',
     points: [
       'Hiển thị chi tiết từng tầng xe, vị trí đầu xe và cuối xe',
-      'Hiển thị trạng thái còn trống, không khả dụng và chưa xác minh',
-      'Có thể xem sơ đồ ghế chưa tạo giữ chỗ. Ghế chỉ được giữ khi xác nhận bước giữ ghế',
+      'Xem rõ ghế còn trống và ghế đã có người chọn',
+      'Thoải mái xem sơ đồ ghế trước khi quyết định đặt chỗ',
     ],
   },
 ]
@@ -166,19 +166,19 @@ const faqItems = [
   },
   {
     question: 'Các mốc giờ khởi hành và đóng bán hiển thị theo múi giờ nào?',
-    answer: 'Mọi mốc giờ lên xe, giờ xuống xe, lịch dừng tại từng trạm và thời điểm đóng bán đều được đồng bộ và hiển thị theo giờ Việt Nam (UTC+7).',
+    answer: 'Mọi mốc giờ lên xe, giờ xuống xe, lịch dừng tại từng trạm và thời điểm đóng bán đều hiển thị theo giờ Việt Nam.',
   },
   {
     question: 'Giá hiển thị trong kết quả tìm kiếm được tính như thế nào?',
-    answer: 'Giá hiển thị là giá niêm yết của đúng đoạn đường giữa điểm đón và điểm trả bạn đã chọn, được hệ thống xác minh trực tiếp tại thời điểm tra cứu.',
+    answer: 'Giá hiển thị là giá niêm yết của đúng đoạn đường giữa điểm đón và điểm trả bạn đã chọn.',
   },
   {
     question: 'Xem tình trạng ghế có tự động giữ chỗ hay tạo đặt vé không?',
-    answer: 'Không. Xem sơ đồ ghế chưa tạo giữ chỗ hay đặt vé. Ghế chỉ được giữ sau khi bạn chọn ghế, đăng nhập tài khoản hành khách và xác nhận ở bước giữ ghế.',
+    answer: 'Không. Ghế chỉ được giữ sau khi bạn chọn ghế, đăng nhập và xác nhận giữ chỗ.',
   },
   {
     question: 'Vì sao sơ đồ ghế đôi khi hiển thị trạng thái "Chưa xác minh"?',
-    answer: 'Khi dữ liệu tạm thời cũ hoặc đang kết nối lại với dịch vụ, hệ thống tự động đánh dấu Chưa xác minh thay vì hiển thị ghế trống từ dữ liệu cũ. Bạn có thể bấm Làm mới tình trạng ghế để kiểm tra lại.',
+    answer: 'Khi kết nối mạng tạm thời không ổn định, hệ thống hiển thị "Chưa xác minh" để tránh sai lệch. Bạn chỉ cần bấm Làm mới tình trạng ghế để cập nhật lại.',
   },
 ]
 
@@ -276,7 +276,7 @@ function Loading({ text }: { text: string }) {
     <div className="empty-state loading-state" role="status">
       <span className="loading-indicator" aria-hidden="true"><span /><span /><span /></span>
       <h2>{text}</h2>
-      <p>Đang chờ dữ liệu từ dịch vụ.</p>
+      <p>Vui lòng chờ trong giây lát…</p>
     </div>
   )
 }
@@ -480,7 +480,7 @@ export function HomePage({
               <div className="search-actions-row">
                 <p className="prototype-note">
                   <JourneyIcon name="info" />
-                  <span>Ngày lên xe theo giờ Việt Nam. Giá và tình trạng chuyến được xác minh khi tra cứu.</span>
+                  <span>Giá vé và giờ chạy được cập nhật trực tiếp theo giờ Việt Nam.</span>
                 </p>
                 <div className="search-button-group">
                   {isAuthenticated && (
@@ -1118,7 +1118,7 @@ export function DetailsPage({ state, onNavigate, onRetry, onOpenSeats }: Navigat
 
               <article className="panel info-panel">
                 <h2>Thông tin chuyến xe</h2>
-                <p>{data.description ?? 'Mô tả tùy chọn chưa được cung cấp.'}</p>
+                <p>{data.description ?? 'Chưa có mô tả thêm cho chuyến xe này.'}</p>
               </article>
 
               {data.legFares.length > 0 && (
@@ -1397,7 +1397,7 @@ export function SeatsPage({
               </div>
             )}
             <p className="read-only-note">
-              Xem sơ đồ ghế chưa tạo Booking hoặc giữ chỗ. Ghế chỉ được giữ sau khi bạn xác nhận ở bước P08.
+              Xem sơ đồ ghế chưa giữ chỗ. Ghế chỉ được giữ sau khi bạn xác nhận ở bước tiếp theo.
             </p>
           </aside>
         </div>

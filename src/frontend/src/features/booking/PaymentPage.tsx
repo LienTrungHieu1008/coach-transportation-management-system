@@ -112,7 +112,7 @@ function PaymentView({ id }: { id: string }) {
         </article>
         <article className="bk-box bk-log" data-state={result.paymentStatus}>
           <h2>Lịch sử thanh toán</h2>
-          <p role="status">{pending ? 'Đang xác minh giao dịch từ máy chủ…' : label(result.paymentStatus)}</p>
+          <p role="status">{pending ? 'Đang kiểm tra giao dịch…' : label(result.paymentStatus)}</p>
           {result.attempts.map(attempt => <p key={attempt.attemptId}>Lượt {attempt.attemptOrdinal} · {label(attempt.status)} · {money(attempt.amountVnd)}</p>)}
           <PaymentNotes refunds={result.refunds} reconciliation={result.reconciliation} />
           {result.bookingStatus === 'Confirmed' && valid.length > 0 && <>
@@ -136,6 +136,6 @@ function PaymentView({ id }: { id: string }) {
         </div>
       </aside>
     </div> : notice ? <button className="outline-button" onClick={() => { setNotice(''); setRevision(value => value + 1) }}>Tải lại</button>
-      : <p role="status">Đang xác minh giao dịch từ máy chủ…</p>}
+      : <p role="status">Đang kiểm tra giao dịch…</p>}
   </>
 }
