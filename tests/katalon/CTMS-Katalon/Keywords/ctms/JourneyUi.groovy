@@ -44,34 +44,48 @@ class JourneyUi {
 		WebUI.openBrowser('')
 		WebUI.setViewPortSize(1280, 900)
 		WebUI.navigateToUrl(GlobalVariable.baseUrl as String)
-		// The Stop catalogue loads from GET /api/v1/stops before the selects are enabled.
+		// Since #79/#80 the Stops are comboboxes (<input role="combobox"> + listbox), loaded from GET /api/v1/stops.
 		WebUI.waitForElementClickable(css('#from-stop'), WAIT)
-		WebUI.waitForElementPresent(xpath("//select[@id='from-stop']/option[normalize-space()='Demo Stop A']"), WAIT)
 	}
 
 	@Keyword
 	static void search(String fromStopName, String toStopName, String isoDate) {
-		WebUI.selectOptionByLabel(css('#from-stop'), fromStopName, false)
-		WebUI.selectOptionByLabel(css('#to-stop'), toStopName, false)
+		chooseStop('#from-stop', 'Điểm xuất phát', fromStopName)
+		chooseStop('#to-stop', 'Điểm trả', toStopName)
 		setDate(isoDate)
-		WebUI.click(xpath("//form//button[contains(normalize-space(), 'Tìm chuyến')]"))
+		WebUI.click(xpath("//form//button[@type='submit'][contains(normalize-space(), 'Tìm chuyến')]"))
+	}
+
+	/** Types the Stop name into the combobox, then clicks the matching option of its listbox (aria-label = field label). */
+	static void chooseStop(String inputCss, String listLabel, String stopName) {
+		WebUI.click(css(inputCss))
+		WebUI.setText(css(inputCss), stopName)
+		TestObject option = xpath("//ul[@role='listbox' and @aria-label='${listLabel}']//li[@role='option']" +
+			"[.//span[contains(@class,'stop-combobox-option-name')][normalize-space()='${stopName}']]")
+		WebUI.waitForElementClickable(option, WAIT)
+		WebUI.click(option)
+		WebUI.verifyElementAttributeValue(css(inputCss), 'value', stopName, WAIT)
 	}
 
 	/** Sets the native date input through React's value setter so typing does not depend on OS locale. */
 	static void setDate(String isoDate) {
+		setInputValue('boarding-date', isoDate)
+	}
+
+	static void setInputValue(String id, String value) {
 		WebUI.executeJavaScript('''
-			const input = document.getElementById('boarding-date');
+			const input = document.getElementById(arguments[0]);
 			const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-			setter.call(input, arguments[0]);
+			setter.call(input, arguments[1]);
 			input.dispatchEvent(new Event('input', { bubbles: true }));
 			input.dispatchEvent(new Event('change', { bubbles: true }));
-		''', [isoDate])
-		WebUI.verifyElementAttributeValue(css('#boarding-date'), 'value', isoDate, WAIT)
+		''', [id, value])
+		WebUI.verifyElementAttributeValue(css("#${id}"), 'value', value, WAIT)
 	}
 
 	@Keyword
 	static void verifyResultCount(int count) {
-		WebUI.waitForElementVisible(xpath("//p[@role='status' and normalize-space()='${count} chuyến phù hợp']"), WAIT)
+		WebUI.waitForElementVisible(xpath("//*[@role='status' and normalize-space()='${count} chuyến phù hợp']"), WAIT)
 		int cards = WebUI.findWebElements(css('article.trip-card'), WAIT).size()
 		WebUI.verifyEqual(cards, count)
 	}

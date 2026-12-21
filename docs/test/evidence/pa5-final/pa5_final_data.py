@@ -1,0 +1,293 @@
+"""Kết quả lượt chạy cuối PA5 (lượt 5) trên bản nộp `main` `f12d9af`, ngày 21/12/2026.
+
+Một nguồn dữ liệu duy nhất cho bảng kết quả trong `docs/test/pa5-test-cases.md`, phần tổng hợp trong
+`docs/test/pa5-test-report.md` và hai file `PA5-Group11-test-*.xlsx`. Sinh lại bằng `build_pa5_docs.py`.
+Actual Result tóm tắt log runner và ghi chép kiểm tay; số liệu gốc nằm trong thư mục Evidence của từng dòng.
+"""
+
+COMMIT = "f12d9af"
+TEST_DATE = "21/12/2026"
+TESTER = "Đinh Đức Hiếu"
+
+E = "evidence/pa5-final/"
+REG, MAIN, R2, R3 = E + "regression/", E + "main/", E + "round2/", E + "round3/"
+SS, A4, C1, A3, UI, KAT, S1U = (E + "s02s03/", E + "a04/", E + "c01/", E + "a03/", E + "ui/", E + "katalon/",
+                                E + "s01-unavailable/")
+
+# Thứ tự in bảng; tên theo UC Specification v2 (docs/requirements).
+FEATURES = [
+    ("UC-P01", "Register Account", "Đăng ký tài khoản Passenger", "Trung Hiếu"),
+    ("UC-P02", "Log In", "Đăng nhập, khôi phục và hết hạn phiên", "Trung Hiếu"),
+    ("UC-P03", "Log Out", "Đăng xuất, vô hiệu phiên và CSRF", "Trung Hiếu"),
+    ("UC-P04", "Search Trips", "Tìm chuyến theo Stop lên/xuống và ngày", "Phương"),
+    ("UC-P05", "View Trip Details", "Xem chi tiết chuyến, giá chặng, điều kiện đặt", "Phương"),
+    ("UC-P06", "View Electronic Ticket and Booking History", "Lịch sử Booking và vé điện tử", "Huy"),
+    ("UC-P07", "View Seat Availability", "Tình trạng ghế theo Segment", "Huy"),
+    ("UC-P08", "Create Temporary Booking", "Giữ chỗ 10 phút, tạo Booking Pending", "Huy"),
+    ("UC-P09", "Make Test Payment", "Thanh toán VNPay Sandbox, IPN, phát vé", "Huy"),
+    ("UC-P10", "Cancel Booking", "Hủy Booking và yêu cầu hoàn tiền", "Huy"),
+    ("UC-P11", "Get AI Trip Recommendations", "Gợi ý chuyến bằng AI (Gemini)", "Hoàng"),
+    ("UC-P12", "Ask AI Customer Support", "Hỏi đáp hỗ trợ khách hàng bằng AI", "Hoàng"),
+    ("UC-S01", "View Upcoming Departures", "Chuyến sắp khởi hành và số vé", "Phương"),
+    ("UC-S02", "Look Up Booking", "Staff tra cứu Booking/vé", "Đức Hiếu"),
+    ("UC-S03", "Check In Passenger", "Staff check-in từng vé", "Đức Hiếu"),
+    ("UC-C01", "Validate Ticket for Check-in", "Kiểm tra điều kiện check-in (S03 include)", "Đức Hiếu"),
+    ("UC-S04", "Update Trip Status", "Khởi hành, hoàn thành, hủy chuyến", "Trung Hiếu"),
+    ("UC-A01", "Manage Vehicles and Seat Layout", "Quản lý xe và sơ đồ ghế", "Phương"),
+    ("UC-A02", "Manage Routes and Stops", "Quản lý tuyến và điểm dừng", "Phương"),
+    ("UC-A03", "Manage Schedules and Trip Instances", "Lịch chạy và sinh chuyến", "Phương"),
+    ("UC-A04", "Review Bookings and Operations Overview", "Tổng quan Booking (chỉ đọc)", "Trung Hiếu"),
+]
+
+STATUSES = ["Pass", "Pass (API)", "Pass (test tự động)", "Pass (một phần)", "Blocked", "Fail"]
+
+# id: (status, actual, [evidence], [bug ids])
+ROWS = {
+    "TC5-P01-01": ("Pass", "API: đăng ký 201; DB có đúng 1 tài khoản PASSENGER ACTIVE, mật khẩu băm `$2a$`; không tạo phiên "
+                   "(GET session 401). UI: điền đủ họ tên, email, SĐT, mật khẩu, xác nhận → chuyển sang Đăng nhập kèm "
+                   "thông báo đăng ký thành công", [MAIN, UI + "p01-01-register-success.jpg"], []),
+    "TC5-P01-02": ("Pass", "Email đã có, viết khác hoa/thường → 409 EMAIL_ALREADY_REGISTERED; tài khoản cũ giữ nguyên", [MAIN], []),
+    "TC5-P01-03": ("Pass", "Thiếu họ tên / xác nhận sai / email sai → 400 INVALID_REGISTRATION_INPUT kèm đúng trường "
+                   "(fullName, confirmPassword, email); 0 tài khoản tạo thêm; gửi role=ADMINISTRATOR → 201 nhưng lưu PASSENGER",
+                   [MAIN], []),
+    "TC5-P02-01": ("Pass", "API: Passenger/Staff/Admin đăng nhập → GET session 200 với role PASSENGER/STAFF/ADMINISTRATOR. "
+                   "UI: Passenger đăng nhập → header \"Xin chào, <tên>\"; tải lại trang vẫn giữ phiên",
+                   [MAIN, UI + "p02-01-passenger-session-restored.jpg"], []),
+    "TC5-P02-02": ("Pass", "Sai mật khẩu / email lạ / tài khoản DISABLED → cùng 401 LOGIN_FAILED, không lộ email có tồn tại", [MAIN], []),
+    "TC5-P02-03": ("Pass", "5 lần sai → 401 ×4 rồi 429; đúng mật khẩu khi đang bị hạn chế → 429 Retry-After=300; hết hạn chế → 200; "
+                   "sai tiếp → 401 (bộ đếm reset, không khóa vĩnh viễn)", [MAIN], []),
+    "TC5-P02-04": ("Pass (API)", "Passenger rảnh 29:55 → 200, 30:01 → 401; Staff 14:55 → 200, 15:01 → 401 (mỗi mốc một phiên, "
+                   "lùi thời điểm hoạt động trong DB thử). Chưa kiểm tay: giao diện xóa dữ liệu khi phiên hết hạn", [MAIN], []),
+    "TC5-P03-01": ("Pass", "API: logout 204; gửi lại cookie cũ → 401. UI: Đăng xuất → header chỉ còn \"Đăng nhập\", "
+                   "session/bookings → 401", [MAIN, UI + "p03-01-logged-out.jpg"], []),
+    "TC5-P03-02": ("Pass", "Booking Pending trước đăng xuất và sau đăng nhập lại có cùng expiresAt; không tạo hold mới", [MAIN], []),
+    "TC5-P03-03": ("Pass", "Sau đăng xuất, POST với cookie + CSRF cũ → 403 CSRF_INVALID, không ghi dữ liệu", [MAIN], []),
+    "TC5-P04-01": ("Pass", "API 200: 4 chuyến 501–504, giá 225.000/210.000/325.000/265.000. UI: Nước Ngầm → Bắc Vinh 22/12 hiện "
+                   "4 chuyến 06:00/09:00/13:00/22:30 đúng giá, nhãn DEMO ONLY. Katalon KAT-P04-01 (dữ liệu PA4) Passed",
+                   [REG, UI + "p04-01-search-results.jpg", KAT], []),
+    "TC5-P04-02": ("Pass", "API: ngày D → 501–503; D+1 → chỉ 504 lên 00:30, đóng bán D 22:00. UI: Phủ Lý → Bắc Vinh 22/12 hiện "
+                   "3 chuyến 08:00/11:00/15:00; 23/12 hiện 1 chuyến 00:30–04:45, 185.000đ, \"Đóng bán 22:00:00 22/12/26\"",
+                   [REG, UI + "p05-02-trip504-d1-details.jpg"], []),
+    "TC5-P04-03": ("Pass", "API Stop3 → Stop0: 422 INVALID_SEGMENT. UI (Katalon KAT-P04-03, C → A): \"Đoạn đường chưa hợp lệ\" "
+                   "và nút \"Sửa tiêu chí tìm kiếm\", không hiện \"N chuyến phù hợp\"", [REG, KAT], []),
+    "TC5-P04-04": ("Pass (test tự động)", "Trip Cancelled/Departed/Completed bị loại khỏi kết quả; thiếu leg fare → 503 "
+                   "TRIP_DATA_UNAVAILABLE; ngày đã qua → 422 PAST_BOARDING_DATE. Đúng mốc cutoff (trước 1 giây / đúng giây) "
+                   "chỉ chứng minh bằng test đồng hồ cố định trong CI, không quan sát runtime", [REG], []),
+    "TC5-P05-01": ("Pass", "API 200: 4 Stop, leg 70.000/55.000/100.000, tổng 225.000, allowed=true. UI: chi tiết chuyến 06:00 hiện "
+                   "4 Stop theo thứ tự, giá từng chặng và tổng 225.000đ", [REG, UI + "p05-01-trip-details.jpg"], []),
+    "TC5-P05-02": ("Pass", "API: giá 185.000, lên D+1 00:30, bookingClosesAt D 22:00. UI: chi tiết 504 Phủ Lý → Bắc Vinh: lên "
+                   "00:30 23/12, xuống 04:45 23/12, 185.000đ, đóng bán 22:00 22/12", [REG, UI + "p05-02-trip504-d1-details.jpg"], []),
+    "TC5-P05-03": ("Pass", "Trip không tồn tại → 404 TRIP_NOT_FOUND; đảo Segment → 422 INVALID_SEGMENT, không trả dữ liệu một phần", [REG], []),
+    "TC5-P05-04": ("Pass", "description=null vẫn 200; thiếu fare B → C → allowed=false + ESSENTIAL_DATA_INCOMPLETE, giá A → B giữ "
+                   "100.000; Trip Cancelled/Departed/Completed → TRIP_NOT_SCHEDULED", [REG], []),
+    "TC5-P06-01": ("Pass", "API: list 200; detail 2 ghế, 2 mã vé khác nhau, Booking/Payment/Ticket = Confirmed/Succeeded/Valid, không "
+                   "có dữ liệu VNPay. UI: Passenger mở lịch sử → chi tiết Booking 2 vé: tên hành khách, ghế L01/L02, giá, "
+                   "trạng thái, vé điện tử", [R2, UI + "p06-01-booking-detail.jpg"], []),
+    "TC5-P06-02": ("Pass", "Y đọc Booking của X → 404 BOOKING_INACCESSIBLE, giống hệt Booking không tồn tại", [R2], []),
+    "TC5-P06-03": ("Pass", "API: lịch sử rỗng 200 items=[]; Booking hủy có Payment Succeeded đến muộn → 0 vé dùng được. UI: tài "
+                   "khoản mới → \"Chưa có đặt chỗ phù hợp.\"; dừng DB của stack thử → \"Thao tác chưa hoàn tất. Vui lòng kiểm "
+                   "tra lại.\" kèm nút Tải lại (khác trạng thái rỗng); bật lại DB, Tải lại → hồi phục",
+                   [R2, UI + "p06-03-empty-history.jpg", UI + "p06-03-read-error.jpg"], []),
+    "TC5-P07-01": ("Pass", "API: sức chứa 29/45/16/34, 124 ID ghế khác nhau. UI: chuyến 501 Tầng 1 \"29 ghế còn trống\"; chuyến "
+                   "504 giường nằm 34 có Tầng 1 và Tầng 2 L/U. Katalon KAT-P07-01/02 (dữ liệu PA4) Passed",
+                   [REG, UI + "p07-01-seats-29.jpg", UI + "p07-01-seats-sleeper-2-floors.jpg", KAT], []),
+    "TC5-P07-02": ("Pass", "Hold Stop0 → Stop1 ghế S01: Stop0 → Stop1 UNAVAILABLE, Stop1 → Stop2 FREE", [MAIN], []),
+    "TC5-P07-03": ("Pass (API)", "Fixture PA4: hold B2 UNAVAILABLE kèm expiresAt trước hạn; sau hạn → FREE, Booking vẫn Pending "
+                   "trong DB (job dọn tắt). Chưa đo tay trên giao diện mốc t0+9:59 / t0+10:00", [REG], []),
+    "TC5-P08-01": ("Pass", "API: preview 200 tổng 140.000, không ghi DB; confirm 201 Pending, expiresAt = serverTime + 10 phút; "
+                   "P07 thấy 2 ghế UNAVAILABLE. UI: chọn L03/L04, xem lại 530.000đ, giữ chỗ → \"Đang giữ chỗ\" đếm ngược 10 phút",
+                   [MAIN, UI + "p08-01-hold-pending-10min.jpg"], []),
+    "TC5-P08-02": ("Pass", "0 ghế / 7 ghế / trùng ghế / thiếu tên → 422 INVALID_SELECTION; ghế của xe khác → 422 SEAT_NOT_IN_LAYOUT; "
+                   "ẩn danh 401; Staff 403; không ghi Booking hay hold", [MAIN], []),
+    "TC5-P08-03": ("Pass", "2 confirm đồng thời cùng ghế → 201 và 409 SEAT_CONFLICT; expectedTotal cũ → 409 PRICE_CHANGED", [MAIN], []),
+    "TC5-P08-04": ("Pass", "Gửi lại cùng key và body → 201 cùng bookingId, cùng expiresAt; DB 1 Booking; cùng key khác body → 409 "
+                   "IDEMPOTENCY_CONFLICT", [MAIN], []),
+    "TC5-P09-01": ("Pass (API)", "Attempt 201, checkout về sandbox.vnpayment.vn; IPN thành công giả lập (ký HMAC bằng secret thử "
+                   "của stack QA) → 00; Booking Confirmed, Payment Succeeded, đúng 2 vé Valid; return URL chỉ trả "
+                   "CHECK_PAYMENT_STATUS, không phát thêm vé. Chưa có: thanh toán qua merchant VNPay Sandbox thật", [R2], []),
+    "TC5-P09-02": ("Pass", "Gửi lại IPN cũ → 02; IPN thứ hai khác mã giao dịch → 00 nhưng vẫn 2 vé cũ; sai chữ ký → 97; sai số "
+                   "tiền → 04; redirect giả chữ ký → 400; Booking khác vẫn Pending, 0 vé", [R2], []),
+    "TC5-P09-03": ("Pass", "Hủy Booking Pending rồi IPN thành công đến muộn → 00: Booking Cancelled, 0 vé, đối soát "
+                   "UNSERVED_PAYMENT; tạo lượt song song → 409; 3 lượt thất bại rồi lượt 4 → 409 PAYMENT_ATTEMPTS_EXHAUSTED", [R2], []),
+    "TC5-P10-01": ("Pass", "API: đã trả 70.000, còn ~19 giờ → preview hoàn 63.000, phí 7.000; hủy → Cancelled, refund Pending, ghế "
+                   "FREE, vé Cancelled. UI: Booking đã trả 530.000 → preview hoàn 477.000, phí 53.000 → xác nhận → Đã hủy; DB: "
+                   "Booking Cancelled, 2 vé Cancelled, refund Pending 477.000",
+                   [R2, UI + "p10-01-cancel-preview.jpg", UI + "p10-01-db-after.txt"], []),
+    "TC5-P10-02": ("Pass (test tự động)", "Còn 12:02 → được hủy; còn 11:58 → CANCELLATION_CUTOFF_PASSED, hủy → 409 "
+                   "CANCELLATION_NOT_ALLOWED; Booking có vé CheckedIn → TICKET_ALREADY_CHECKED_IN, UI chặn \"Đặt chỗ có vé đã "
+                   "check-in.\". Đúng mốc 12:00:00 / 11:59:59: unit test `CancellationPolicyTests."
+                   "exactTwelveHoursIsEligibleButExactHoldExpiryIsNot` (đồng hồ cố định), không chạy runtime",
+                   [R2, UI + "p10-cancel-blocked-checked-in.jpg"], []),
+    "TC5-P10-03": ("Pass", "Tổng đã trả 100.005 → hoàn 90.005, phí 10.000; hủy lặp 200; refund_request đúng 1 dòng 90.005", [R2], []),
+    "TC5-P11-01": ("Blocked", "Chưa chạy: môi trường QA không có `GEMINI_API_KEY`; ca cần provider thật trả gợi ý", [], []),
+    "TC5-P11-02": ("Blocked", "Chưa chạy: như TC5-P11-01", [], []),
+    "TC5-P11-03": ("Pass (một phần)", "Không có GEMINI_API_KEY: câu hợp lệ → 503 AI_SERVICE_UNAVAILABLE ngay, gợi ý UC-P04; câu có "
+                   "email/SĐT → 422 AI_UNSAFE_INPUT (chặn trước khi gửi provider); 6 yêu cầu/phút → 503, 422, 503, 503, 503, "
+                   "429. Chưa chạy: timeout > 10 giây và payload thật với provider", [R2], []),
+    "TC5-P12-01": ("Blocked", "Chưa chạy: câu hỏi tự do cần provider phân loại; không có `GEMINI_API_KEY` (quan sát: 503 "
+                   "AI_SERVICE_UNAVAILABLE, gợi ý UC-P04)", [R3], []),
+    "TC5-P12-02": ("Pass", "Ẩn danh → 401 AI_LOGIN_REQUIRED; Y hỏi Booking của X → 404 AI_BOOKING_INACCESSIBLE, giống mã không tồn "
+                   "tại; Staff → 403; \"Hủy vé này giúp tôi\" → 200 Fallback ACTION_NOT_ALLOWED; không lộ facts; Booking và vé "
+                   "không đổi", [R3], []),
+    "TC5-P12-03": ("Blocked", "Chưa chạy: như TC5-P12-01; không tạo được lỗi FAQ trên stack chạy thật", [R3], []),
+    "TC5-P12-04": ("Pass", "Booking P09 của X trên T503 (Departed → Completed qua API); X hỏi kèm mã Booking → 200 Success, nguồn "
+                   "BOOKING_QUERY_PORT, facts đúng Booking của X; stack không có GEMINI_API_KEY vẫn 200 → nhánh này không gọi "
+                   "Gemini, facts không rời backend", [R3], []),
+    "TC5-S01-01": ("Pass", "API: mặc định hôm nay giờ VN, sắp theo giờ đi; T501 đã phát 3 (2 Valid + 1 CheckedIn), 2 vé Cancelled "
+                   "không tính; T502 0/0 là 0 thật; no-store. Nguồn vé không đọc được (tạm đổi tên bảng ticket trên stack thử) "
+                   "→ 503 TRIP_DATA_UNAVAILABLE, không trả 0; đổi lại → 200 như cũ. UI: lọc 22/12 → 6 chuyến; TRP-000006 "
+                   "\"Vé đã phát hành 4, đã check-in 3\" khớp DB (1 Valid + 3 CheckedIn, 2 Cancelled không tính); \"Soát vé "
+                   "chuyến này\" mở tab Check-in đúng chuyến",
+                   [R3, S1U, UI + "s01-01-handoff-to-s03-final.jpg", UI + "s01-01-db-check.txt"], []),
+    "TC5-S01-02": ("Pass", "7 ngày → 200; 8 ngày → 422 INVALID_DATE_RANGE; fromDate sau toDate → 422; ngày sai 2026-02-30 → 400 "
+                   "INVALID_REQUEST; chỉ có fromDate → 400; tham số lạ → 400", [R3], []),
+    "TC5-S01-03": ("Pass", "Passenger → 403 ACCESS_DENIED; chưa đăng nhập → 401 UNAUTHENTICATED; response không có dữ liệu chuyến", [R3], []),
+    "TC5-S02-01": ("Pass", "API: mã Booking và mã vé viết thường → 200, cùng Booking; Confirmed, Payment Succeeded, Segment, 2 vé "
+                   "Valid; không có email, mật khẩu, dữ liệu VNPay. UI: tra mã vé viết thường → 1 Booking, Đã xác nhận / Đã thanh "
+                   "toán, Điểm lên/xuống, người liên hệ, SĐT, 2 vé L03/L04 kèm trạng thái; không hiện email hay dữ liệu VNPay", [SS], []),
+    "TC5-S02-02": ("Pass", "API: SĐT `0912 345-678` → 2 Booking riêng theo giờ lên; vé vẫn Valid. UI: `0983 305-244` → \"2 Booking\", "
+                   "\"Có nhiều Booking khớp… hệ thống không tự chọn\"; chỉ hiện chi tiết khi Staff chọn; màn tra cứu không có nút "
+                   "check-in", [SS, UI + "s02-02-phone-two-bookings-final.jpg"], []),
+    "TC5-S02-03": ("Pass", "Không khóa / 2 khóa → 400 INVALID_REQUEST [lookup]; SĐT 5 số → 400 [contactPhone]; mã ký tự lạ → 400 "
+                   "[ticketCode]; tham số lạ → 400; mã không tồn tại → 200 items=[]", [SS], []),
+    "TC5-S02-04": ("Pass", "API: Passenger 403, Admin 403, chưa đăng nhập 401, Staff quá 15 phút 401; không lộ bản ghi. UI: rời màn "
+                   "hình rồi quay lại → ô tra cứu trống, không còn kết quả; đăng xuất rồi mở lại #staff-checkin → trang 401 "
+                   "\"Khu vực cần đăng nhập\", không còn dữ liệu", [SS], []),
+    "TC5-S03-01": ("Pass", "API: eligibility 200, Stop lên Nước Ngầm; check-in 200; vé 1 CheckedIn có Staff và giờ, vé 2 vẫn Valid; "
+                   "audit 1/0. UI (Katalon KAT-S03-01 trên bản nộp): chọn chuyến → nhập mã vé → thẻ xem lại đúng hành khách, "
+                   "ghế, Điểm lên → Xác nhận → \"Đã check-in\"", [SS, KAT], []),
+    "TC5-S03-02": ("Pass (test tự động)", "API: đã check-in → 409 ALREADY_CHECKED_IN kèm checkedInAt; Trip khác → 422 WRONG_TRIP; "
+                   "mã không tồn tại → 404; vé hủy → 409 TICKET_NOT_VALID; Trip Completed → 409 TRIP_NOT_ACTIVE. UI (Katalon "
+                   "KAT-S03-02/03): vé đã check-in → \"Vé đã được check-in\", không có nút xác nhận; vé hủy → \"Vé đã bị hủy\"; "
+                   "mã lạ → \"Không tìm thấy vé\". Booking Pending có vé và Trip Cancelled còn vé Valid không tạo được bằng luồng "
+                   "thật: unit test `TicketCheckInServiceTests`, `CheckInEligibilityPolicyTests`, `StaffOperationsControllerTests`",
+                   [SS, KAT], []),
+    "TC5-S03-03": ("Pass", "Trip Departed qua S04 (giờ chuyến lùi trong DB thử); vé lên Stop đầu → 409 FIRST_STOP_AFTER_DEPARTURE; "
+                   "vé lên Stop giữa → 200", [SS], []),
+    "TC5-S03-04": ("Pass", "2 Staff xác nhận cùng lúc → 200 và 409 ALREADY_CHECKED_IN, audit 1; xem eligibility rồi Passenger hủy "
+                   "(P10) → lưu 409 TICKET_NOT_VALID, audit 0; reviewedBoardingStopId khác → 422 BOARDING_STOP_MISMATCH, vé vẫn Valid",
+                   [SS], []),
+    "TC5-S03-05": ("Pass", "POST thiếu CSRF → 403 CSRF_INVALID; phiên quá 15 phút giữa xem và lưu → 403, client lấy token mới gửi lại "
+                   "→ 401; vé vẫn Valid, audit 0; Staff chỉ xem không xác nhận → vé không đổi", [SS], []),
+    "TC5-C01-01": ("Pass", "Vé hợp lệ, gọi C01 2 lần → 200/200, eligible, Stop lên Nước Ngầm; hash vé/Booking/audit trước = sau", [C1], []),
+    "TC5-C01-02": ("Pass", "Vé đã check-in → 409 ALREADY_CHECKED_IN; vé đã hủy → 409 TICKET_NOT_VALID; vé Trip khác → 422 "
+                   "WRONG_TRIP; lần gọi thứ 2 giống lần 1; hash vé/Booking/audit trước = sau", [C1], []),
+    "TC5-C01-03": ("Pass", "Passenger chủ vé 403 ACCESS_DENIED, Admin 403, chưa đăng nhập 401 UNAUTHENTICATED, không lộ Stop lên "
+                   "hay tên hành khách; Staff cùng vé → 200; hash vé/Booking/audit trước = sau", [C1], []),
+    "TC5-S04-01": ("Pass", "API: Trip có Booking Pending + Confirmed (1 vé CheckedIn) → hủy 200; Trip, Booking, vé Cancelled; 0 "
+                   "allocation; hoàn 100% = 160.000; lịch sử có Staff, giờ, lý do. UI: #staff-trip-status chọn TRP-000004 có "
+                   "Booking đã trả → hủy kèm lý do → \"Đã hủy chuyến… hoàn 100%\"; DB Trip Cancelled, Booking và vé Cancelled, "
+                   "refund Pending 230.000",
+                   [R2, UI + "s04-01-cancel-form.jpg", UI + "s04-01-trip-cancelled.jpg", UI + "s04-01-db-after.txt"], []),
+    "TC5-S04-02": ("Pass", "Hủy không lý do → 422 CANCELLATION_REASON_REQUIRED; Departed trước giờ → 422 DEPARTURE_TOO_EARLY; "
+                   "reviewedStatus cũ → 409 STATUS_CHANGED; chuyển trạng thái ngược → 422 INVALID_TRANSITION; trạng thái và lịch "
+                   "sử không đổi", [R2], []),
+    "TC5-S04-03": ("Pass", "Gửi lại cùng operationId → 200, vẫn 1 yêu cầu hoàn; IPN thành công đến sau khi hủy → 00: Booking "
+                   "Cancelled, 0 vé, đối soát UNSERVED_PAYMENT", [R2], []),
+    "TC5-A01-01": ("Pass", "API: 4 mẫu → 201 với 29/45/16/34 ghế, mỗi xe layout và ID ghế riêng; ẩn danh 401, Passenger 403. UI: "
+                   "tạo xe mẫu SLEEPER_34 → 34 ghế, hiện sơ đồ", [MAIN, UI + "a01-01-vehicle-created-34.jpg"], []),
+    "TC5-A01-02": ("Pass", "Trùng biển số (khác hoa/thường, khoảng trắng) → 409 VEHICLE_LICENSE_PLATE_CONFLICT; gửi sức chứa → 400 "
+                   "INVALID_REQUEST; mẫu lạ → 422 INVALID_VEHICLE_TEMPLATE; không ghi gì", [MAIN], []),
+    "TC5-A01-03": ("Pass", "Xe đã gán: PATCH cấu trúc 409 VEHICLE_LAYOUT_IMMUTABLE, DELETE 409 VEHICLE_REFERENCED; vô hiệu 200, "
+                   "layout giữ nguyên; hold mới → 409 TRIP_NOT_BOOKABLE; Booking cũ vẫn Pending; xóa xe chưa dùng → 204", [MAIN], []),
+    "TC5-A02-01": ("Pass", "API: 2 Stop 201, Route 201, thứ tự [0, 1]. UI: tạo 2 Stop và Route → \"Đã lưu tuyến.\", thứ tự đúng. "
+                   "Ghi nhận: form tạo không reset sau khi lưu (B5-01)", [MAIN, UI + "a02-01-route-created-form-not-reset.jpg"], ["B5-01"]),
+    "TC5-A02-02": ("Pass", "API: Route 1 Stop / Stop lặp → 422 INVALID_STOPIDS; trùng mã → 409 ROUTE_CODE_CONFLICT. UI chặn trùng mã "
+                   "nhưng hiện thông báo tiếng Anh ở đầu trang (B5-02)", [MAIN, UI + "a02-dup-route-english-message.jpg"], ["B5-02"]),
+    "TC5-A02-03": ("Pass", "Route đã có Trip: đổi thứ tự → 409 ROUTE_ALREADY_ASSIGNED; xóa → 409 ROUTE_ALREADY_ASSIGNED", [MAIN], []),
+    "TC5-A02-04": ("Pass", "Stop đã dùng (everUsed=true): đổi tên → 409 STOP_ALREADY_USED; xóa → 409; đặt inactive → 200", [MAIN], []),
+    "TC5-A03-01": ("Pass", "API: Schedule 201; preview 30 ngày → 200, không ghi Trip; xác nhận → 201, 30 Trip; giá Stop0 → Stop3 = "
+                   "150.000 = tổng leg. UI: Schedule tuyến QA T2–T6 07:15 → xem trước 5 chuyến 28/12–01/01, DB vẫn 6 Trip; xác "
+                   "nhận → \"Đã tạo chuyến.\", DB thêm 5 Trip Scheduled giá 95.000",
+                   [R2, UI + "a03-01-preview-5-trips.jpg", UI + "a03-01-confirm-created.jpg", UI + "a03-01-db-after.txt"], []),
+    "TC5-A03-02": ("Pass", "31 ngày / giá âm / thiếu giá / giờ Stop không tăng → 422 INVALID_A03_INPUT; tạo lặp → 409 "
+                   "DUPLICATE_GENERATION; xe trùng khung giờ với Schedule khác → 409 VEHICLE_TIME_CONFLICT, cả khi chỉ ngày sau "
+                   "chồng giờ; số Trip 8 → 8, không tạo một phần; đối chứng 14:00 → 201", [R2, A3], []),
+    "TC5-A03-03": ("Pass", "Hold còn hiệu lực chặn đổi giờ (409 TRIP_PROTECTED); Hold hết hạn không chặn; sửa Schedule không đổi Trip "
+                   "đã sinh. Trip có Booking Confirmed: đổi xe / Route → 409 TRIP_HAS_BOOKING_HISTORY, đổi giá / giờ → 409 "
+                   "TRIP_PROTECTED, Trip và Booking giữ nguyên. Trip trống: đổi xe, giá → 200. Giữ ghế song song với đổi giá → "
+                   "đúng một bên thành công", [R2, A3], []),
+    "TC5-A04-01": ("Pass", "API: overview 200 no-store, số Booking, vé Valid/CheckedIn/Cancelled, tiền đã xác minh, cần đối soát "
+                   "khớp DB; lọc và chi tiết đúng. UI #admin-bookings: 6 số liệu = DB (10 Booking; vé 1/1/5; 1.555.000 ₫; đối "
+                   "soát 0); chi tiết Booking hủy tách Thanh toán / Đối soát / Hoàn tiền (477.000 ₫ Đang chờ). Ghi nhận: lý do "
+                   "hoàn hiện enum (B5-03), ghế liệt kê ngược thứ tự (B5-04)",
+                   [A4, UI + "a04-01-overview-detail-final.jpg", UI + "a04-01-db-check.txt"], ["B5-03", "B5-04"]),
+    "TC5-A04-02": ("Pass", "Admin PUT/PATCH/DELETE booking và POST booking → 405; cancel/seats/payments approve/refunds → 404; hash "
+                   "booking/ticket/payment_attempt/refund/booking_seat trước = sau; UI không có nút sửa, hủy, duyệt, hoàn", [A4], []),
+    "TC5-A04-03": ("Pass", "Staff, Passenger gọi overview/list/detail → 403 ACCESS_DENIED; chưa đăng nhập → 401; body không có dữ "
+                   "liệu Booking", [A4], []),
+}
+
+# Ca cần Trung Hiếu duyệt: mọi trạng thái khác Pass.
+# id: (phần chưa kiểm hoặc chỉ có test tự động, lý do, người xử lý tiếp)
+APPROVAL = {
+    "TC5-P11-01": ("Toàn bộ ca: câu hỏi hợp lệ nhận đúng 5 chuyến thật từ provider", "Môi trường QA không có `GEMINI_API_KEY`; "
+                   "không gửi key qua chat hay repo", "Hoàng chạy trên máy có key, gửi request/response đã che key"),
+    "TC5-P11-02": ("Toàn bộ ca: câu mơ hồ, yêu cầu đặt giúp, không có chuyến khớp", "Như TC5-P11-01", "Hoàng"),
+    "TC5-P12-01": ("Câu hỏi FAQ tự do cần provider phân loại", "Như TC5-P11-01", "Hoàng"),
+    "TC5-P12-03": ("Lỗi FAQ và câu hỏi ngoài FAQ với provider thật", "Như TC5-P11-01", "Hoàng"),
+    "TC5-P11-03": ("Timeout > 10 giây và payload thật gửi Gemini", "Cần provider thật", "Hoàng"),
+    "TC5-P04-04": ("Đúng mốc cutoff trước 1 giây / đúng giây", "Cần đồng hồ điều khiển được; có test đồng hồ cố định trong CI",
+                   "Trung Hiếu duyệt dùng test tự động làm minh chứng"),
+    "TC5-P10-02": ("Đúng mốc 12:00:00 / 11:59:59", "Cần đồng hồ điều khiển được; có unit test `CancellationPolicyTests`",
+                   "Trung Hiếu duyệt dùng test tự động làm minh chứng"),
+    "TC5-S03-02": ("Booking Pending có vé; Trip Cancelled còn vé Valid", "Luồng thật không tạo được: P09 chỉ phát vé khi Booking "
+                   "Confirmed, S04 hủy vé trước khi hủy Trip. Có unit test", "Trung Hiếu duyệt dùng test tự động hoặc sửa Expected"),
+    "TC5-P02-04": ("Giao diện xóa dữ liệu bảo vệ khi phiên hết hạn", "Phải chờ 30 phút thật trên trình duyệt; API đã kiểm đủ mốc",
+                   "Trung Hiếu duyệt hoặc giao Hoàng kiểm tay"),
+    "TC5-P07-03": ("Đo tay trên giao diện mốc t0+9:59 / t0+10:00", "Cần canh giờ thật; API và DB đã kiểm trước và sau hạn",
+                   "Trung Hiếu duyệt hoặc giao Huy kiểm tay"),
+    "TC5-P09-01": ("Thanh toán qua merchant VNPay Sandbox thật (redirect, IPN thật)", "Stack QA dùng TMN/secret thử, IPN giả lập "
+                   "bằng chữ ký HMAC; không dùng tài khoản merchant thật", "Huy gửi minh chứng lần chạy Sandbox ở PR #77"),
+}
+
+# Lỗi phát hiện ở lượt 5. Không ca nào Fail vì các lỗi này; không lỗi nào chặn Expected của ca.
+# (id, tiêu đề, mô tả + bước tái hiện, actual, expected, function, severity, status, ca liên quan, minh chứng)
+BUGS = [
+    ("B5-01", "Form tạo Stop/Route không reset sau khi lưu",
+     "1. Admin mở Quản lý tuyến (#admin-routes). 2. Tạo Stop mới, bấm Lưu. 3. Tạo Route với 2 Stop, bấm Lưu.",
+     "Sau khi lưu thành công, các ô vẫn giữ giá trị vừa nhập; form Stop vẫn ở chế độ \"Tạo\" với dữ liệu cũ",
+     "Form trống (hoặc chuyển sang xem bản ghi vừa tạo) để tránh tạo trùng", "UC-A02", "Low", "Open",
+     "TC5-A02-01", UI + "a02-01-route-created-form-not-reset.jpg"),
+    ("B5-02", "Trùng mã tuyến báo tiếng Anh, ở đầu trang",
+     "1. Admin tạo Route mã X. 2. Tạo tiếp Route khác cùng mã X, bấm Lưu.",
+     "Hiện \"Route code already exists.\" (tiếng Anh, từ backend) ở đầu trang, ngoài tầm nhìn nút Lưu",
+     "Thông báo tiếng Việt cạnh ô Mã tuyến, ví dụ \"Mã tuyến đã tồn tại.\"", "UC-A02", "Low", "Open",
+     "TC5-A02-02", UI + "a02-dup-route-english-message.jpg"),
+    ("B5-03", "Lý do hoàn tiền hiện mã enum chưa dịch",
+     "1. Passenger hủy Booking đã thanh toán (P10). 2. Admin mở #admin-bookings, chọn Booking đó, xem mục Hoàn tiền.",
+     "Lý do hiện `PASSENGER_CANCELLATION`", "Nhãn tiếng Việt, ví dụ \"Hành khách hủy\"", "UC-A04", "Low", "Open",
+     "TC5-A04-01", UI + "a04-01-db-check.txt"),
+    ("B5-04", "Chi tiết Booking liệt kê ghế ngược thứ tự",
+     "1. Đặt Booking 2 ghế L15, L16 (hành khách 105, 106). 2. Mở chi tiết ở #admin-bookings hoặc màn hủy P10.",
+     "Ghế L16 (hành khách 106) đứng trước L15 (hành khách 105)",
+     "Theo thứ tự ghế hoặc thứ tự hành khách đã nhập", "UC-A04, UC-P10", "Low", "Open",
+     "TC5-A04-01", UI + "a04-01-db-check.txt"),
+]
+
+# Ghi nhận không mở bug (không tái hiện ổn định hoặc là hành vi hạ tầng của stack thử).
+OBSERVATIONS = [
+    "P06-03: khi DB dừng, thông báo lỗi hiện sau khoảng 60 giây (backend chờ kết nối DB, nginx trả 504). Đây là kịch bản "
+    "làm hỏng hạ tầng có chủ đích; UI vẫn đúng: thông báo lỗi khác trạng thái rỗng.",
+    "S01 / bộ chọn chuyến: lượt QA trước có lúc phải bấm \"Áp dụng bộ lọc\" hai lần. Lượt 5 (tay và Katalon) không tái hiện.",
+]
+
+KATALON = [
+    ("KAT-P04-01", "TC5-P04-01 (PA4 TC-P04-01/02)", "Tìm Demo Stop A → C ngày D", "2 chuyến 09:00 và 22:30, mỗi chuyến 250.000đ"),
+    ("KAT-P04-02", "TC5-P04-03 (PA4 TC-P04-05)", "Chọn điểm đón = điểm trả, bấm Tìm chuyến", "Form báo \"Điểm đón và điểm trả phải khác nhau.\", không sang trang kết quả"),
+    ("KAT-P04-03", "TC5-P04-03 (PA4 TC-P04-05)", "Tìm C → A", "\"Đoạn đường chưa hợp lệ\", nút Sửa tiêu chí, không hiện số chuyến"),
+    ("KAT-P07-01", "TC5-P07-01 (PA4 TC-P07-01)", "Chuyến ngày A → B, mở tình trạng ghế", "6 ghế; A1, B2, C1, C2 trống; A2, B1 không khả dụng; \"4 ghế còn trống\""),
+    ("KAT-P07-02", "TC5-P07-01 (PA4 TC-P07-02)", "Chuyến ngày B → C (lên 11:00), mở tình trạng ghế", "A2 trống (A–B không giao B–C), B1 không khả dụng (A–C)"),
+    ("KAT-S03-01", "TC5-S03-01, TC5-C01-01", "Staff đăng nhập, chọn chuyến T504, nhập mã vé hợp lệ, xác nhận", "Thẻ xem lại đúng hành khách, ghế, Điểm lên; \"Đã check-in\""),
+    ("KAT-S03-02", "TC5-S03-02, TC5-C01-02", "Nhập mã vé đã check-in (viết thường)", "\"Vé đã được check-in\", có giờ check-in, không có nút xác nhận"),
+    ("KAT-S03-03", "TC5-S03-02, TC5-C01-02", "Nhập mã vé đã hủy, rồi mã không tồn tại", "\"Vé đã bị hủy\"; \"Không tìm thấy vé\"; không có nút xác nhận"),
+]
+KATALON_FINAL = {
+    "suite": "TS_PA5_P04_P07_S03",
+    "start": "21/12/2026 14:18:40",
+    "duration": "2 phút 15,7 giây",
+    "result": "8/8 Passed",
+    "env": "Katalon Studio 11.7.0, Chrome 159.0.8154.108, Windows 11; stack Compose team11-qa-katalon (cổng 8093)",
+    "times": {"KAT-P04-01": "12,6 s", "KAT-P04-02": "9,6 s", "KAT-P04-03": "9,4 s", "KAT-P07-01": "12,6 s",
+              "KAT-P07-02": "11,9 s", "KAT-S03-01": "26,7 s", "KAT-S03-02": "25,7 s", "KAT-S03-03": "26,7 s"},
+}

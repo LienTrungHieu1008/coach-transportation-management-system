@@ -1,0 +1,816 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="TS_PA5_P04_P07_S03" time="128.848" tests="8" passed="7" failures="1" errors="0" incompleted="0" skipped="0">
+   <testsuite name="TS_PA5_P04_P07_S03" tests="8" passed="7" failures="1" errors="0" incompleted="0" skipped="0" time="128.848" timestamp="2026-12-19T11:11:35.533Z" hostname="REDACTED - REDACTED." id="Test Suites/TS_PA5_P04_P07_S03" status="FAILED">
+      <properties>
+         <property name="deviceName" value=""/>
+         <property name="devicePlatform"/>
+         <property name="logFolder" value="<repo>\\tests\\katalon\\CTMS-Katalon\\Reports\\20261219_181130\\TS_PA5_P04_P07_S03\\20261219_181130"/>
+         <property name="logFiles" value="<repo>\\tests\\katalon\\CTMS-Katalon\\Reports\\20261219_181130\\TS_PA5_P04_P07_S03\\20261219_181130\\console0.log, <repo>\\tests\\katalon\\CTMS-Katalon\\Reports\\20261219_181130\\TS_PA5_P04_P07_S03\\20261219_181130\\execution0.log"/>
+         <property name="attachments" value="<repo>\\tests\\katalon\\CTMS-Katalon\\Reports\\20261219_181130\\TS_PA5_P04_P07_S03\\20261219_181130\\1797678767866.png, <repo>\\tests\\katalon\\CTMS-Katalon\\Reports\\20261219_181130\\TS_PA5_P04_P07_S03\\20261219_181130\\1797678768721.png"/>
+         <property name="executionBindingVariables" value="[]"/>
+         <property name="hostName" value="REDACTED"/>
+         <property name="os" value="Windows 11 64bit"/>
+         <property name="katalonVersion" value="11.7.0"/>
+         <property name="browser" value="Chrome 159.0.8154.108"/>
+         <property name="userFullName" value="REDACTED"/>
+         <property name="hostAddress" value="REDACTED"/>
+         <property name="sessionId" value="1e98e8841916778fcb4849dc1adf0c6b"/>
+         <property name="projectName" value="CTMS-Katalon"/>
+         <property name="seleniumVersion" value="4.46.0"/>
+         <property name="proxyInformation" value="ProxyInformation { proxyOption=NO_PROXY, proxyServerType=HTTP, username=, password=********, proxyServerAddress=, proxyServerPort=0, executionList=&quot;&quot;, isApplyToDesiredCapabilities=true }"/>
+         <property name="platform" value="Windows 11"/>
+      </properties>
+      <testcase name="Test Cases/P04/KAT-P04-01" time="24.623" classname="Test Cases/P04/KAT-P04-01" status="PASSED" tag="CTMS-33">
+         <system-out><![CDATA[19-12-2026T18:11:36 - [TEST_CASE][PASSED] - Test Cases/P04/KAT-P04-01: Test Cases/P04/KAT-P04-01
+
+19-12-2026T18:11:36 - [TEST_STEP][PASSED] - try: Actual object '2' and expected object '2' are equal
+
+19-12-2026T18:11:36 - [TEST_STEP][PASSED] - JourneyUi.openHome(): Object '//select[@id='from-stop']/option[normalize-space()='Demo Stop A']' is present
+
+19-12-2026T18:11:36 - [MESSAGE][INFO] - Starting 'Chrome' driver
+
+19-12-2026T18:11:36 - [MESSAGE][WARNING] - The "Wait for network requests to finish" option is deprecated and can slow down execution. Smart Wait already waits for the target element to be ready.
+
+19-12-2026T18:11:36 - [MESSAGE][INFO] - Action delay is set to 0 milliseconds
+
+19-12-2026T18:11:39 - [MESSAGE][PASSED] - Browser is opened with url: ''
+
+19-12-2026T18:11:39 - [MESSAGE][INFO] - Viewport size mismatch (1,282x732). Trying to set it again.
+
+19-12-2026T18:11:40 - [MESSAGE][WARNING] - Viewport size mismatch (1280x1280).
+
+19-12-2026T18:11:41 - [MESSAGE][PASSED] - Navigate to 'http://127.0.0.1:8091' successfully
+
+19-12-2026T18:11:42 - [MESSAGE][PASSED] - Object '#from-stop' is clickable
+
+19-12-2026T18:11:42 - [MESSAGE][PASSED] - Object '//select[@id='from-stop']/option[normalize-space()='Demo Stop A']' is present
+
+19-12-2026T18:11:42 - [TEST_STEP][PASSED] - JourneyUi.search("Demo Stop A", "Demo Stop C", JourneyUi.boardingDate()): Object: '//form//button[contains(normalize-space(), 'Tìm chuyến')]' is clicked on
+
+19-12-2026T18:11:43 - [MESSAGE][PASSED] - All options with label 'Demo Stop A' are selected in object '#from-stop' 
+
+19-12-2026T18:11:43 - [MESSAGE][PASSED] - All options with label 'Demo Stop C' are selected in object '#to-stop' 
+
+19-12-2026T18:11:43 - [MESSAGE][PASSED] - Execute JavaScript '
+			const input = document.getElementById('boarding-date');
+			const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+			setter.call(input, arguments[0]);
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			input.dispatchEvent(new Event('change', { bubbles: true }));
+		' successfully
+
+19-12-2026T18:11:43 - [MESSAGE][PASSED] - Object '#boarding-date' has attribute 'value' with value '2026-12-20'
+
+19-12-2026T18:11:44 - [MESSAGE][PASSED] - Object: '//form//button[contains(normalize-space(), 'Tìm chuyến')]' is clicked on
+
+19-12-2026T18:11:44 - [TEST_STEP][PASSED] - JourneyUi.verifyResultCount(2): Actual object '2' and expected object '2' are equal
+
+19-12-2026T18:11:59 - [MESSAGE][WARNING] - Web element with id: '//p[@role='status' and normalize-space()='2 chuyến phù hợp']' located by 'By.xpath: //p[@role='status' and normalize-space()='2 chuyến phù hợp']' not found
+
+19-12-2026T18:11:59 - [MESSAGE][PASSED] - Found web elements by test object article.trip-card
+
+19-12-2026T18:11:59 - [MESSAGE][PASSED] - Actual object '2' and expected object '2' are equal
+
+19-12-2026T18:11:59 - [TEST_STEP][PASSED] - verifyElementPresent(JourneyUi.xpath("//article[contains(@class,'trip-card')][1]//div[contains(@class,'trip-timing')]/div[1]/b[normalize-space()='09:00']"), 10): Object '//article[contains(@class,'trip-card')][1]//div[contains(@class,'trip-timing')]/div[1]/b[normalize-space()='09:00']' is present
+
+19-12-2026T18:11:59 - [MESSAGE][PASSED] - Object '//article[contains(@class,'trip-card')][1]//div[contains(@class,'trip-timing')]/div[1]/b[normalize-space()='09:00']' is present
+
+19-12-2026T18:11:59 - [TEST_STEP][PASSED] - verifyElementPresent(JourneyUi.xpath("//article[contains(@class,'trip-card')][2]//div[contains(@class,'trip-timing')]/div[1]/b[normalize-space()='22:30']"), 10): Object '//article[contains(@class,'trip-card')][2]//div[contains(@class,'trip-timing')]/div[1]/b[normalize-space()='22:30']' is present
+
+19-12-2026T18:12:00 - [MESSAGE][PASSED] - Object '//article[contains(@class,'trip-card')][2]//div[contains(@class,'trip-timing')]/div[1]/b[normalize-space()='22:30']' is present
+
+19-12-2026T18:12:00 - [TEST_STEP][PASSED] - priced = 000đ']"), 10).size(): Found web elements by test object //article[contains(@class,'trip-card')]//div[contains(@class,'trip-price')]/b[normalize-space()='250.000đ']
+
+19-12-2026T18:12:00 - [MESSAGE][PASSED] - Found web elements by test object //article[contains(@class,'trip-card')]//div[contains(@class,'trip-price')]/b[normalize-space()='250.000đ']
+
+19-12-2026T18:12:00 - [TEST_STEP][PASSED] - verifyEqual(priced, 2): Actual object '2' and expected object '2' are equal
+
+19-12-2026T18:12:00 - [MESSAGE][PASSED] - Actual object '2' and expected object '2' are equal
+
+19-12-2026T18:12:00 - [TEST_STEP][PASSED] - Finally: Browser is closed
+
+19-12-2026T18:12:00 - [TEST_STEP][PASSED] - JourneyUi.close(): Browser is closed
+
+19-12-2026T18:12:00 - [MESSAGE][PASSED] - Browser is closed]]></system-out>
+         <system-err><![CDATA[]]></system-err>
+      </testcase>
+      <testcase name="Test Cases/P04/KAT-P04-02" time="6.65" classname="Test Cases/P04/KAT-P04-02" status="PASSED" tag="CTMS-33">
+         <system-out><![CDATA[19-12-2026T18:12:00 - [TEST_CASE][PASSED] - Test Cases/P04/KAT-P04-02: Test Cases/P04/KAT-P04-02
+
+19-12-2026T18:12:00 - [TEST_STEP][PASSED] - try: Web element with id: '//h1[normalize-space()='Chọn chuyến cho hành trình']' located by 'By.xpath: //h1[normalize-space()='Chọn chuyến cho hành trình']' is not present after '3' second(s)
+
+19-12-2026T18:12:00 - [TEST_STEP][PASSED] - JourneyUi.openHome(): Object '//select[@id='from-stop']/option[normalize-space()='Demo Stop A']' is present
+
+19-12-2026T18:12:00 - [MESSAGE][INFO] - Starting 'Chrome' driver
+
+19-12-2026T18:12:00 - [MESSAGE][INFO] - Action delay is set to 0 milliseconds
+
+19-12-2026T18:12:01 - [MESSAGE][PASSED] - Browser is opened with url: ''
+
+19-12-2026T18:12:01 - [MESSAGE][INFO] - Viewport size mismatch (1,282x732). Trying to set it again.
+
+19-12-2026T18:12:02 - [MESSAGE][WARNING] - Viewport size mismatch (1280x1280).
+
+19-12-2026T18:12:03 - [MESSAGE][PASSED] - Navigate to 'http://127.0.0.1:8091' successfully
+
+19-12-2026T18:12:04 - [MESSAGE][PASSED] - Object '#from-stop' is clickable
+
+19-12-2026T18:12:04 - [MESSAGE][PASSED] - Object '//select[@id='from-stop']/option[normalize-space()='Demo Stop A']' is present
+
+19-12-2026T18:12:04 - [TEST_STEP][PASSED] - JourneyUi.search("Demo Stop A", "Demo Stop A", JourneyUi.boardingDate()): Object: '//form//button[contains(normalize-space(), 'Tìm chuyến')]' is clicked on
+
+19-12-2026T18:12:05 - [MESSAGE][PASSED] - All options with label 'Demo Stop A' are selected in object '#from-stop' 
+
+19-12-2026T18:12:05 - [MESSAGE][PASSED] - All options with label 'Demo Stop A' are selected in object '#to-stop' 
+
+19-12-2026T18:12:05 - [MESSAGE][PASSED] - Execute JavaScript '
+			const input = document.getElementById('boarding-date');
+			const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+			setter.call(input, arguments[0]);
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			input.dispatchEvent(new Event('change', { bubbles: true }));
+		' successfully
+
+19-12-2026T18:12:05 - [MESSAGE][PASSED] - Object '#boarding-date' has attribute 'value' with value '2026-12-20'
+
+19-12-2026T18:12:06 - [MESSAGE][PASSED] - Object: '//form//button[contains(normalize-space(), 'Tìm chuyến')]' is clicked on
+
+19-12-2026T18:12:06 - [TEST_STEP][PASSED] - verifyElementVisible(JourneyUi.xpath("//p[@role='alert' and normalize-space()='Điểm đón và điểm trả phải khác nhau.']")): Object '//p[@role='alert' and normalize-space()='Điểm đón và điểm trả phải khác nhau.']' is visible
+
+19-12-2026T18:12:06 - [MESSAGE][PASSED] - Object '//p[@role='alert' and normalize-space()='Điểm đón và điểm trả phải khác nhau.']' is visible
+
+19-12-2026T18:12:06 - [TEST_STEP][PASSED] - verifyElementNotPresent(JourneyUi.css("article.trip-card"), 3): Web element with id: 'article.trip-card' located by 'By.cssSelector: article.trip-card' is not present after '3' second(s)
+
+19-12-2026T18:12:06 - [MESSAGE][PASSED] - Web element with id: 'article.trip-card' located by 'By.cssSelector: article.trip-card' is not present after '3' second(s)
+
+19-12-2026T18:12:06 - [TEST_STEP][PASSED] - verifyElementNotPresent(JourneyUi.xpath("//h1[normalize-space()='Chọn chuyến cho hành trình']"), 3): Web element with id: '//h1[normalize-space()='Chọn chuyến cho hành trình']' located by 'By.xpath: //h1[normalize-space()='Chọn chuyến cho hành trình']' is not present after '3' second(s)
+
+19-12-2026T18:12:07 - [MESSAGE][PASSED] - Web element with id: '//h1[normalize-space()='Chọn chuyến cho hành trình']' located by 'By.xpath: //h1[normalize-space()='Chọn chuyến cho hành trình']' is not present after '3' second(s)
+
+19-12-2026T18:12:07 - [TEST_STEP][PASSED] - Finally: Browser is closed
+
+19-12-2026T18:12:07 - [TEST_STEP][PASSED] - JourneyUi.close(): Browser is closed
+
+19-12-2026T18:12:07 - [MESSAGE][PASSED] - Browser is closed]]></system-out>
+         <system-err><![CDATA[]]></system-err>
+      </testcase>
+      <testcase name="Test Cases/P04/KAT-P04-03" time="6.305" classname="Test Cases/P04/KAT-P04-03" status="PASSED" tag="CTMS-33">
+         <system-out><![CDATA[19-12-2026T18:12:07 - [TEST_CASE][PASSED] - Test Cases/P04/KAT-P04-03: Test Cases/P04/KAT-P04-03
+
+19-12-2026T18:12:07 - [TEST_STEP][PASSED] - try: Web element with id: '//p[@role='status' and contains(normalize-space(),'chuyến phù hợp')]' located by 'By.xpath: //p[@role='status' and contains(normalize-space(),'chuyến phù hợp')]' is not present after '3' second(s)
+
+19-12-2026T18:12:07 - [TEST_STEP][PASSED] - JourneyUi.openHome(): Object '//select[@id='from-stop']/option[normalize-space()='Demo Stop A']' is present
+
+19-12-2026T18:12:07 - [MESSAGE][INFO] - Starting 'Chrome' driver
+
+19-12-2026T18:12:07 - [MESSAGE][INFO] - Action delay is set to 0 milliseconds
+
+19-12-2026T18:12:08 - [MESSAGE][PASSED] - Browser is opened with url: ''
+
+19-12-2026T18:12:08 - [MESSAGE][INFO] - Viewport size mismatch (1,282x732). Trying to set it again.
+
+19-12-2026T18:12:09 - [MESSAGE][WARNING] - Viewport size mismatch (1280x1280).
+
+19-12-2026T18:12:09 - [MESSAGE][PASSED] - Navigate to 'http://127.0.0.1:8091' successfully
+
+19-12-2026T18:12:10 - [MESSAGE][PASSED] - Object '#from-stop' is clickable
+
+19-12-2026T18:12:10 - [MESSAGE][PASSED] - Object '//select[@id='from-stop']/option[normalize-space()='Demo Stop A']' is present
+
+19-12-2026T18:12:10 - [TEST_STEP][PASSED] - JourneyUi.search("Demo Stop C", "Demo Stop A", JourneyUi.boardingDate()): Object: '//form//button[contains(normalize-space(), 'Tìm chuyến')]' is clicked on
+
+19-12-2026T18:12:11 - [MESSAGE][PASSED] - All options with label 'Demo Stop C' are selected in object '#from-stop' 
+
+19-12-2026T18:12:11 - [MESSAGE][PASSED] - All options with label 'Demo Stop A' are selected in object '#to-stop' 
+
+19-12-2026T18:12:11 - [MESSAGE][PASSED] - Execute JavaScript '
+			const input = document.getElementById('boarding-date');
+			const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+			setter.call(input, arguments[0]);
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			input.dispatchEvent(new Event('change', { bubbles: true }));
+		' successfully
+
+19-12-2026T18:12:12 - [MESSAGE][PASSED] - Object '#boarding-date' has attribute 'value' with value '2026-12-20'
+
+19-12-2026T18:12:12 - [MESSAGE][PASSED] - Object: '//form//button[contains(normalize-space(), 'Tìm chuyến')]' is clicked on
+
+19-12-2026T18:12:12 - [TEST_STEP][PASSED] - waitForElementVisible(JourneyUi.xpath("//div[@role='alert']//h2[normalize-space()='Đoạn đường chưa hợp lệ']"), 15): Object '//div[@role='alert']//h2[normalize-space()='Đoạn đường chưa hợp lệ']' is visible
+
+19-12-2026T18:12:12 - [MESSAGE][PASSED] - Object '//div[@role='alert']//h2[normalize-space()='Đoạn đường chưa hợp lệ']' is visible
+
+19-12-2026T18:12:12 - [TEST_STEP][PASSED] - verifyElementPresent(JourneyUi.xpath("//button[normalize-space()='Sửa tiêu chí tìm kiếm']"), 5): Object '//button[normalize-space()='Sửa tiêu chí tìm kiếm']' is present
+
+19-12-2026T18:12:13 - [MESSAGE][PASSED] - Object '//button[normalize-space()='Sửa tiêu chí tìm kiếm']' is present
+
+19-12-2026T18:12:13 - [TEST_STEP][PASSED] - verifyElementNotPresent(JourneyUi.xpath("//p[@role='status' and contains(normalize-space(),'chuyến phù hợp')]"), 3): Web element with id: '//p[@role='status' and contains(normalize-space(),'chuyến phù hợp')]' located by 'By.xpath: //p[@role='status' and contains(normalize-space(),'chuyến phù hợp')]' is not present after '3' second(s)
+
+19-12-2026T18:12:13 - [MESSAGE][PASSED] - Web element with id: '//p[@role='status' and contains(normalize-space(),'chuyến phù hợp')]' located by 'By.xpath: //p[@role='status' and contains(normalize-space(),'chuyến phù hợp')]' is not present after '3' second(s)
+
+19-12-2026T18:12:13 - [TEST_STEP][PASSED] - Finally: Browser is closed
+
+19-12-2026T18:12:13 - [TEST_STEP][PASSED] - JourneyUi.close(): Browser is closed
+
+19-12-2026T18:12:13 - [MESSAGE][PASSED] - Browser is closed]]></system-out>
+         <system-err><![CDATA[]]></system-err>
+      </testcase>
+      <testcase name="Test Cases/P07/KAT-P07-01" time="36.076" classname="Test Cases/P07/KAT-P07-01" status="FAILED" tag="CTMS-33">
+         <failure type="FAILED" message="Test Cases/P07/KAT-P07-01 FAILED.&#xa;Reason:&#xa;com.kms.katalon.core.exception.StepFailedException: Unable to verify object '//aside//p[normalize-space()='4 ghế còn trống']' is present&#xa;	at com.kms.katalon.core.webui.keyword.internal.WebUIKeywordMain.stepFailed(WebUIKeywordMain.groovy:177)&#xa;	at com.kms.katalon.core.webui.keyword.internal.WebUIKeywordMain.runKeyword(WebUIKeywordMain.groovy:49)&#xa;	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword.verifyElementPresent(VerifyElementPresentKeyword.groovy:95)&#xa;	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword.execute(VerifyElementPresentKeyword.groovy:68)&#xa;	at com.kms.katalon.core.keyword.internal.KeywordExecutor.executeKeywordForPlatform(KeywordExecutor.groovy:110)&#xa;	at com.kms.katalon.core.webui.keyword.WebUiBuiltInKeywords.verifyElementPresent(WebUiBuiltInKeywords.groovy:1566)&#xa;	at KAT-P07-01.run(KAT-P07-01:20)&#xa;	at com.kms.katalon.core.main.ScriptEngine.run(ScriptEngine.java:203)&#xa;	at com.kms.katalon.core.main.ScriptEngine.runScriptAsRawText(ScriptEngine.java:115)&#xa;	at com.kms.katalon.core.main.TestCaseExecutor.runScript(TestCaseExecutor.java:533)&#xa;	at com.kms.katalon.core.main.TestCaseExecutor.doExecute(TestCaseExecutor.java:524)&#xa;	at com.kms.katalon.core.main.TestCaseExecutor.processExecutionPhase(TestCaseExecutor.java:503)&#xa;	at com.kms.katalon.core.main.TestCaseExecutor.accessMainPhase(TestCaseExecutor.java:495)&#xa;	at com.kms.katalon.core.main.TestCaseExecutor.execute(TestCaseExecutor.java:359)&#xa;	at com.kms.katalon.core.common.CommonExecutor.accessTestCaseMainPhase(CommonExecutor.java:71)&#xa;	at com.kms.katalon.core.main.TestSuiteExecutor.accessTestSuiteMainPhase(TestSuiteExecutor.java:188)&#xa;	at com.kms.katalon.core.main.TestSuiteExecutor.execute(TestSuiteExecutor.java:115)&#xa;	at com.kms.katalon.core.main.TestCaseMain.startTestSuite(TestCaseMain.java:241)&#xa;	at S1219_0.run(S1219_0.groovy:41)&#xa;	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)&#xa;Caused by: com.kms.katalon.core.exception.StepFailedException: com.kms.katalon.core.webui.exception.WebElementNotFoundException: Web element with id: '//aside//p[normalize-space()='4 ghế còn trống']' located by 'By.xpath: //aside//p[normalize-space()='4 ghế còn trống']' not found&#xa;	at com.kms.katalon.core.webui.keyword.internal.WebUIKeywordMain.stepFailed(WebUIKeywordMain.groovy:177)&#xa;	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword$_verifyElementPresent_closure1.doCall(VerifyElementPresentKeyword.groovy:88)&#xa;	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword$_verifyElementPresent_closure1.call(VerifyElementPresentKeyword.groovy)&#xa;	at com.kms.katalon.core.webui.keyword.internal.WebUIKeywordMain.runKeyword(WebUIKeywordMain.groovy:41)&#xa;	... 18 more&#xa;"/>
+         <system-out><![CDATA[19-12-2026T18:12:13 - [TEST_CASE][FAILED] - Test Cases/P07/KAT-P07-01: Test Cases/P07/KAT-P07-01 FAILED.
+Reason:
+com.kms.katalon.core.exception.StepFailedException: Unable to verify object '//aside//p[normalize-space()='4 ghế còn trống']' is present
+	at com.kms.katalon.core.webui.keyword.internal.WebUIKeywordMain.stepFailed(WebUIKeywordMain.groovy:177)
+	at com.kms.katalon.core.webui.keyword.internal.WebUIKeywordMain.runKeyword(WebUIKeywordMain.groovy:49)
+	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword.verifyElementPresent(VerifyElementPresentKeyword.groovy:95)
+	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword.execute(VerifyElementPresentKeyword.groovy:68)
+	at com.kms.katalon.core.keyword.internal.KeywordExecutor.executeKeywordForPlatform(KeywordExecutor.groovy:110)
+	at com.kms.katalon.core.webui.keyword.WebUiBuiltInKeywords.verifyElementPresent(WebUiBuiltInKeywords.groovy:1566)
+	at KAT-P07-01.run(KAT-P07-01:20)
+	at com.kms.katalon.core.main.ScriptEngine.run(ScriptEngine.java:203)
+	at com.kms.katalon.core.main.ScriptEngine.runScriptAsRawText(ScriptEngine.java:115)
+	at com.kms.katalon.core.main.TestCaseExecutor.runScript(TestCaseExecutor.java:533)
+	at com.kms.katalon.core.main.TestCaseExecutor.doExecute(TestCaseExecutor.java:524)
+	at com.kms.katalon.core.main.TestCaseExecutor.processExecutionPhase(TestCaseExecutor.java:503)
+	at com.kms.katalon.core.main.TestCaseExecutor.accessMainPhase(TestCaseExecutor.java:495)
+	at com.kms.katalon.core.main.TestCaseExecutor.execute(TestCaseExecutor.java:359)
+	at com.kms.katalon.core.common.CommonExecutor.accessTestCaseMainPhase(CommonExecutor.java:71)
+	at com.kms.katalon.core.main.TestSuiteExecutor.accessTestSuiteMainPhase(TestSuiteExecutor.java:188)
+	at com.kms.katalon.core.main.TestSuiteExecutor.execute(TestSuiteExecutor.java:115)
+	at com.kms.katalon.core.main.TestCaseMain.startTestSuite(TestCaseMain.java:241)
+	at S1219_0.run(S1219_0.groovy:41)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+Caused by: com.kms.katalon.core.exception.StepFailedException: com.kms.katalon.core.webui.exception.WebElementNotFoundException: Web element with id: '//aside//p[normalize-space()='4 ghế còn trống']' located by 'By.xpath: //aside//p[normalize-space()='4 ghế còn trống']' not found
+	at com.kms.katalon.core.webui.keyword.internal.WebUIKeywordMain.stepFailed(WebUIKeywordMain.groovy:177)
+	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword$_verifyElementPresent_closure1.doCall(VerifyElementPresentKeyword.groovy:88)
+	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword$_verifyElementPresent_closure1.call(VerifyElementPresentKeyword.groovy)
+	at com.kms.katalon.core.webui.keyword.internal.WebUIKeywordMain.runKeyword(WebUIKeywordMain.groovy:41)
+	... 18 more
+
+
+19-12-2026T18:12:13 - [TEST_STEP][FAILED] - try: Unable to verify object '//aside//p[normalize-space()='4 ghế còn trống']' is present (Root cause: com.kms.katalon.core.exception.StepFailedException: Unable to verify object '//aside//p[normalize-space()='4 ghế còn trống']' is present
+	at com.kms.katalon.core.webui.keyword.internal.WebUIKeywordMain.stepFailed(WebUIKeywordMain.groovy:177)
+	at com.kms.katalon.core.webui.keyword.internal.WebUIKeywordMain.runKeyword(WebUIKeywordMain.groovy:49)
+	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword.verifyElementPresent(VerifyElementPresentKeyword.groovy:95)
+	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword.execute(VerifyElementPresentKeyword.groovy:68)
+	at com.kms.katalon.core.keyword.internal.KeywordExecutor.executeKeywordForPlatform(KeywordExecutor.groovy:110)
+	at com.kms.katalon.core.webui.keyword.WebUiBuiltInKeywords.verifyElementPresent(WebUiBuiltInKeywords.groovy:1566)
+	at KAT-P07-01.run(KAT-P07-01:20)
+	at com.kms.katalon.core.main.ScriptEngine.run(ScriptEngine.java:203)
+	at com.kms.katalon.core.main.ScriptEngine.runScriptAsRawText(ScriptEngine.java:115)
+	at com.kms.katalon.core.main.TestCaseExecutor.runScript(TestCaseExecutor.java:533)
+	at com.kms.katalon.core.main.TestCaseExecutor.doExecute(TestCaseExecutor.java:524)
+	at com.kms.katalon.core.main.TestCaseExecutor.processExecutionPhase(TestCaseExecutor.java:503)
+	at com.kms.katalon.core.main.TestCaseExecutor.accessMainPhase(TestCaseExecutor.java:495)
+	at com.kms.katalon.core.main.TestCaseExecutor.execute(TestCaseExecutor.java:359)
+	at com.kms.katalon.core.common.CommonExecutor.accessTestCaseMainPhase(CommonExecutor.java:71)
+	at com.kms.katalon.core.main.TestSuiteExecutor.accessTestSuiteMainPhase(TestSuiteExecutor.java:188)
+	at com.kms.katalon.core.main.TestSuiteExecutor.execute(TestSuiteExecutor.java:115)
+	at com.kms.katalon.core.main.TestCaseMain.startTestSuite(TestCaseMain.java:241)
+	at S1219_0.run(S1219_0.groovy:41)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+Caused by: com.kms.katalon.core.exception.StepFailedException: com.kms.katalon.core.webui.exception.WebElementNotFoundException: Web element with id: '//aside//p[normalize-space()='4 ghế còn trống']' located by 'By.xpath: //aside//p[normalize-space()='4 ghế còn trống']' not found
+	at com.kms.katalon.core.webui.keyword.internal.WebUIKeywordMain.stepFailed(WebUIKeywordMain.groovy:177)
+	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword$_verifyElementPresent_closure1.doCall(VerifyElementPresentKeyword.groovy:88)
+	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword$_verifyElementPresent_closure1.call(VerifyElementPresentKeyword.groovy)
+	at com.kms.katalon.core.webui.keyword.internal.WebUIKeywordMain.runKeyword(WebUIKeywordMain.groovy:41)
+	... 18 more
+)
+
+19-12-2026T18:12:13 - [TEST_STEP][PASSED] - JourneyUi.openHome(): Object '//select[@id='from-stop']/option[normalize-space()='Demo Stop A']' is present
+
+19-12-2026T18:12:13 - [MESSAGE][INFO] - Starting 'Chrome' driver
+
+19-12-2026T18:12:13 - [MESSAGE][INFO] - Action delay is set to 0 milliseconds
+
+19-12-2026T18:12:14 - [MESSAGE][PASSED] - Browser is opened with url: ''
+
+19-12-2026T18:12:14 - [MESSAGE][INFO] - Viewport size mismatch (1,282x732). Trying to set it again.
+
+19-12-2026T18:12:15 - [MESSAGE][WARNING] - Viewport size mismatch (1280x1280).
+
+19-12-2026T18:12:16 - [MESSAGE][PASSED] - Navigate to 'http://127.0.0.1:8091' successfully
+
+19-12-2026T18:12:17 - [MESSAGE][PASSED] - Object '#from-stop' is clickable
+
+19-12-2026T18:12:17 - [MESSAGE][PASSED] - Object '//select[@id='from-stop']/option[normalize-space()='Demo Stop A']' is present
+
+19-12-2026T18:12:17 - [TEST_STEP][PASSED] - JourneyUi.search("Demo Stop A", "Demo Stop B", JourneyUi.boardingDate()): Object: '//form//button[contains(normalize-space(), 'Tìm chuyến')]' is clicked on
+
+19-12-2026T18:12:17 - [MESSAGE][PASSED] - All options with label 'Demo Stop A' are selected in object '#from-stop' 
+
+19-12-2026T18:12:18 - [MESSAGE][PASSED] - All options with label 'Demo Stop B' are selected in object '#to-stop' 
+
+19-12-2026T18:12:18 - [MESSAGE][PASSED] - Execute JavaScript '
+			const input = document.getElementById('boarding-date');
+			const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+			setter.call(input, arguments[0]);
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			input.dispatchEvent(new Event('change', { bubbles: true }));
+		' successfully
+
+19-12-2026T18:12:18 - [MESSAGE][PASSED] - Object '#boarding-date' has attribute 'value' with value '2026-12-20'
+
+19-12-2026T18:12:18 - [MESSAGE][PASSED] - Object: '//form//button[contains(normalize-space(), 'Tìm chuyến')]' is clicked on
+
+19-12-2026T18:12:18 - [TEST_STEP][PASSED] - JourneyUi.verifyResultCount(2): Actual object '2' and expected object '2' are equal
+
+19-12-2026T18:12:33 - [MESSAGE][WARNING] - Web element with id: '//p[@role='status' and normalize-space()='2 chuyến phù hợp']' located by 'By.xpath: //p[@role='status' and normalize-space()='2 chuyến phù hợp']' not found
+
+19-12-2026T18:12:34 - [MESSAGE][PASSED] - Found web elements by test object article.trip-card
+
+19-12-2026T18:12:34 - [MESSAGE][PASSED] - Actual object '2' and expected object '2' are equal
+
+19-12-2026T18:12:34 - [TEST_STEP][PASSED] - JourneyUi.openSeatsForTripBoardingAt("09:00"): Object 'div.seat[role='img']' is present
+
+19-12-2026T18:12:34 - [MESSAGE][PASSED] - Object: '//article[contains(@class,'trip-card')][.//div[contains(@class,'trip-timing')]/div[1]/b[normalize-space()='09:00']]//button[contains(normalize-space(),'Xem chi tiết')]' is clicked on
+
+19-12-2026T18:12:35 - [MESSAGE][PASSED] - Object '//button[contains(normalize-space(),'Xem tình trạng ghế')]' is clickable
+
+19-12-2026T18:12:35 - [MESSAGE][PASSED] - Object: '//button[contains(normalize-space(),'Xem tình trạng ghế')]' is clicked on
+
+19-12-2026T18:12:35 - [MESSAGE][PASSED] - Object '//h1[normalize-space()='Tình trạng ghế theo chặng']' is visible
+
+19-12-2026T18:12:36 - [MESSAGE][PASSED] - Object 'div.seat[role='img']' is present
+
+19-12-2026T18:12:36 - [TEST_STEP][PASSED] - verifyEqual(seat[role='img']"), 10).size(), 6): Actual object '6' and expected object '6' are equal
+
+19-12-2026T18:12:36 - [MESSAGE][PASSED] - Found web elements by test object div.seat[role='img']
+
+19-12-2026T18:12:36 - [MESSAGE][PASSED] - Actual object '6' and expected object '6' are equal
+
+19-12-2026T18:12:36 - [TEST_STEP][PASSED] - JourneyUi.verifySeat("A1", "Còn trống"): Object 'div.seat[role='img'][aria-label='Ghế A1: Còn trống']' is present
+
+19-12-2026T18:12:36 - [MESSAGE][PASSED] - Object 'div.seat[role='img'][aria-label='Ghế A1: Còn trống']' is present
+
+19-12-2026T18:12:36 - [TEST_STEP][PASSED] - JourneyUi.verifySeat("A2", "Không khả dụng"): Object 'div.seat[role='img'][aria-label='Ghế A2: Không khả dụng']' is present
+
+19-12-2026T18:12:36 - [MESSAGE][PASSED] - Object 'div.seat[role='img'][aria-label='Ghế A2: Không khả dụng']' is present
+
+19-12-2026T18:12:36 - [TEST_STEP][PASSED] - JourneyUi.verifySeat("B1", "Không khả dụng"): Object 'div.seat[role='img'][aria-label='Ghế B1: Không khả dụng']' is present
+
+19-12-2026T18:12:36 - [MESSAGE][PASSED] - Object 'div.seat[role='img'][aria-label='Ghế B1: Không khả dụng']' is present
+
+19-12-2026T18:12:36 - [TEST_STEP][PASSED] - JourneyUi.verifySeat("B2", "Còn trống"): Object 'div.seat[role='img'][aria-label='Ghế B2: Còn trống']' is present
+
+19-12-2026T18:12:37 - [MESSAGE][PASSED] - Object 'div.seat[role='img'][aria-label='Ghế B2: Còn trống']' is present
+
+19-12-2026T18:12:37 - [TEST_STEP][PASSED] - JourneyUi.verifySeat("C1", "Còn trống"): Object 'div.seat[role='img'][aria-label='Ghế C1: Còn trống']' is present
+
+19-12-2026T18:12:37 - [MESSAGE][PASSED] - Object 'div.seat[role='img'][aria-label='Ghế C1: Còn trống']' is present
+
+19-12-2026T18:12:37 - [TEST_STEP][PASSED] - JourneyUi.verifySeat("C2", "Còn trống"): Object 'div.seat[role='img'][aria-label='Ghế C2: Còn trống']' is present
+
+19-12-2026T18:12:37 - [MESSAGE][PASSED] - Object 'div.seat[role='img'][aria-label='Ghế C2: Còn trống']' is present
+
+19-12-2026T18:12:37 - [TEST_STEP][FAILED] - verifyElementPresent(JourneyUi.xpath("//aside//p[normalize-space()='4 ghế còn trống']"), 10): Unable to verify object '//aside//p[normalize-space()='4 ghế còn trống']' is present (Root cause: com.kms.katalon.core.exception.StepFailedException: Unable to verify object '//aside//p[normalize-space()='4 ghế còn trống']' is present
+	at com.kms.katalon.core.webui.keyword.internal.WebUIKeywordMain.stepFailed(WebUIKeywordMain.groovy:177)
+	at com.kms.katalon.core.webui.keyword.internal.WebUIKeywordMain.runKeyword(WebUIKeywordMain.groovy:49)
+	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword.verifyElementPresent(VerifyElementPresentKeyword.groovy:95)
+	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword.execute(VerifyElementPresentKeyword.groovy:68)
+	at com.kms.katalon.core.keyword.internal.KeywordExecutor.executeKeywordForPlatform(KeywordExecutor.groovy:110)
+	at com.kms.katalon.core.webui.keyword.WebUiBuiltInKeywords.verifyElementPresent(WebUiBuiltInKeywords.groovy:1566)
+	at KAT-P07-01.run(KAT-P07-01:20)
+	at com.kms.katalon.core.main.ScriptEngine.run(ScriptEngine.java:203)
+	at com.kms.katalon.core.main.ScriptEngine.runScriptAsRawText(ScriptEngine.java:115)
+	at com.kms.katalon.core.main.TestCaseExecutor.runScript(TestCaseExecutor.java:533)
+	at com.kms.katalon.core.main.TestCaseExecutor.doExecute(TestCaseExecutor.java:524)
+	at com.kms.katalon.core.main.TestCaseExecutor.processExecutionPhase(TestCaseExecutor.java:503)
+	at com.kms.katalon.core.main.TestCaseExecutor.accessMainPhase(TestCaseExecutor.java:495)
+	at com.kms.katalon.core.main.TestCaseExecutor.execute(TestCaseExecutor.java:359)
+	at com.kms.katalon.core.common.CommonExecutor.accessTestCaseMainPhase(CommonExecutor.java:71)
+	at com.kms.katalon.core.main.TestSuiteExecutor.accessTestSuiteMainPhase(TestSuiteExecutor.java:188)
+	at com.kms.katalon.core.main.TestSuiteExecutor.execute(TestSuiteExecutor.java:115)
+	at com.kms.katalon.core.main.TestCaseMain.startTestSuite(TestCaseMain.java:241)
+	at S1219_0.run(S1219_0.groovy:41)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+Caused by: com.kms.katalon.core.exception.StepFailedException: com.kms.katalon.core.webui.exception.WebElementNotFoundException: Web element with id: '//aside//p[normalize-space()='4 ghế còn trống']' located by 'By.xpath: //aside//p[normalize-space()='4 ghế còn trống']' not found
+	at com.kms.katalon.core.webui.keyword.internal.WebUIKeywordMain.stepFailed(WebUIKeywordMain.groovy:177)
+	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword$_verifyElementPresent_closure1.doCall(VerifyElementPresentKeyword.groovy:88)
+	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword$_verifyElementPresent_closure1.call(VerifyElementPresentKeyword.groovy)
+	at com.kms.katalon.core.webui.keyword.internal.WebUIKeywordMain.runKeyword(WebUIKeywordMain.groovy:41)
+	... 18 more
+)
+
+19-12-2026T18:12:48 - [MESSAGE][FAILED] - com.kms.katalon.core.webui.exception.WebElementNotFoundException: Web element with id: '//aside//p[normalize-space()='4 ghế còn trống']' located by 'By.xpath: //aside//p[normalize-space()='4 ghế còn trống']' not found (Root cause: com.kms.katalon.core.exception.StepFailedException: com.kms.katalon.core.webui.exception.WebElementNotFoundException: Web element with id: '//aside//p[normalize-space()='4 ghế còn trống']' located by 'By.xpath: //aside//p[normalize-space()='4 ghế còn trống']' not found
+	at com.kms.katalon.core.webui.keyword.internal.WebUIKeywordMain.stepFailed(WebUIKeywordMain.groovy:177)
+	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword$_verifyElementPresent_closure1.doCall(VerifyElementPresentKeyword.groovy:88)
+	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword$_verifyElementPresent_closure1.call(VerifyElementPresentKeyword.groovy)
+	at com.kms.katalon.core.webui.keyword.internal.WebUIKeywordMain.runKeyword(WebUIKeywordMain.groovy:41)
+	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword.verifyElementPresent(VerifyElementPresentKeyword.groovy:95)
+	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword.execute(VerifyElementPresentKeyword.groovy:68)
+	at com.kms.katalon.core.keyword.internal.KeywordExecutor.executeKeywordForPlatform(KeywordExecutor.groovy:110)
+	at com.kms.katalon.core.webui.keyword.WebUiBuiltInKeywords.verifyElementPresent(WebUiBuiltInKeywords.groovy:1566)
+	at KAT-P07-01.run(KAT-P07-01:20)
+	at com.kms.katalon.core.main.ScriptEngine.run(ScriptEngine.java:203)
+	at com.kms.katalon.core.main.ScriptEngine.runScriptAsRawText(ScriptEngine.java:115)
+	at com.kms.katalon.core.main.TestCaseExecutor.runScript(TestCaseExecutor.java:533)
+	at com.kms.katalon.core.main.TestCaseExecutor.doExecute(TestCaseExecutor.java:524)
+	at com.kms.katalon.core.main.TestCaseExecutor.processExecutionPhase(TestCaseExecutor.java:503)
+	at com.kms.katalon.core.main.TestCaseExecutor.accessMainPhase(TestCaseExecutor.java:495)
+	at com.kms.katalon.core.main.TestCaseExecutor.execute(TestCaseExecutor.java:359)
+	at com.kms.katalon.core.common.CommonExecutor.accessTestCaseMainPhase(CommonExecutor.java:71)
+	at com.kms.katalon.core.main.TestSuiteExecutor.accessTestSuiteMainPhase(TestSuiteExecutor.java:188)
+	at com.kms.katalon.core.main.TestSuiteExecutor.execute(TestSuiteExecutor.java:115)
+	at com.kms.katalon.core.main.TestCaseMain.startTestSuite(TestCaseMain.java:241)
+	at S1219_0.run(S1219_0.groovy:41)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+)
+[[ATTACHMENT|<repo>\\tests\\katalon\\CTMS-Katalon\\Reports\\20261219_181130\\TS_PA5_P04_P07_S03\\20261219_181130\\1797678767866.png]]
+
+19-12-2026T18:12:49 - [MESSAGE][FAILED] - Unable to verify object '//aside//p[normalize-space()='4 ghế còn trống']' is present (Root cause: com.kms.katalon.core.exception.StepFailedException: Unable to verify object '//aside//p[normalize-space()='4 ghế còn trống']' is present
+	at com.kms.katalon.core.webui.keyword.internal.WebUIKeywordMain.stepFailed(WebUIKeywordMain.groovy:177)
+	at com.kms.katalon.core.webui.keyword.internal.WebUIKeywordMain.runKeyword(WebUIKeywordMain.groovy:49)
+	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword.verifyElementPresent(VerifyElementPresentKeyword.groovy:95)
+	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword.execute(VerifyElementPresentKeyword.groovy:68)
+	at com.kms.katalon.core.keyword.internal.KeywordExecutor.executeKeywordForPlatform(KeywordExecutor.groovy:110)
+	at com.kms.katalon.core.webui.keyword.WebUiBuiltInKeywords.verifyElementPresent(WebUiBuiltInKeywords.groovy:1566)
+	at KAT-P07-01.run(KAT-P07-01:20)
+	at com.kms.katalon.core.main.ScriptEngine.run(ScriptEngine.java:203)
+	at com.kms.katalon.core.main.ScriptEngine.runScriptAsRawText(ScriptEngine.java:115)
+	at com.kms.katalon.core.main.TestCaseExecutor.runScript(TestCaseExecutor.java:533)
+	at com.kms.katalon.core.main.TestCaseExecutor.doExecute(TestCaseExecutor.java:524)
+	at com.kms.katalon.core.main.TestCaseExecutor.processExecutionPhase(TestCaseExecutor.java:503)
+	at com.kms.katalon.core.main.TestCaseExecutor.accessMainPhase(TestCaseExecutor.java:495)
+	at com.kms.katalon.core.main.TestCaseExecutor.execute(TestCaseExecutor.java:359)
+	at com.kms.katalon.core.common.CommonExecutor.accessTestCaseMainPhase(CommonExecutor.java:71)
+	at com.kms.katalon.core.main.TestSuiteExecutor.accessTestSuiteMainPhase(TestSuiteExecutor.java:188)
+	at com.kms.katalon.core.main.TestSuiteExecutor.execute(TestSuiteExecutor.java:115)
+	at com.kms.katalon.core.main.TestCaseMain.startTestSuite(TestCaseMain.java:241)
+	at S1219_0.run(S1219_0.groovy:41)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+Caused by: com.kms.katalon.core.exception.StepFailedException: com.kms.katalon.core.webui.exception.WebElementNotFoundException: Web element with id: '//aside//p[normalize-space()='4 ghế còn trống']' located by 'By.xpath: //aside//p[normalize-space()='4 ghế còn trống']' not found
+	at com.kms.katalon.core.webui.keyword.internal.WebUIKeywordMain.stepFailed(WebUIKeywordMain.groovy:177)
+	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword$_verifyElementPresent_closure1.doCall(VerifyElementPresentKeyword.groovy:88)
+	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword$_verifyElementPresent_closure1.call(VerifyElementPresentKeyword.groovy)
+	at com.kms.katalon.core.webui.keyword.internal.WebUIKeywordMain.runKeyword(WebUIKeywordMain.groovy:41)
+	... 18 more
+)
+[[ATTACHMENT|<repo>\\tests\\katalon\\CTMS-Katalon\\Reports\\20261219_181130\\TS_PA5_P04_P07_S03\\20261219_181130\\1797678768721.png]]
+
+19-12-2026T18:12:49 - [TEST_STEP][PASSED] - Finally: Browser is closed
+
+19-12-2026T18:12:49 - [TEST_STEP][PASSED] - JourneyUi.close(): Browser is closed
+
+19-12-2026T18:12:49 - [MESSAGE][PASSED] - Browser is closed]]></system-out>
+         <system-err><![CDATA[19-12-2026T18:12:13 - [TEST_CASE][FAILED] - Test Cases/P07/KAT-P07-01: Test Cases/P07/KAT-P07-01 FAILED.
+Reason:
+com.kms.katalon.core.exception.StepFailedException: Unable to verify object '//aside//p[normalize-space()='4 ghế còn trống']' is present
+	at com.kms.katalon.core.webui.keyword.internal.WebUIKeywordMain.stepFailed(WebUIKeywordMain.groovy:177)
+	at com.kms.katalon.core.webui.keyword.internal.WebUIKeywordMain.runKeyword(WebUIKeywordMain.groovy:49)
+	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword.verifyElementPresent(VerifyElementPresentKeyword.groovy:95)
+	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword.execute(VerifyElementPresentKeyword.groovy:68)
+	at com.kms.katalon.core.keyword.internal.KeywordExecutor.executeKeywordForPlatform(KeywordExecutor.groovy:110)
+	at com.kms.katalon.core.webui.keyword.WebUiBuiltInKeywords.verifyElementPresent(WebUiBuiltInKeywords.groovy:1566)
+	at KAT-P07-01.run(KAT-P07-01:20)
+	at com.kms.katalon.core.main.ScriptEngine.run(ScriptEngine.java:203)
+	at com.kms.katalon.core.main.ScriptEngine.runScriptAsRawText(ScriptEngine.java:115)
+	at com.kms.katalon.core.main.TestCaseExecutor.runScript(TestCaseExecutor.java:533)
+	at com.kms.katalon.core.main.TestCaseExecutor.doExecute(TestCaseExecutor.java:524)
+	at com.kms.katalon.core.main.TestCaseExecutor.processExecutionPhase(TestCaseExecutor.java:503)
+	at com.kms.katalon.core.main.TestCaseExecutor.accessMainPhase(TestCaseExecutor.java:495)
+	at com.kms.katalon.core.main.TestCaseExecutor.execute(TestCaseExecutor.java:359)
+	at com.kms.katalon.core.common.CommonExecutor.accessTestCaseMainPhase(CommonExecutor.java:71)
+	at com.kms.katalon.core.main.TestSuiteExecutor.accessTestSuiteMainPhase(TestSuiteExecutor.java:188)
+	at com.kms.katalon.core.main.TestSuiteExecutor.execute(TestSuiteExecutor.java:115)
+	at com.kms.katalon.core.main.TestCaseMain.startTestSuite(TestCaseMain.java:241)
+	at S1219_0.run(S1219_0.groovy:41)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+Caused by: com.kms.katalon.core.exception.StepFailedException: com.kms.katalon.core.webui.exception.WebElementNotFoundException: Web element with id: '//aside//p[normalize-space()='4 ghế còn trống']' located by 'By.xpath: //aside//p[normalize-space()='4 ghế còn trống']' not found
+	at com.kms.katalon.core.webui.keyword.internal.WebUIKeywordMain.stepFailed(WebUIKeywordMain.groovy:177)
+	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword$_verifyElementPresent_closure1.doCall(VerifyElementPresentKeyword.groovy:88)
+	at com.kms.katalon.core.webui.keyword.builtin.VerifyElementPresentKeyword$_verifyElementPresent_closure1.call(VerifyElementPresentKeyword.groovy)
+	at com.kms.katalon.core.webui.keyword.internal.WebUIKeywordMain.runKeyword(WebUIKeywordMain.groovy:41)
+	... 18 more]]></system-err>
+      </testcase>
+      <testcase name="Test Cases/P07/KAT-P07-02" time="23.905" classname="Test Cases/P07/KAT-P07-02" status="PASSED" tag="CTMS-33">
+         <system-out><![CDATA[19-12-2026T18:12:49 - [TEST_CASE][PASSED] - Test Cases/P07/KAT-P07-02: Test Cases/P07/KAT-P07-02
+
+19-12-2026T18:12:49 - [TEST_STEP][PASSED] - try: Object 'div.seat[role='img'][aria-label='Ghế C2: Còn trống']' is present
+
+19-12-2026T18:12:49 - [TEST_STEP][PASSED] - JourneyUi.openHome(): Object '//select[@id='from-stop']/option[normalize-space()='Demo Stop A']' is present
+
+19-12-2026T18:12:49 - [MESSAGE][INFO] - Starting 'Chrome' driver
+
+19-12-2026T18:12:49 - [MESSAGE][INFO] - Action delay is set to 0 milliseconds
+
+19-12-2026T18:12:50 - [MESSAGE][PASSED] - Browser is opened with url: ''
+
+19-12-2026T18:12:50 - [MESSAGE][INFO] - Viewport size mismatch (1,282x732). Trying to set it again.
+
+19-12-2026T18:12:51 - [MESSAGE][WARNING] - Viewport size mismatch (1280x1280).
+
+19-12-2026T18:12:52 - [MESSAGE][PASSED] - Navigate to 'http://127.0.0.1:8091' successfully
+
+19-12-2026T18:12:53 - [MESSAGE][PASSED] - Object '#from-stop' is clickable
+
+19-12-2026T18:12:53 - [MESSAGE][PASSED] - Object '//select[@id='from-stop']/option[normalize-space()='Demo Stop A']' is present
+
+19-12-2026T18:12:53 - [TEST_STEP][PASSED] - JourneyUi.search("Demo Stop B", "Demo Stop C", JourneyUi.boardingDate()): Object: '//form//button[contains(normalize-space(), 'Tìm chuyến')]' is clicked on
+
+19-12-2026T18:12:53 - [MESSAGE][PASSED] - All options with label 'Demo Stop B' are selected in object '#from-stop' 
+
+19-12-2026T18:12:54 - [MESSAGE][PASSED] - All options with label 'Demo Stop C' are selected in object '#to-stop' 
+
+19-12-2026T18:12:54 - [MESSAGE][PASSED] - Execute JavaScript '
+			const input = document.getElementById('boarding-date');
+			const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+			setter.call(input, arguments[0]);
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			input.dispatchEvent(new Event('change', { bubbles: true }));
+		' successfully
+
+19-12-2026T18:12:54 - [MESSAGE][PASSED] - Object '#boarding-date' has attribute 'value' with value '2026-12-20'
+
+19-12-2026T18:12:54 - [MESSAGE][PASSED] - Object: '//form//button[contains(normalize-space(), 'Tìm chuyến')]' is clicked on
+
+19-12-2026T18:12:54 - [TEST_STEP][PASSED] - JourneyUi.verifyResultCount(1): Actual object '1' and expected object '1' are equal
+
+19-12-2026T18:13:10 - [MESSAGE][WARNING] - Web element with id: '//p[@role='status' and normalize-space()='1 chuyến phù hợp']' located by 'By.xpath: //p[@role='status' and normalize-space()='1 chuyến phù hợp']' not found
+
+19-12-2026T18:13:10 - [MESSAGE][PASSED] - Found web elements by test object article.trip-card
+
+19-12-2026T18:13:10 - [MESSAGE][PASSED] - Actual object '1' and expected object '1' are equal
+
+19-12-2026T18:13:10 - [TEST_STEP][PASSED] - JourneyUi.openSeatsForTripBoardingAt("11:00"): Object 'div.seat[role='img']' is present
+
+19-12-2026T18:13:10 - [MESSAGE][PASSED] - Object: '//article[contains(@class,'trip-card')][.//div[contains(@class,'trip-timing')]/div[1]/b[normalize-space()='11:00']]//button[contains(normalize-space(),'Xem chi tiết')]' is clicked on
+
+19-12-2026T18:13:11 - [MESSAGE][PASSED] - Object '//button[contains(normalize-space(),'Xem tình trạng ghế')]' is clickable
+
+19-12-2026T18:13:11 - [MESSAGE][PASSED] - Object: '//button[contains(normalize-space(),'Xem tình trạng ghế')]' is clicked on
+
+19-12-2026T18:13:11 - [MESSAGE][PASSED] - Object '//h1[normalize-space()='Tình trạng ghế theo chặng']' is visible
+
+19-12-2026T18:13:12 - [MESSAGE][PASSED] - Object 'div.seat[role='img']' is present
+
+19-12-2026T18:13:12 - [TEST_STEP][PASSED] - verifyEqual(seat[role='img']"), 10).size(), 6): Actual object '6' and expected object '6' are equal
+
+19-12-2026T18:13:12 - [MESSAGE][PASSED] - Found web elements by test object div.seat[role='img']
+
+19-12-2026T18:13:12 - [MESSAGE][PASSED] - Actual object '6' and expected object '6' are equal
+
+19-12-2026T18:13:12 - [TEST_STEP][PASSED] - JourneyUi.verifySeat("A1", "Còn trống"): Object 'div.seat[role='img'][aria-label='Ghế A1: Còn trống']' is present
+
+19-12-2026T18:13:12 - [MESSAGE][PASSED] - Object 'div.seat[role='img'][aria-label='Ghế A1: Còn trống']' is present
+
+19-12-2026T18:13:12 - [TEST_STEP][PASSED] - JourneyUi.verifySeat("A2", "Còn trống"): Object 'div.seat[role='img'][aria-label='Ghế A2: Còn trống']' is present
+
+19-12-2026T18:13:12 - [MESSAGE][PASSED] - Object 'div.seat[role='img'][aria-label='Ghế A2: Còn trống']' is present
+
+19-12-2026T18:13:12 - [TEST_STEP][PASSED] - JourneyUi.verifySeat("B1", "Không khả dụng"): Object 'div.seat[role='img'][aria-label='Ghế B1: Không khả dụng']' is present
+
+19-12-2026T18:13:12 - [MESSAGE][PASSED] - Object 'div.seat[role='img'][aria-label='Ghế B1: Không khả dụng']' is present
+
+19-12-2026T18:13:12 - [TEST_STEP][PASSED] - JourneyUi.verifySeat("C1", "Còn trống"): Object 'div.seat[role='img'][aria-label='Ghế C1: Còn trống']' is present
+
+19-12-2026T18:13:13 - [MESSAGE][PASSED] - Object 'div.seat[role='img'][aria-label='Ghế C1: Còn trống']' is present
+
+19-12-2026T18:13:13 - [TEST_STEP][PASSED] - JourneyUi.verifySeat("C2", "Còn trống"): Object 'div.seat[role='img'][aria-label='Ghế C2: Còn trống']' is present
+
+19-12-2026T18:13:13 - [MESSAGE][PASSED] - Object 'div.seat[role='img'][aria-label='Ghế C2: Còn trống']' is present
+
+19-12-2026T18:13:13 - [TEST_STEP][PASSED] - Finally: Browser is closed
+
+19-12-2026T18:13:13 - [TEST_STEP][PASSED] - JourneyUi.close(): Browser is closed
+
+19-12-2026T18:13:13 - [MESSAGE][PASSED] - Browser is closed]]></system-out>
+         <system-err><![CDATA[]]></system-err>
+      </testcase>
+      <testcase name="Test Cases/S03/KAT-S03-01" time="10.73" classname="Test Cases/S03/KAT-S03-01" status="PASSED" tag="CTMS-31">
+         <system-out><![CDATA[19-12-2026T18:13:13 - [TEST_CASE][PASSED] - Test Cases/S03/KAT-S03-01: Test Cases/S03/KAT-S03-01
+
+19-12-2026T18:13:13 - [TEST_STEP][PASSED] - try: Object '//aside//button[normalize-space()='Soát vé tiếp theo']' is present
+
+19-12-2026T18:13:13 - [TEST_STEP][PASSED] - StaffUi.loginAsStaff(): Object '//button[normalize-space()='Đăng xuất']' is visible
+
+19-12-2026T18:13:13 - [MESSAGE][INFO] - Starting 'Chrome' driver
+
+19-12-2026T18:13:13 - [MESSAGE][INFO] - Action delay is set to 0 milliseconds
+
+19-12-2026T18:13:14 - [MESSAGE][PASSED] - Browser is opened with url: ''
+
+19-12-2026T18:13:14 - [MESSAGE][INFO] - Viewport size mismatch (1,282x732). Trying to set it again.
+
+19-12-2026T18:13:15 - [MESSAGE][WARNING] - Viewport size mismatch (1280x1280).
+
+19-12-2026T18:13:16 - [MESSAGE][PASSED] - Navigate to 'http://127.0.0.1:8091/#login' successfully
+
+19-12-2026T18:13:16 - [MESSAGE][PASSED] - Object '#auth-email' is visible
+
+19-12-2026T18:13:17 - [MESSAGE][PASSED] - Text 'kat.staff.3cd862@example.invalid' is set on object '#auth-email'
+
+19-12-2026T18:13:17 - [MESSAGE][PASSED] - Object: '//form//button[@type='submit' and normalize-space()='Đăng nhập']' is clicked on
+
+19-12-2026T18:13:18 - [MESSAGE][PASSED] - Object '//button[normalize-space()='Đăng xuất']' is visible
+
+19-12-2026T18:13:18 - [TEST_STEP][PASSED] - StaffUi.openCheckInForTrip(s03TripId): Text '21000000-0000-4000-8000-000000000504' is set on object '#s03-trip-id'
+
+19-12-2026T18:13:18 - [MESSAGE][PASSED] - Navigate to 'http://127.0.0.1:8091/#staff-checkin' successfully
+
+19-12-2026T18:13:18 - [MESSAGE][PASSED] - Object '#staff-ci-tab-checkin' is clickable
+
+19-12-2026T18:13:19 - [MESSAGE][PASSED] - Object: '#staff-ci-tab-checkin' is clicked on
+
+19-12-2026T18:13:19 - [MESSAGE][PASSED] - Object '#s03-trip' is visible
+
+19-12-2026T18:13:19 - [MESSAGE][PASSED] - All options with value '__manual__' are selected in object '#s03-trip' 
+
+19-12-2026T18:13:20 - [MESSAGE][PASSED] - Object '#s03-trip-id' is visible
+
+19-12-2026T18:13:20 - [MESSAGE][PASSED] - Text '21000000-0000-4000-8000-000000000504' is set on object '#s03-trip-id'
+
+19-12-2026T18:13:20 - [TEST_STEP][PASSED] - StaffUi.checkTicket(s03ValidTicket): Object: '//form//button[normalize-space()='Kiểm tra vé']' is clicked on
+
+19-12-2026T18:13:21 - [MESSAGE][PASSED] - Text 'TK-077D07555435478293C5F200C6B9A210' is set on object '#s03-code'
+
+19-12-2026T18:13:21 - [MESSAGE][PASSED] - Object: '//form//button[normalize-space()='Kiểm tra vé']' is clicked on
+
+19-12-2026T18:13:21 - [TEST_STEP][PASSED] - StaffUi.verifyReview(s03ValidTraveller, s03ValidSeat, s03BoardingStopName): Object '//aside//button[normalize-space()='Xác nhận check-in']' is clickable
+
+19-12-2026T18:13:22 - [MESSAGE][PASSED] - Object '//aside//h2[normalize-space()='Phạm Gia Huy']' is visible
+
+19-12-2026T18:13:22 - [MESSAGE][PASSED] - Object '//aside//div[contains(@class,'staff-ci-seat')]/strong[normalize-space()='L01']' is present
+
+19-12-2026T18:13:22 - [MESSAGE][PASSED] - Object '//aside//dd/strong[normalize-space()='Bến xe Nước Ngầm']' is present
+
+19-12-2026T18:13:22 - [MESSAGE][PASSED] - Object '//aside//button[normalize-space()='Xác nhận check-in']' is clickable
+
+19-12-2026T18:13:22 - [TEST_STEP][PASSED] - StaffUi.confirmCheckIn(): Object: '//aside//button[normalize-space()='Xác nhận check-in']' is clicked on
+
+19-12-2026T18:13:23 - [MESSAGE][PASSED] - Object: '//aside//button[normalize-space()='Xác nhận check-in']' is clicked on
+
+19-12-2026T18:13:23 - [TEST_STEP][PASSED] - StaffUi.verifyFeedback("status", "Đã check-in", "Các vé khác của Booking giữ nguyên trạng thái"): Object '//aside//*[@role='status'][.//h3[normalize-space()='Đã check-in']]//p[contains(normalize-space(), 'Các vé khác của Booking giữ nguyên trạng thái')]' is present
+
+19-12-2026T18:13:23 - [MESSAGE][PASSED] - Object '//aside//*[@role='status'][.//h3[normalize-space()='Đã check-in']]' is visible
+
+19-12-2026T18:13:23 - [MESSAGE][PASSED] - Object '//aside//*[@role='status'][.//h3[normalize-space()='Đã check-in']]//p[contains(normalize-space(), 'Các vé khác của Booking giữ nguyên trạng thái')]' is present
+
+19-12-2026T18:13:23 - [TEST_STEP][PASSED] - verifyElementPresent(StaffUi.xpath("//aside//button[normalize-space()='Soát vé tiếp theo']"), 10): Object '//aside//button[normalize-space()='Soát vé tiếp theo']' is present
+
+19-12-2026T18:13:24 - [MESSAGE][PASSED] - Object '//aside//button[normalize-space()='Soát vé tiếp theo']' is present
+
+19-12-2026T18:13:24 - [TEST_STEP][PASSED] - Finally: Browser is closed
+
+19-12-2026T18:13:24 - [TEST_STEP][PASSED] - StaffUi.close(): Browser is closed
+
+19-12-2026T18:13:24 - [MESSAGE][PASSED] - Browser is closed]]></system-out>
+         <system-err><![CDATA[]]></system-err>
+      </testcase>
+      <testcase name="Test Cases/S03/KAT-S03-02" time="9.445" classname="Test Cases/S03/KAT-S03-02" status="PASSED" tag="CTMS-31">
+         <system-out><![CDATA[19-12-2026T18:13:24 - [TEST_CASE][PASSED] - Test Cases/S03/KAT-S03-02: Test Cases/S03/KAT-S03-02
+
+19-12-2026T18:13:24 - [TEST_STEP][PASSED] - try: Web element with id: '//aside//button[normalize-space()='Xác nhận check-in']' located by 'By.xpath: //aside//button[normalize-space()='Xác nhận check-in']' is not present after '2' second(s)
+
+19-12-2026T18:13:24 - [TEST_STEP][PASSED] - StaffUi.loginAsStaff(): Object '//button[normalize-space()='Đăng xuất']' is visible
+
+19-12-2026T18:13:24 - [MESSAGE][INFO] - Starting 'Chrome' driver
+
+19-12-2026T18:13:24 - [MESSAGE][INFO] - Action delay is set to 0 milliseconds
+
+19-12-2026T18:13:25 - [MESSAGE][PASSED] - Browser is opened with url: ''
+
+19-12-2026T18:13:25 - [MESSAGE][INFO] - Viewport size mismatch (1,282x732). Trying to set it again.
+
+19-12-2026T18:13:26 - [MESSAGE][WARNING] - Viewport size mismatch (1280x1280).
+
+19-12-2026T18:13:26 - [MESSAGE][PASSED] - Navigate to 'http://127.0.0.1:8091/#login' successfully
+
+19-12-2026T18:13:27 - [MESSAGE][PASSED] - Object '#auth-email' is visible
+
+19-12-2026T18:13:27 - [MESSAGE][PASSED] - Text 'kat.staff.3cd862@example.invalid' is set on object '#auth-email'
+
+19-12-2026T18:13:28 - [MESSAGE][PASSED] - Object: '//form//button[@type='submit' and normalize-space()='Đăng nhập']' is clicked on
+
+19-12-2026T18:13:28 - [MESSAGE][PASSED] - Object '//button[normalize-space()='Đăng xuất']' is visible
+
+19-12-2026T18:13:28 - [TEST_STEP][PASSED] - StaffUi.openCheckInForTrip(s03TripId): Text '21000000-0000-4000-8000-000000000504' is set on object '#s03-trip-id'
+
+19-12-2026T18:13:28 - [MESSAGE][PASSED] - Navigate to 'http://127.0.0.1:8091/#staff-checkin' successfully
+
+19-12-2026T18:13:29 - [MESSAGE][PASSED] - Object '#staff-ci-tab-checkin' is clickable
+
+19-12-2026T18:13:29 - [MESSAGE][PASSED] - Object: '#staff-ci-tab-checkin' is clicked on
+
+19-12-2026T18:13:29 - [MESSAGE][PASSED] - Object '#s03-trip' is visible
+
+19-12-2026T18:13:30 - [MESSAGE][PASSED] - All options with value '__manual__' are selected in object '#s03-trip' 
+
+19-12-2026T18:13:30 - [MESSAGE][PASSED] - Object '#s03-trip-id' is visible
+
+19-12-2026T18:13:31 - [MESSAGE][PASSED] - Text '21000000-0000-4000-8000-000000000504' is set on object '#s03-trip-id'
+
+19-12-2026T18:13:31 - [TEST_STEP][PASSED] - StaffUi.checkTicket(s03CheckedInTicket.toLowerCase()): Object: '//form//button[normalize-space()='Kiểm tra vé']' is clicked on
+
+19-12-2026T18:13:31 - [MESSAGE][PASSED] - Text 'tk-5b37f6a7e78144a781153748df37f6d4' is set on object '#s03-code'
+
+19-12-2026T18:13:32 - [MESSAGE][PASSED] - Object: '//form//button[normalize-space()='Kiểm tra vé']' is clicked on
+
+19-12-2026T18:13:32 - [TEST_STEP][PASSED] - StaffUi.verifyFeedback("alert", "Vé đã được check-in", "Vé này đã check-in lúc"): Object '//aside//*[@role='alert'][.//h3[normalize-space()='Vé đã được check-in']]//p[contains(normalize-space(), 'Vé này đã check-in lúc')]' is present
+
+19-12-2026T18:13:32 - [MESSAGE][PASSED] - Object '//aside//*[@role='alert'][.//h3[normalize-space()='Vé đã được check-in']]' is visible
+
+19-12-2026T18:13:32 - [MESSAGE][PASSED] - Object '//aside//*[@role='alert'][.//h3[normalize-space()='Vé đã được check-in']]//p[contains(normalize-space(), 'Vé này đã check-in lúc')]' is present
+
+19-12-2026T18:13:32 - [TEST_STEP][PASSED] - StaffUi.verifyFeedback("alert", "Vé đã được check-in", "Không ghi nhận lần thứ hai"): Object '//aside//*[@role='alert'][.//h3[normalize-space()='Vé đã được check-in']]//p[contains(normalize-space(), 'Không ghi nhận lần thứ hai')]' is present
+
+19-12-2026T18:13:33 - [MESSAGE][PASSED] - Object '//aside//*[@role='alert'][.//h3[normalize-space()='Vé đã được check-in']]' is visible
+
+19-12-2026T18:13:33 - [MESSAGE][PASSED] - Object '//aside//*[@role='alert'][.//h3[normalize-space()='Vé đã được check-in']]//p[contains(normalize-space(), 'Không ghi nhận lần thứ hai')]' is present
+
+19-12-2026T18:13:33 - [TEST_STEP][PASSED] - StaffUi.verifyNoConfirmButton(): Web element with id: '//aside//button[normalize-space()='Xác nhận check-in']' located by 'By.xpath: //aside//button[normalize-space()='Xác nhận check-in']' is not present after '2' second(s)
+
+19-12-2026T18:13:33 - [MESSAGE][PASSED] - Web element with id: '//aside//button[normalize-space()='Xác nhận check-in']' located by 'By.xpath: //aside//button[normalize-space()='Xác nhận check-in']' is not present after '2' second(s)
+
+19-12-2026T18:13:33 - [TEST_STEP][PASSED] - Finally: Browser is closed
+
+19-12-2026T18:13:33 - [TEST_STEP][PASSED] - StaffUi.close(): Browser is closed
+
+19-12-2026T18:13:33 - [MESSAGE][PASSED] - Browser is closed]]></system-out>
+         <system-err><![CDATA[]]></system-err>
+      </testcase>
+      <testcase name="Test Cases/S03/KAT-S03-03" time="10.611" classname="Test Cases/S03/KAT-S03-03" status="PASSED" tag="CTMS-31">
+         <system-out><![CDATA[19-12-2026T18:13:33 - [TEST_CASE][PASSED] - Test Cases/S03/KAT-S03-03: Test Cases/S03/KAT-S03-03
+
+19-12-2026T18:13:33 - [TEST_STEP][PASSED] - try: Web element with id: '//aside//button[normalize-space()='Xác nhận check-in']' located by 'By.xpath: //aside//button[normalize-space()='Xác nhận check-in']' is not present after '2' second(s)
+
+19-12-2026T18:13:33 - [TEST_STEP][PASSED] - StaffUi.loginAsStaff(): Object '//button[normalize-space()='Đăng xuất']' is visible
+
+19-12-2026T18:13:33 - [MESSAGE][INFO] - Starting 'Chrome' driver
+
+19-12-2026T18:13:33 - [MESSAGE][INFO] - Action delay is set to 0 milliseconds
+
+19-12-2026T18:13:34 - [MESSAGE][PASSED] - Browser is opened with url: ''
+
+19-12-2026T18:13:34 - [MESSAGE][INFO] - Viewport size mismatch (1,282x732). Trying to set it again.
+
+19-12-2026T18:13:35 - [MESSAGE][WARNING] - Viewport size mismatch (1280x1280).
+
+19-12-2026T18:13:36 - [MESSAGE][PASSED] - Navigate to 'http://127.0.0.1:8091/#login' successfully
+
+19-12-2026T18:13:36 - [MESSAGE][PASSED] - Object '#auth-email' is visible
+
+19-12-2026T18:13:37 - [MESSAGE][PASSED] - Text 'kat.staff.3cd862@example.invalid' is set on object '#auth-email'
+
+19-12-2026T18:13:37 - [MESSAGE][PASSED] - Object: '//form//button[@type='submit' and normalize-space()='Đăng nhập']' is clicked on
+
+19-12-2026T18:13:38 - [MESSAGE][PASSED] - Object '//button[normalize-space()='Đăng xuất']' is visible
+
+19-12-2026T18:13:38 - [TEST_STEP][PASSED] - StaffUi.openCheckInForTrip(s03TripId): Text '21000000-0000-4000-8000-000000000504' is set on object '#s03-trip-id'
+
+19-12-2026T18:13:38 - [MESSAGE][PASSED] - Navigate to 'http://127.0.0.1:8091/#staff-checkin' successfully
+
+19-12-2026T18:13:38 - [MESSAGE][PASSED] - Object '#staff-ci-tab-checkin' is clickable
+
+19-12-2026T18:13:39 - [MESSAGE][PASSED] - Object: '#staff-ci-tab-checkin' is clicked on
+
+19-12-2026T18:13:39 - [MESSAGE][PASSED] - Object '#s03-trip' is visible
+
+19-12-2026T18:13:39 - [MESSAGE][PASSED] - All options with value '__manual__' are selected in object '#s03-trip' 
+
+19-12-2026T18:13:40 - [MESSAGE][PASSED] - Object '#s03-trip-id' is visible
+
+19-12-2026T18:13:40 - [MESSAGE][PASSED] - Text '21000000-0000-4000-8000-000000000504' is set on object '#s03-trip-id'
+
+19-12-2026T18:13:40 - [TEST_STEP][PASSED] - StaffUi.checkTicket(s03CancelledTicket): Object: '//form//button[normalize-space()='Kiểm tra vé']' is clicked on
+
+19-12-2026T18:13:41 - [MESSAGE][PASSED] - Text 'TK-B5B9D3F3F864400EA445A92D2B76C1E4' is set on object '#s03-code'
+
+19-12-2026T18:13:41 - [MESSAGE][PASSED] - Object: '//form//button[normalize-space()='Kiểm tra vé']' is clicked on
+
+19-12-2026T18:13:41 - [TEST_STEP][PASSED] - StaffUi.verifyFeedback("alert", "Vé đã bị hủy", "không thể check-in"): Object '//aside//*[@role='alert'][.//h3[normalize-space()='Vé đã bị hủy']]//p[contains(normalize-space(), 'không thể check-in')]' is present
+
+19-12-2026T18:13:42 - [MESSAGE][PASSED] - Object '//aside//*[@role='alert'][.//h3[normalize-space()='Vé đã bị hủy']]' is visible
+
+19-12-2026T18:13:42 - [MESSAGE][PASSED] - Object '//aside//*[@role='alert'][.//h3[normalize-space()='Vé đã bị hủy']]//p[contains(normalize-space(), 'không thể check-in')]' is present
+
+19-12-2026T18:13:42 - [TEST_STEP][PASSED] - StaffUi.verifyNoConfirmButton(): Web element with id: '//aside//button[normalize-space()='Xác nhận check-in']' located by 'By.xpath: //aside//button[normalize-space()='Xác nhận check-in']' is not present after '2' second(s)
+
+19-12-2026T18:13:42 - [MESSAGE][PASSED] - Web element with id: '//aside//button[normalize-space()='Xác nhận check-in']' located by 'By.xpath: //aside//button[normalize-space()='Xác nhận check-in']' is not present after '2' second(s)
+
+19-12-2026T18:13:42 - [TEST_STEP][PASSED] - StaffUi.checkTicket("TK-KHONGTONTAI0000"): Object: '//form//button[normalize-space()='Kiểm tra vé']' is clicked on
+
+19-12-2026T18:13:43 - [MESSAGE][PASSED] - Text 'TK-KHONGTONTAI0000' is set on object '#s03-code'
+
+19-12-2026T18:13:43 - [MESSAGE][PASSED] - Object: '//form//button[normalize-space()='Kiểm tra vé']' is clicked on
+
+19-12-2026T18:13:43 - [TEST_STEP][PASSED] - StaffUi.verifyFeedback("alert", "Không tìm thấy vé", "Kiểm tra lại mã"): Object '//aside//*[@role='alert'][.//h3[normalize-space()='Không tìm thấy vé']]//p[contains(normalize-space(), 'Kiểm tra lại mã')]' is present
+
+19-12-2026T18:13:43 - [MESSAGE][PASSED] - Object '//aside//*[@role='alert'][.//h3[normalize-space()='Không tìm thấy vé']]' is visible
+
+19-12-2026T18:13:43 - [MESSAGE][PASSED] - Object '//aside//*[@role='alert'][.//h3[normalize-space()='Không tìm thấy vé']]//p[contains(normalize-space(), 'Kiểm tra lại mã')]' is present
+
+19-12-2026T18:13:43 - [TEST_STEP][PASSED] - StaffUi.verifyNoConfirmButton(): Web element with id: '//aside//button[normalize-space()='Xác nhận check-in']' located by 'By.xpath: //aside//button[normalize-space()='Xác nhận check-in']' is not present after '2' second(s)
+
+19-12-2026T18:13:44 - [MESSAGE][PASSED] - Web element with id: '//aside//button[normalize-space()='Xác nhận check-in']' located by 'By.xpath: //aside//button[normalize-space()='Xác nhận check-in']' is not present after '2' second(s)
+
+19-12-2026T18:13:44 - [TEST_STEP][PASSED] - Finally: Browser is closed
+
+19-12-2026T18:13:44 - [TEST_STEP][PASSED] - StaffUi.close(): Browser is closed
+
+19-12-2026T18:13:44 - [MESSAGE][PASSED] - Browser is closed]]></system-out>
+         <system-err><![CDATA[]]></system-err>
+      </testcase>
+      <system-out><![CDATA[19-12-2026T18:11:35 - [TEST_SUITE][FAILED] - TS_PA5_P04_P07_S03: null]]></system-out>
+      <system-err><![CDATA[19-12-2026T18:11:35 - [TEST_SUITE][FAILED] - TS_PA5_P04_P07_S03: null]]></system-err>
+   </testsuite>
+</testsuites>

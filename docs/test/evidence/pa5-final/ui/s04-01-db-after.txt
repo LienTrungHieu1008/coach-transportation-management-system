@@ -1,0 +1,2 @@
+trip|Cancelled
+booking|Cancelled|Cancelled,Cancelled|Pending:230000

@@ -1,0 +1,12 @@
+[
+ {
+  "case": "TC5-A03-02",
+  "status": "Pass",
+  "actual": "xe đã có Trip 07:15–13:15 hai ngày; Schedule khác cùng xe 09:00 → 409 VEHICLE_TIME_CONFLICT; khoảng 2 ngày mà chỉ ngày sau chồng giờ → 409 VEHICLE_TIME_CONFLICT; số Trip 8→8 (không tạo một phần); đối chứng cùng xe 14:00 (sau giờ kết thúc 13:15) → 201"
+ },
+ {
+  "case": "TC5-A03-03",
+  "status": "Pass",
+  "actual": "Trip có Booking Confirmed (vé thật P09): {'đổi xe': (409, 'TRIP_HAS_BOOKING_HISTORY'), 'đổi giá': (409, 'TRIP_PROTECTED'), 'đổi giờ': (409, 'TRIP_PROTECTED'), 'đổi Route': (409, 'TRIP_HAS_BOOKING_HISTORY')}; Trip giữ nguyên = True, Booking vẫn Confirmed; Trip không có Booking: đổi xe → 200, đổi giá → 200 (giá Stop0→1 mới 65000); song song giữ ghế + đổi giá trên cùng Trip → giữ ghế 409 PRICE_CHANGED, đổi giá 200 ; giá leg hiện tại 61000, tổng giá của Booking giữ được -; đúng một bên thành công = True"
+ }
+]

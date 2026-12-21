@@ -1,0 +1,87 @@
+{
+ "url": "/api/v1/trips/21000000-0000-4000-8000-000000000501?fromStopId=21000000-0000-4000-8000-000000000101&toStopId=21000000-0000-4000-8000-000000000104",
+ "status": 200,
+ "cacheControl": "no-store",
+ "body": {
+  "tripId": "21000000-0000-4000-8000-000000000501",
+  "status": "Scheduled",
+  "route": {
+   "id": "21000000-0000-4000-8000-000000000001",
+   "name": "DEMO ONLY - Nước Ngầm đến Phủ Lý đến Ninh Bình đến Bắc Vinh"
+  },
+  "vehicle": {
+   "id": "21000000-0000-4000-8000-000000000201",
+   "vehicleType": "DEMO ONLY - Xe ghế ngồi 29 chỗ",
+   "seatLayoutId": "21000000-0000-4000-8000-000000000301"
+  },
+  "stops": [
+   {
+    "stop": {
+     "id": "21000000-0000-4000-8000-000000000101",
+     "name": "Bến xe Nước Ngầm"
+    },
+    "index": 0,
+    "plannedArrivalTime": null,
+    "plannedDepartureTime": "2026-12-21T23:00:00Z"
+   },
+   {
+    "stop": {
+     "id": "21000000-0000-4000-8000-000000000102",
+     "name": "Bến xe Phủ Lý"
+    },
+    "index": 1,
+    "plannedArrivalTime": "2026-12-22T00:50:00Z",
+    "plannedDepartureTime": "2026-12-22T01:00:00Z"
+   },
+   {
+    "stop": {
+     "id": "21000000-0000-4000-8000-000000000103",
+     "name": "Bến xe trung tâm Ninh Bình"
+    },
+    "index": 2,
+    "plannedArrivalTime": "2026-12-22T02:15:00Z",
+    "plannedDepartureTime": "2026-12-22T02:25:00Z"
+   },
+   {
+    "stop": {
+     "id": "21000000-0000-4000-8000-000000000104",
+     "name": "Bến xe Bắc Vinh"
+    },
+    "index": 3,
+    "plannedArrivalTime": "2026-12-22T05:15:00Z",
+    "plannedDepartureTime": null
+   }
+  ],
+  "legFares": [
+   {
+    "fromStopId": "21000000-0000-4000-8000-000000000101",
+    "toStopId": "21000000-0000-4000-8000-000000000102",
+    "fareAmountVnd": 70000
+   },
+   {
+    "fromStopId": "21000000-0000-4000-8000-000000000102",
+    "toStopId": "21000000-0000-4000-8000-000000000103",
+    "fareAmountVnd": 55000
+   },
+   {
+    "fromStopId": "21000000-0000-4000-8000-000000000103",
+    "toStopId": "21000000-0000-4000-8000-000000000104",
+    "fareAmountVnd": 100000
+   }
+  ],
+  "description": null,
+  "selectedSegment": {
+   "fromStopId": "21000000-0000-4000-8000-000000000101",
+   "toStopId": "21000000-0000-4000-8000-000000000104",
+   "boardingTime": "2026-12-21T23:00:00Z",
+   "alightingTime": "2026-12-22T05:15:00Z",
+   "fareAmountVnd": 225000
+  },
+  "bookingClosesAt": "2026-12-21T22:30:00Z",
+  "bookingEligibility": {
+   "allowed": true,
+   "reasons": []
+  },
+  "serverTime": "2026-12-21T03:49:17.705010946Z"
+ }
+}

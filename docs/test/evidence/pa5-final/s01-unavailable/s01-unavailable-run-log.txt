@@ -1,0 +1,3 @@
+trước: 200 Cache-Control=no-store; (mã chuyến, đã phát, đã check-in, available) = [('TRP-000003', 0, 0, True), ('TRP-000001', 0, 0, True), ('TRP-000004', 0, 0, True), ('TRP-000005', 0, 0, True), ('TRP-000002', 0, 0, True), ('TRP-000006', 2, 1, True)]
+bảng ticket tạm đổi tên (nguồn vé không đọc được): 503 Cache-Control=no-store code=TRIP_DATA_UNAVAILABLE có items trong body=False
+đổi tên lại: 200; số liệu giống trước = True

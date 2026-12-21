@@ -1,0 +1,10 @@
+{
+ "url": "/api/v1/trips/21000000-0000-4000-8000-000000009999?fromStopId=21000000-0000-4000-8000-000000000101&toStopId=21000000-0000-4000-8000-000000000104",
+ "status": 404,
+ "cacheControl": "no-store",
+ "body": {
+  "code": "TRIP_NOT_FOUND",
+  "message": "Trip is unavailable.",
+  "fieldErrors": []
+ }
+}

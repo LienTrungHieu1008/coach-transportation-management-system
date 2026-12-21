@@ -1,0 +1,6 @@
+S01-01 UI on f12d9af (stack team11-qa-katalon, port 8093), 21/12/2026.
+#staff-departures, Từ/Đến ngày 22/12/2026 → 6 chuyến theo giờ đi (06:00, 09:00, 09:00, 13:00, …, 22:30).
+TRP-000006 (T504): "Vé đã phát hành 4", "Vé đã check-in 3".
+DB ticket status on T504: Cancelled|2, CheckedIn|3, Valid|1 → phát hành = Valid + CheckedIn = 4, không tính 2 Cancelled.
+Chọn chuyến → "✓ Đã chọn chuyến"; "Soát vé chuyến này" → #staff-checkin, tab "Soát vé & check-in" được chọn, đúng TRP-000006 "✓ Đã chọn".
+Nguồn vé không đọc được: xem ../s01-unavailable/ (503 TRIP_DATA_UNAVAILABLE, no-store).

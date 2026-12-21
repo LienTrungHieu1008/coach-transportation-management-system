@@ -1,0 +1,15 @@
+{
+ "url": "/api/v1/trips?fromStopId=22222222-2222-4222-8222-222222222222&toStopId=33333333-3333-4333-8333-333333333333&boardingDate=2026-12-20",
+ "status": 422,
+ "cacheControl": "no-store",
+ "body": {
+  "fieldErrors": [
+   {
+    "field": "boardingDate",
+    "message": "Select today or a later boarding date."
+   }
+  ],
+  "code": "PAST_BOARDING_DATE",
+  "message": "Select today or a later boarding date."
+ }
+}

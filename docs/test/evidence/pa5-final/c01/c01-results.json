@@ -1,0 +1,17 @@
+[
+ {
+  "case": "TC5-C01-01",
+  "status": "Pass",
+  "actual": "vé hợp lệ, gọi C01 2 lần → 200/200, eligible True/True, Stop lên Bến xe Nước Ngầm; hash vé/Booking/audit trước = sau: True"
+ },
+ {
+  "case": "TC5-C01-02",
+  "status": "Pass",
+  "actual": "(HTTP, mã lỗi, gọi lần 2 giống lần 1) = {'vé đã check-in': (409, 'ALREADY_CHECKED_IN', True), 'vé đã hủy': (409, 'TICKET_NOT_VALID', True), 'vé Trip khác': (422, 'WRONG_TRIP', True)}; hash vé/Booking/audit trước = sau: True (C01 không ghi audit, không đổi trạng thái vé)"
+ },
+ {
+  "case": "TC5-C01-03",
+  "status": "Pass",
+  "actual": "Passenger (chủ vé) 403 ACCESS_DENIED, Admin 403 ACCESS_DENIED, chưa đăng nhập 401 UNAUTHENTICATED; không lộ Stop lên/tên hành khách = True; Staff cùng vé → 200; hash vé/Booking/audit trước = sau: True"
+ }
+]

@@ -1,0 +1,94 @@
+{
+ "url": "/api/v1/trips?fromStopId=21000000-0000-4000-8000-000000000101&toStopId=21000000-0000-4000-8000-000000000104&boardingDate=2026-12-22",
+ "status": 200,
+ "cacheControl": "no-store",
+ "body": {
+  "items": [
+   {
+    "tripId": "21000000-0000-4000-8000-000000000501",
+    "route": {
+     "id": "21000000-0000-4000-8000-000000000001",
+     "name": "DEMO ONLY - Nước Ngầm đến Phủ Lý đến Ninh Bình đến Bắc Vinh"
+    },
+    "fromStop": {
+     "id": "21000000-0000-4000-8000-000000000101",
+     "name": "Bến xe Nước Ngầm"
+    },
+    "toStop": {
+     "id": "21000000-0000-4000-8000-000000000104",
+     "name": "Bến xe Bắc Vinh"
+    },
+    "boardingTime": "2026-12-21T23:00:00Z",
+    "alightingTime": "2026-12-22T05:15:00Z",
+    "vehicleType": "DEMO ONLY - Xe ghế ngồi 29 chỗ",
+    "fareAmountVnd": 225000,
+    "bookingClosesAt": "2026-12-21T22:30:00Z"
+   },
+   {
+    "tripId": "21000000-0000-4000-8000-000000000502",
+    "route": {
+     "id": "21000000-0000-4000-8000-000000000001",
+     "name": "DEMO ONLY - Nước Ngầm đến Phủ Lý đến Ninh Bình đến Bắc Vinh"
+    },
+    "fromStop": {
+     "id": "21000000-0000-4000-8000-000000000101",
+     "name": "Bến xe Nước Ngầm"
+    },
+    "toStop": {
+     "id": "21000000-0000-4000-8000-000000000104",
+     "name": "Bến xe Bắc Vinh"
+    },
+    "boardingTime": "2026-12-22T02:00:00Z",
+    "alightingTime": "2026-12-22T08:15:00Z",
+    "vehicleType": "DEMO ONLY - Xe ghế ngồi 45 chỗ",
+    "fareAmountVnd": 210000,
+    "bookingClosesAt": "2026-12-22T01:30:00Z"
+   },
+   {
+    "tripId": "21000000-0000-4000-8000-000000000503",
+    "route": {
+     "id": "21000000-0000-4000-8000-000000000001",
+     "name": "DEMO ONLY - Nước Ngầm đến Phủ Lý đến Ninh Bình đến Bắc Vinh"
+    },
+    "fromStop": {
+     "id": "21000000-0000-4000-8000-000000000101",
+     "name": "Bến xe Nước Ngầm"
+    },
+    "toStop": {
+     "id": "21000000-0000-4000-8000-000000000104",
+     "name": "Bến xe Bắc Vinh"
+    },
+    "boardingTime": "2026-12-22T06:00:00Z",
+    "alightingTime": "2026-12-22T12:15:00Z",
+    "vehicleType": "DEMO ONLY - Limousine 16 chỗ",
+    "fareAmountVnd": 325000,
+    "bookingClosesAt": "2026-12-22T05:30:00Z"
+   },
+   {
+    "tripId": "21000000-0000-4000-8000-000000000504",
+    "route": {
+     "id": "21000000-0000-4000-8000-000000000001",
+     "name": "DEMO ONLY - Nước Ngầm đến Phủ Lý đến Ninh Bình đến Bắc Vinh"
+    },
+    "fromStop": {
+     "id": "21000000-0000-4000-8000-000000000101",
+     "name": "Bến xe Nước Ngầm"
+    },
+    "toStop": {
+     "id": "21000000-0000-4000-8000-000000000104",
+     "name": "Bến xe Bắc Vinh"
+    },
+    "boardingTime": "2026-12-22T15:30:00Z",
+    "alightingTime": "2026-12-22T21:45:00Z",
+    "vehicleType": "DEMO ONLY - Xe giường nằm 34 chỗ",
+    "fareAmountVnd": 265000,
+    "bookingClosesAt": "2026-12-22T15:00:00Z"
+   }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 4,
+  "totalPages": 1,
+  "serverTime": "2026-12-21T03:49:17.631361462Z"
+ }
+}
