@@ -60,6 +60,7 @@ public final class TripRecommendationPromptBuilder {
                 9. Loại xe: nếu khớp danh mục loại xe hỗ trợ, điền đúng tên trong danh mục; nếu người dùng nêu loại xe khác, giữ nguyên tên họ nêu để hệ thống kiểm tra.
                 10. Các yêu cầu lọc ngoài 6 bộ lọc hỗ trợ (điểm đón, điểm trả, ngày, khung giờ, ngân sách, loại xe) — ví dụ: ghế gần cửa sổ, có wifi, có ổ cắm, nhà xe cụ thể — đưa vào mảng "unsupportedCriteria".
                 11. Không dùng các mã kỹ thuật (như UC-P04, UC-P11...) trong "clarificationNote".
+                12. Nếu có lịch sử hội thoại trước đó trong cùng cuộc trò chuyện, BẮT BUỘC kết hợp thông tin từ các lượt trước với tin nhắn mới nhất để điền đầy đủ tiêu chí (ví dụ lượt trước đã nói "TP.HCM tới Đà Nẵng" và lượt này chỉ nói "thời gian đi là ngày mai" hoặc "buổi sáng dưới 350k", thì vẫn giữ nguyên fromStopName/toStopName và bổ sung boardingDate/bộ lọc mới với intent = "RECOMMEND_TRIP"). Nếu người dùng đổi rõ điểm đi, điểm trả, ngày hoặc bộ lọc mới, ưu tiên giá trị mới nhất.
                 """.formatted(todayVietnam, todayVietnam.getDayOfWeek(), stopsList, vehicleTypesList);
     }
 }

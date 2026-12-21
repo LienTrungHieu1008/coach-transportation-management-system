@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +24,7 @@ import vn.edu.team11.coach.ai.application.AiAccessErrorCode;
 import vn.edu.team11.coach.ai.application.AiProviderAccessException;
 import vn.edu.team11.coach.ai.application.LlmGateway;
 import vn.edu.team11.coach.ai.application.LlmGenerationResult;
+import vn.edu.team11.coach.ai.domain.ConversationTurn;
 import vn.edu.team11.coach.ai.domain.SafeAiInput;
 
 public final class GeminiGateway implements LlmGateway {
@@ -47,6 +49,15 @@ public final class GeminiGateway implements LlmGateway {
 
     @Override
     public LlmGenerationResult generateText(String systemInstruction, SafeAiInput userInput, Instant deadline) {
+        return generateText(systemInstruction, List.of(), userInput, deadline);
+    }
+
+    @Override
+    public LlmGenerationResult generateText(
+            String systemInstruction,
+            List<ConversationTurn> history,
+            SafeAiInput userInput,
+            Instant deadline) {
         Objects.requireNonNull(userInput, "userInput must not be null");
         Objects.requireNonNull(deadline, "deadline must not be null");
 
@@ -77,7 +88,7 @@ public final class GeminiGateway implements LlmGateway {
 
         long startNanos = System.nanoTime();
         try {
-            String requestBody = buildRequestBody(systemInstruction, userInput);
+            String requestBody = buildRequestBody(systemInstruction, history, userInput);
             HttpRequest request = HttpRequest.newBuilder(properties.generateContentUri())
                     .timeout(effectiveTimeout)
                     .header("Content-Type", "application/json")
@@ -124,15 +135,30 @@ public final class GeminiGateway implements LlmGateway {
         }
     }
 
-    private String buildRequestBody(String systemInstruction, SafeAiInput userInput) throws IOException {
+    private String buildRequestBody(
+            String systemInstruction,
+            List<ConversationTurn> history,
+            SafeAiInput userInput) throws IOException {
         Map<String, Object> payload = new LinkedHashMap<>();
         if (systemInstruction != null && !systemInstruction.isBlank()) {
             payload.put("system_instruction", Map.of(
                     "parts", List.of(Map.of("text", systemInstruction))));
         }
-        payload.put("contents", List.of(Map.of(
+        List<Map<String, Object>> contents = new ArrayList<>();
+        if (history != null) {
+            for (ConversationTurn turn : history) {
+                if (turn == null) {
+                    continue;
+                }
+                contents.add(Map.of(
+                        "role", turn.role().geminiRole(),
+                        "parts", List.of(Map.of("text", turn.text()))));
+            }
+        }
+        contents.add(Map.of(
                 "role", "user",
-                "parts", List.of(Map.of("text", userInput.text())))));
+                "parts", List.of(Map.of("text", userInput.text()))));
+        payload.put("contents", contents);
         payload.put("generationConfig", Map.of("temperature", 0.1d));
         return objectMapper.writeValueAsString(payload);
     }

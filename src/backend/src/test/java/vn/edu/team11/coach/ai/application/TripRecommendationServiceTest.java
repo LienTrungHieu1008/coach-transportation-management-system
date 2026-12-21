@@ -13,8 +13,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 
+import vn.edu.team11.coach.ai.domain.ConversationTurn;
 import vn.edu.team11.coach.ai.domain.FallbackReason;
 import vn.edu.team11.coach.ai.domain.InputSanitizer;
 import vn.edu.team11.coach.ai.domain.TripCriteriaValidator;
@@ -458,5 +460,35 @@ class TripRecommendationServiceTest {
         }
 
         verify(tripQueryPort, never()).findSellableTrips(any(), anyInt());
+    }
+
+    @Test
+    void sanitizesAndPassesMultiTurnHistoryToLlmGateway() {
+        List<ConversationTurn> rawHistory = List.of(
+                new ConversationTurn(ConversationTurn.Role.USER, "Mình muốn đi Demo Stop A tới Demo Stop B"),
+                new ConversationTurn(ConversationTurn.Role.USER, "Liên hệ test@example.com nhé"),
+                new ConversationTurn(ConversationTurn.Role.MODEL, "Bạn muốn đi ngày nào?"));
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<ConversationTurn>> historyCaptor = ArgumentCaptor.forClass(List.class);
+        when(llmGateway.generateText(any(), historyCaptor.capture(), any(), any())).thenReturn(
+                new LlmGenerationResult(
+                        """
+                        {"language":"vi","intent":"RECOMMEND_TRIP","fromStopName":"Demo Stop A","toStopName":"Demo Stop B","boardingDate":"2026-11-20","unsupportedCriteria":[]}
+                        """,
+                        "gemini-flash-lite-latest",
+                        "STOP",
+                        50L));
+        when(tripQueryPort.findSellableTrips(any(), eq(5))).thenReturn(List.of());
+
+        TripRecommendationOutcome outcome = service.recommend(
+                "thời gian đi là ngày mai",
+                rawHistory,
+                "session:multi-turn-p11");
+
+        assertThat(outcome).isInstanceOf(TripRecommendationOutcome.Success.class);
+        assertThat(historyCaptor.getValue())
+                .hasSize(2)
+                .extracting(ConversationTurn::text)
+                .containsExactly("Mình muốn đi Demo Stop A tới Demo Stop B", "Bạn muốn đi ngày nào?");
     }
 }

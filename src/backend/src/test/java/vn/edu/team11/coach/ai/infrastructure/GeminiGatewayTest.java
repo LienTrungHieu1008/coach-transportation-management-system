@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import vn.edu.team11.coach.ai.application.AiAccessErrorCode;
 import vn.edu.team11.coach.ai.application.AiProviderAccessException;
 import vn.edu.team11.coach.ai.application.LlmGenerationResult;
+import vn.edu.team11.coach.ai.domain.ConversationTurn;
 import vn.edu.team11.coach.ai.domain.FallbackReason;
 import vn.edu.team11.coach.ai.domain.SafeAiInput;
 
@@ -312,6 +314,43 @@ class GeminiGatewayTest {
         assertThat(blockedError.errorCode()).isEqualTo(AiAccessErrorCode.PROVIDER_INVALID_RESPONSE);
         assertThat(blockedError.fallbackReason()).isEqualTo(FallbackReason.SERVICE_UNAVAILABLE);
         assertThat(blockedError.upstreamStatus()).isEqualTo("SAFETY");
+    }
+
+    @Test
+    void multiTurnGenerationSerializesHistoryBeforeCurrentUserMessage() throws Exception {
+        AtomicReference<String> capturedBody = new AtomicReference<>();
+        server.createContext("/", exchange -> {
+            requestCount.incrementAndGet();
+            capturedBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            respond(exchange, 200, """
+                    {
+                      "candidates": [
+                        {
+                          "content": { "parts": [ { "text": "{\\"language\\":\\"vi\\",\\"intent\\":\\"RECOMMEND_TRIP\\"}" } ] },
+                          "finishReason": "STOP"
+                        }
+                      ]
+                    }
+                    """);
+        });
+
+        GeminiGateway gateway = newGateway(TEST_KEY, Duration.ofSeconds(10));
+        gateway.generateText(
+                "sys",
+                List.of(
+                        new ConversationTurn(ConversationTurn.Role.USER, "Mình muốn đi TP.HCM tới Đà Nẵng"),
+                        new ConversationTurn(ConversationTurn.Role.MODEL, "Bạn muốn đi ngày nào?")),
+                new SafeAiInput("thời gian đi là ngày mai"),
+                FIXED_NOW.plusSeconds(10));
+
+        JsonNode contents = objectMapper.readTree(capturedBody.get()).path("contents");
+        assertThat(contents).hasSize(3);
+        assertThat(contents.get(0).path("role").asText()).isEqualTo("user");
+        assertThat(contents.get(0).path("parts").get(0).path("text").asText()).isEqualTo("Mình muốn đi TP.HCM tới Đà Nẵng");
+        assertThat(contents.get(1).path("role").asText()).isEqualTo("model");
+        assertThat(contents.get(1).path("parts").get(0).path("text").asText()).isEqualTo("Bạn muốn đi ngày nào?");
+        assertThat(contents.get(2).path("role").asText()).isEqualTo("user");
+        assertThat(contents.get(2).path("parts").get(0).path("text").asText()).isEqualTo("thời gian đi là ngày mai");
     }
 
     private GeminiGateway newGateway(String apiKey, Duration timeout) {

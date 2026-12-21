@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -23,6 +24,7 @@ import org.slf4j.LoggerFactory;
 import vn.edu.team11.coach.ai.application.OwnedBookingFactsReader.BookingAccessException;
 import vn.edu.team11.coach.ai.application.OwnedBookingFactsReader.OwnedBookingFacts;
 import vn.edu.team11.coach.ai.application.OwnedBookingFactsReader.SeatTicketFact;
+import vn.edu.team11.coach.ai.domain.ConversationTurn;
 import vn.edu.team11.coach.ai.domain.FallbackReason;
 import vn.edu.team11.coach.ai.domain.FaqEntry;
 import vn.edu.team11.coach.ai.domain.InputSanitizer;
@@ -95,6 +97,15 @@ public final class CustomerSupportService {
             String rawMessage,
             String explicitTripId,
             String explicitBookingReference,
+            RequesterContext requester) {
+        return answer(rawMessage, explicitTripId, explicitBookingReference, List.of(), requester);
+    }
+
+    public CustomerSupportOutcome answer(
+            String rawMessage,
+            String explicitTripId,
+            String explicitBookingReference,
+            List<ConversationTurn> rawHistory,
             RequesterContext requester) {
         Objects.requireNonNull(requester, "requester must not be null");
         String requestId = "req-" + UUID.randomUUID();
@@ -175,12 +186,13 @@ public final class CustomerSupportService {
             LOG.warn("Unable to preload approved FAQs for prompt: requestId={}", requestId);
         }
 
+        List<ConversationTurn> safeHistory = sanitizeSupportHistory(rawHistory);
         LlmGenerationResult classificationResult;
         try {
-            classificationResult = llmGateway.generateText(
-                    promptBuilder.buildClassificationSystemInstruction(approvedFaqsForPrompt),
-                    safeInput,
-                    deadline);
+            String classificationPrompt = promptBuilder.buildClassificationSystemInstruction(approvedFaqsForPrompt);
+            classificationResult = safeHistory.isEmpty()
+                    ? llmGateway.generateText(classificationPrompt, safeInput, deadline)
+                    : llmGateway.generateText(classificationPrompt, safeHistory, safeInput, deadline);
         } catch (AiProviderAccessException ex) {
             LOG.warn("Support intent classification failed: requestId={} errorCode={}", requestId, ex.errorCode());
             return mapProviderException(requestId, ex, defaultFallbackUc);
@@ -758,6 +770,35 @@ public final class CustomerSupportService {
                 suggestedUseCase,
                 null,
                 null);
+    }
+
+    private List<ConversationTurn> sanitizeSupportHistory(List<ConversationTurn> rawHistory) {
+        if (rawHistory == null || rawHistory.isEmpty()) {
+            return List.of();
+        }
+        List<ConversationTurn> sanitized = new ArrayList<>();
+        for (ConversationTurn turn : rawHistory) {
+            if (turn == null) {
+                continue;
+            }
+            var cleanOpt = inputSanitizer.sanitizeHistoryTurn(turn.text(), ConversationTurn.MAX_TURN_LENGTH);
+            if (cleanOpt.isEmpty()) {
+                continue;
+            }
+            String clean = cleanOpt.get();
+            String lower = clean.toLowerCase(Locale.ROOT);
+            // Never forward private Booking references or Booking facts to Gemini.
+            if (EMBEDDED_BOOKING_REF_PATTERN.matcher(clean).find()
+                    || lower.contains("mã đơn:")
+                    || lower.contains("mã đặt chỗ:")) {
+                continue;
+            }
+            sanitized.add(new ConversationTurn(turn.role(), clean));
+        }
+        if (sanitized.size() > ConversationTurn.MAX_TURNS) {
+            return List.copyOf(sanitized.subList(sanitized.size() - ConversationTurn.MAX_TURNS, sanitized.size()));
+        }
+        return List.copyOf(sanitized);
     }
 
     private boolean isUnsafeReference(String reference) {

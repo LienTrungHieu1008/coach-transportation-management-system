@@ -3,6 +3,7 @@ package vn.edu.team11.coach.ai.domain;
 import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 public final class InputSanitizer {
@@ -55,6 +56,36 @@ public final class InputSanitizer {
         }
 
         return new SafeInputResult.Accepted(new SafeAiInput(trimmed));
+    }
+
+    public Optional<String> sanitizeHistoryTurn(String rawText, int maxLength) {
+        if (rawText == null || maxLength <= 0) {
+            return Optional.empty();
+        }
+        String normalized = Normalizer.normalize(rawText, Normalizer.Form.NFC);
+        for (int i = 0; i < normalized.length(); i++) {
+            char ch = normalized.charAt(i);
+            if (Character.isISOControl(ch) && ch != '\n' && ch != '\r' && ch != '\t') {
+                return Optional.empty();
+            }
+        }
+        String trimmed = normalized.trim();
+        if (trimmed.isEmpty()) {
+            return Optional.empty();
+        }
+        if (containsSensitiveContact(trimmed)) {
+            return Optional.empty();
+        }
+        String lowered = trimmed.toLowerCase(Locale.ROOT);
+        for (String marker : UNSAFE_MARKERS) {
+            if (lowered.contains(marker)) {
+                return Optional.empty();
+            }
+        }
+        if (trimmed.length() > maxLength) {
+            return Optional.of(trimmed.substring(0, maxLength).trim());
+        }
+        return Optional.of(trimmed);
     }
 
     public static boolean containsSensitiveContact(String text) {

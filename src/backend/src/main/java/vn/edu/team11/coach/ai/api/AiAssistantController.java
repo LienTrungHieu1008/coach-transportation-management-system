@@ -3,6 +3,7 @@ package vn.edu.team11.coach.ai.api;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import vn.edu.team11.coach.ai.application.TripRecommendationOutcome;
 import vn.edu.team11.coach.ai.application.TripRecommendationService;
+import vn.edu.team11.coach.ai.domain.ConversationTurn;
 import vn.edu.team11.coach.ai.domain.CriteriaValidationResult.AppliedCriteriaSummary;
 import vn.edu.team11.coach.ai.domain.CriteriaValidationResult.UnderstoodCriteria;
 import vn.edu.team11.coach.ai.domain.FallbackReason;
@@ -53,8 +55,20 @@ public class AiAssistantController {
                     List.of(new FieldError("message", "Trường message phải là chuỗi văn bản.")));
         }
 
+        List<ConversationTurn> history;
+        try {
+            history = readOptionalHistory(body);
+        } catch (IllegalArgumentException ex) {
+            return invalidRequest(
+                    "Trường history không hợp lệ.",
+                    List.of(new FieldError("history", "Trường history phải là mảng các lượt hội thoại.")));
+        }
+
         String principalKey = resolvePrincipalKey(authentication, request);
-        TripRecommendationOutcome outcome = tripRecommendationService.recommend(messageNode.asText(), principalKey);
+        TripRecommendationOutcome outcome = tripRecommendationService.recommend(
+                messageNode.asText(),
+                history,
+                principalKey);
 
         if (outcome instanceof TripRecommendationOutcome.Success success) {
             return ResponseEntity.ok()
@@ -86,6 +100,42 @@ public class AiAssistantController {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiError> invalidJsonBody() {
         return invalidRequest("Yêu cầu không đúng định dạng JSON.", List.of());
+    }
+
+    private static List<ConversationTurn> readOptionalHistory(JsonNode body) {
+        JsonNode historyNode = body.get("history");
+        if (historyNode == null || historyNode.isNull()) {
+            return List.of();
+        }
+        if (!historyNode.isArray()) {
+            throw new IllegalArgumentException("history must be an array");
+        }
+        List<ConversationTurn> turns = new ArrayList<>();
+        for (JsonNode item : historyNode) {
+            if (item == null || !item.isObject()) {
+                continue;
+            }
+            JsonNode roleNode = item.get("role");
+            JsonNode textNode = item.get("text");
+            if (roleNode == null || !roleNode.isTextual() || textNode == null || !textNode.isTextual()) {
+                continue;
+            }
+            ConversationTurn.Role role = ConversationTurn.Role.fromClientRole(roleNode.asText());
+            String text = textNode.asText().trim();
+            if (role == null || text.isEmpty()) {
+                continue;
+            }
+            if (text.length() > ConversationTurn.MAX_TURN_LENGTH) {
+                text = text.substring(0, ConversationTurn.MAX_TURN_LENGTH).trim();
+            }
+            if (!text.isEmpty()) {
+                turns.add(new ConversationTurn(role, text));
+            }
+        }
+        if (turns.size() > ConversationTurn.MAX_TURNS) {
+            return List.copyOf(turns.subList(turns.size() - ConversationTurn.MAX_TURNS, turns.size()));
+        }
+        return List.copyOf(turns);
     }
 
     private static String resolvePrincipalKey(Authentication authentication, HttpServletRequest request) {
