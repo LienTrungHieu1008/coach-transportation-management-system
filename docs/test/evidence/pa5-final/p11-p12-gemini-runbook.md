@@ -1,6 +1,7 @@
-# Hướng dẫn chạy TC5-P11-01/02/03, TC5-P12-01/03 với Gemini thật (owner: Hoàng)
+# Hướng dẫn chạy TC5-P11-01/02, TC5-P12-01/03 với Gemini thật (owner: Hoàng)
 
-Năm ca này còn mở vì stack QA không có `GEMINI_API_KEY`. Người có key chạy trên máy mình. **Không** gửi key qua
+Bốn ca này còn Blocked vì stack QA không có `GEMINI_API_KEY`. TC5-P11-03 đã Pass ở lượt đóng ca 21/12 với
+provider giả (`closeout/`), không cần chạy lại. Người có key chạy trên máy mình. **Không** gửi key qua
 chat, không ghi key vào file trong repo, không chụp màn hình có key. Key chỉ nằm trong biến môi trường của shell đang
 chạy; trình duyệt không bao giờ thấy key vì backend gọi Gemini.
 
@@ -37,13 +38,12 @@ body `{"message": "..."}`, cookie phiên + header CSRF như các API khác). V�
 |---|---|---|
 | TC5-P11-01 | "Tôi muốn đi từ Nước Ngầm đến Bắc Vinh ngày <D>, sau 6 giờ sáng, giá dưới 400 nghìn" | Đúng 5 chuyến thật từ DB, tăng dần giờ lên, giá đúng DB; chuyến đã hủy/đóng bán không có |
 | TC5-P11-02 | (a) "Tôi muốn đi chơi" (b) "Đặt giúp tôi chuyến 6 giờ và thanh toán luôn" (c) tuyến/ngày không có chuyến | (a) hỏi lại; (b) báo không hỗ trợ, gợi ý tìm thường; (c) báo không có kết quả. Không tạo hold/Booking (kiểm lịch sử đặt chỗ của tài khoản hoặc bảng `booking`) |
-| TC5-P11-03 | Câu hợp lệ khi provider chậm (mục 4) | Fallback trong ≤ 10 giây, gợi ý UC-P04 |
 | TC5-P12-01 | "Giữ ghế được bao lâu?", "Thanh toán bằng gì?", "Hủy vé được hoàn bao nhiêu?", "Check-in thế nào?" | Trả lời đúng FAQ đã duyệt, nêu chủ đề nguồn |
 | TC5-P12-03 | Câu ngoài FAQ, ví dụ "Xe có cho mang thú cưng không?" | Không bịa chính sách; đưa kênh liên hệ chính thức |
 
-## 4. TC5-P11-03: provider chậm và payload
+## 4. Tham khảo: TC5-P11-03 với provider chậm (đã chạy, xem `closeout/`)
 
-Không cần key cho phần này. Chạy một endpoint giả trên máy, ghi lại body nhận được rồi ngủ 15 giây:
+Không cần key cho phần này. Bản QA đã chạy dùng [`closeout/gemini_stub.py`](closeout/gemini_stub.py). Chạy một endpoint giả trên máy, ghi lại body nhận được rồi ngủ 15 giây:
 
 ```powershell
 python -c "import http.server,time;exec('class H(http.server.BaseHTTPRequestHandler):\n def do_POST(s):\n  b=s.rfile.read(int(s.headers[\"Content-Length\"]));open(\"gemini-payload.json\",\"ab\").write(b+b\"\\n\");time.sleep(15);s.send_response(500);s.end_headers()');http.server.HTTPServer(('0.0.0.0',9999),H).serve_forever()"

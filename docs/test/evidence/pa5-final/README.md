@@ -17,12 +17,14 @@ Lượt 5 chạy lại toàn bộ 72 ca TC5, hồi quy PA4 + seed PA5 và 8 kị
 | `c01/` | C01-01…03 (runner `pa5_cases_c01.py`) |
 | `a03/` | Phần còn mở của A03-02/03: xe trùng khung giờ, Trip có Booking Confirmed, đổi xe/giá, song song (runner `pa5_cases_a03.py`) |
 | `s01-unavailable/` | S01-01: nguồn vé không đọc được → 503 `TRIP_DATA_UNAVAILABLE` (tạm đổi tên bảng `ticket` trên stack thử rồi đổi lại) |
+| `closeout/` | Lượt đóng ca trên `team11-qa-close` (8094): P04-04 và P10-02 đo mốc giờ đến từng giây, S03-02 với Booking Pending và Trip Cancelled, P11-03 với provider AI giả trả lời chậm (`gemini_stub.py`, `pa5_cases_closeout.py`, `closeout-run-log.txt`, `closeout-results.json`, payload provider nhận) |
 | `ui/` | Ảnh giao diện và snapshot DB của các bước kiểm tay |
 | `katalon/` | Report Katalon xuất từ lượt 1 (0/8, script cũ) và lượt cuối (8/8 Passed): CSV, JUnit, HTML, ảnh |
 | `pa5_final_data.py`, `build_pa5_docs.py` | Dữ liệu kết quả 72 ca và script sinh bảng md + hai file Excel |
+| `pa5_steps.py` | Dữ liệu thử cụ thể và bước đánh số của 72 ca, dùng cho cột Test step của Excel |
 | `case_names.json` | Tên ngắn của 72 ca, dùng chung cho md và Excel |
 | `run_group.sh` | Chạy một nhóm runner trên stack dùng một lần `team11-qa-final` (cổng 8092) |
-| [`p11-p12-gemini-runbook.md`](p11-p12-gemini-runbook.md) | Hướng dẫn owner P11/P12 chạy 5 ca còn mở với Gemini thật |
+| [`p11-p12-gemini-runbook.md`](p11-p12-gemini-runbook.md) | Hướng dẫn owner P11/P12 chạy 4 ca Blocked với Gemini thật |
 
 Mỗi thư mục runner có `stack.txt` ghi commit và giờ chạy (UTC). Dòng `PASS`/`16/16 Pass` trong log là tổng kết của
 runner; trạng thái QA chính thức là cột Status trong `pa5-test-cases.md`.
@@ -33,7 +35,10 @@ runner; trạng thái QA chính thức là cột Status trong `pa5-test-cases.md
   `identity_accounts.sql`, `trip_demo_runtime.sql`, `booking_availability_runtime.sql`, `pa5_trip_demo.sql`.
 - VNPay bật với mã TMN và secret sinh ngẫu nhiên mỗi lượt, **chỉ dùng cho QA**; IPN ký HMAC giả lập như
   `PaymentWorkflowIT`. Không có merchant thật, không có `GEMINI_API_KEY`.
-- Kiểm tay: stack `team11-qa-local` (8091) và `team11-qa-katalon` (8093), cùng commit, trình duyệt Chrome 159.
+- Kiểm tay: stack `team11-qa-local` (8091), `team11-qa-katalon` (8093) và `team11-qa-close` (8094), cùng mã ứng
+  dụng, trình duyệt Chrome 159.
+- `team11-qa-close` tắt job dọn hold (`BOOKING_EXPIRY_CLEANUP_ENABLED=false`) và trỏ `GEMINI_BASE_URL` tới
+  `closeout/gemini_stub.py` với key giả `qa-stub-not-a-real-key`. Stub chỉ ghi body JSON nhận được, không ghi header.
 - Tài khoản thử sinh mỗi lượt với mật khẩu ngẫu nhiên; mật khẩu không nằm trong repo hay log.
 
 ## Chạy lại
@@ -41,6 +46,8 @@ runner; trạng thái QA chính thức là cột Status trong `pa5-test-cases.md
 Từ gốc repo, Git Bash, có Docker và Python 3:
 
 ```bash
+# Lượt đóng ca: chạy stub trước, rồi runner (đối số xem docstring của pa5_cases_closeout.py)
+python -I docs/test/evidence/pa5-final/closeout/gemini_stub.py 9999 <file-payload> 15
 bash docs/test/evidence/pa5-final/run_group.sh regression   # hoặc main, round2, round3, s02s03, a04, c01, a03
 python -I docs/test/evidence/pa5-final/build_pa5_docs.py   # sinh lại bảng md và hai file Excel
 ```
@@ -56,3 +63,9 @@ python -I docs/test/evidence/pa5-final/build_pa5_docs.py   # sinh lại bảng m
   bật lại DB bằng `docker compose -p team11-qa-local start db`.
 - Ảnh `a02-01-route-created-form-not-reset.jpg`, `a02-dup-route-english-message.jpg`, `a04-01-db-check.txt` là minh
   chứng của lỗi B5-01…B5-04.
+- Lượt đóng ca: lần gọi runner đầu tiên dừng ngay vì truyền đường dẫn repo dạng POSIX cho Python trên Windows
+  (`NotADirectoryError`, chưa chạy ca nào; log chỉ còn dòng tiêu đề). Lần hai S03-02 nhận `SEAT_NOT_IN_LAYOUT` vì
+  runner chọn ghế 80 không thuộc sơ đồ xe Trip 503 (lỗi dữ liệu của runner). Đã đổi sang ghế 77/96 và chạy lại riêng
+  S03-02; `closeout-results.json` là kết quả cuối, log giữ cả ba lần.
+- P02-04 và P07-03 trên giao diện: thời điểm hoạt động của phiên được lùi trong DB của stack thử (`spring_session`)
+  để mô phỏng rảnh 29:55 và 30:01; P07-03 giữ ghế thật rồi chờ đủ 10 phút, không sửa DB.

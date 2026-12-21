@@ -18,6 +18,7 @@ from openpyxl.styles import Alignment
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import pa5_final_data as D  # noqa: E402
+from pa5_steps import STEPS  # noqa: E402
 
 TEST_DIR = os.path.normpath(os.path.join(HERE, "..", ".."))
 CASES_MD = os.path.join(TEST_DIR, "pa5-test-cases.md")
@@ -59,7 +60,8 @@ def check(design):
     assert len(per) == 21 and min(per.values()) >= 3, per
     for i, (status, actual, evidence, bugs) in D.ROWS.items():
         assert status in D.STATUSES, (i, status)
-        assert (status == "Pass") == (i not in D.APPROVAL), (i, status)
+        assert status != "Blocked" or i in D.APPROVAL, (i, status)
+        assert i in STEPS and len(STEPS[i][1]) >= 2, i
         assert status != "Fail" or bugs, i
         for b in bugs:
             assert b in {x[0] for x in D.BUGS}, (i, b)
@@ -78,14 +80,13 @@ def counts():
 
 
 def totals_line(total):
-    return (f"**Tổng: 72 ca / 21 mục — Pass {total['Pass']} · Pass (API) {total['Pass (API)']} · Pass (test tự động) "
-            f"{total['Pass (test tự động)']} · Pass (một phần) {total['Pass (một phần)']} · Blocked {total['Blocked']} · "
-            f"Fail {total['Fail']}.**")
+    return (f"**Tổng: 21 mục kiểm thử, 72 ca — Passed {total['Pass']} · Failed {total['Fail']} · "
+            f"Blocked (chưa chạy được) {total['Blocked']}.**")
 
 
 def summary_table(per):
-    head = ("| Mục | Tên | Owner | Tổng | Pass | Pass (API) | Pass (test tự động) | Pass (một phần) | Blocked | Fail |\n"
-            "|---|---|---|---|---|---|---|---|---|---|\n")
+    head = ("| Mục | Tên | Owner | Tổng ca | Passed | Failed | Blocked |\n"
+            "|---|---|---|---|---|---|---|\n")
     rows = []
     for fid, en, vi, owner in D.FEATURES:
         c = per[fid]
@@ -99,7 +100,7 @@ def summary_table(per):
 
 
 def approval_table():
-    head = "| ID | Status | Phần chưa kiểm runtime | Lý do | Người xử lý tiếp |\n|---|---|---|---|---|\n"
+    head = "| ID | Status | Phần chưa xác minh | Lý do | Người xử lý tiếp |\n|---|---|---|---|---|\n"
     order = sorted(D.APPROVAL, key=lambda i: (D.STATUSES.index(D.ROWS[i][0]) * -1, i))
     return head + "\n".join(
         f"| {i} | {D.ROWS[i][0]} | {cell(a)} | {cell(b)} | {cell(c)} |" for i, (a, b, c) in
@@ -140,19 +141,16 @@ def results_md(total, per):
         "- Giao diện kiểm tay trong trình duyệt trên `team11-qa-local` (8091) và `team11-qa-katalon` (8093), cùng commit, "
         "kèm ảnh và snapshot DB ở [`evidence/pa5-final/ui/`](evidence/pa5-final/ui/).",
         "- Katalon 8 kịch bản (P04 ×3, P07 ×2, S03 ×3) chạy lại trên 8093: lượt cuối **8/8 Passed** (mục 3 của báo cáo).",
-        "- Tiền điều kiện khó tạo bằng luồng thật (lùi giờ chuyến, vé CheckedIn trước khi có S03, giá 100.005, Hold hết hạn, "
-        "tạm đổi tên bảng ticket) được đặt trong DB của stack thử và ghi ở Actual hoặc log.",
+        "- Lượt đóng ca (cùng ngày, stack `team11-qa-close`, cổng 8094, cùng mã ứng dụng): chạy runtime các phần trước "
+        "đây chỉ có test tự động hoặc chưa kiểm giao diện — mốc đóng bán và mốc hủy 12 giờ đến từng giây, hai trạng thái "
+        "S03 không tạo được bằng luồng thật, provider AI chậm (máy chủ Gemini giả), phiên hết hạn và hết hạn giữ ghế trên "
+        "giao diện. Minh chứng ở [`evidence/pa5-final/closeout/`](evidence/pa5-final/closeout/) và `ui/`.",
+        "- Tiền điều kiện khó tạo bằng luồng thật (lùi giờ chuyến, vé CheckedIn trước khi có S03, giá 100.005, đổi trạng thái "
+        "Booking/Trip, lùi thời điểm hoạt động của phiên, tạm đổi tên bảng ticket) được đặt trong DB của stack thử và ghi "
+        "ở Actual hoặc log.",
         "",
-        "Trạng thái:",
-        "",
-        "- `Pass`: đạt mọi Expected trên bản nộp; ca có chữ UI trong Mức đã kiểm cả giao diện.",
-        "- `Pass (API)`: API và DB đạt; phần giao diện hoặc dịch vụ ngoài ghi ở Actual chưa kiểm tay.",
-        "- `Pass (test tự động)`: phần chạy được trên runtime đã đạt; phần mốc thời gian chính xác hoặc nhánh luồng thật "
-        "không tạo được chỉ có unit test hay IT làm minh chứng.",
-        "- `Pass (một phần)`: phần đã chạy đạt, phần ghi \"Chưa chạy\" còn mở.",
-        "- `Blocked`: thiếu điều kiện bắt buộc của môi trường.",
-        "",
-        "Bốn trạng thái này đều cần Trung Hiếu duyệt (mục 5).",
+        "Trạng thái theo mẫu test cases: `Pass` (đạt mọi Expected trên bản nộp), `Fail` (có ít nhất một Expected không đạt, "
+        "phải gắn mã lỗi), `Blocked` (chưa chạy được vì thiếu điều kiện môi trường; ghi lý do và phần đã thử ở Actual).",
         "",
         "Lịch sử: lượt 1 `02d525e` (16/12), lượt 2 `4a5a067` (17/12), lượt 3 `f2850f9` (18/12), lượt 4 `802b3ac` + giao diện "
         "`7f83bf8` (19/12). Minh chứng các lượt đó vẫn giữ ở `evidence/pa5-tc5-main/`, `pa5-tc5-round2/`, `pa5-tc5-round3/`, "
@@ -172,16 +170,19 @@ def results_md(total, per):
             ev = "; ".join(link(e) for e in evidence) or "—"
             if bugs:
                 ev += "; bug " + ", ".join(bugs)
-            tested = (D.TESTER, D.TEST_DATE) if status != "Blocked" else ("", "")
-            commit = f"`{D.COMMIT}`" if status != "Blocked" else ""
+            tested = (D.TESTER, D.TEST_DATE)
+            commit = f"`{D.COMMIT}`"
+            if i in D.APPROVAL and status == "Pass":
+                actual = actual + ". Phạm vi: " + D.APPROVAL[i][0]
             lines.append(f"| {i} | {cell(NAMES[i])} | {owners[fid]} | {commit} | {cell(actual)} | {status} | "
                          f"{tested[0]} | {tested[1]} | {ev} |")
     lines += [
         "",
-        "## 5. Ca cần duyệt: Blocked, Pass (một phần), Pass (test tự động), Pass (API)",
+        "## 5. Ca cần duyệt: Blocked và Pass có giới hạn phạm vi",
         "",
         "Danh sách để Trung Hiếu duyệt trước khi nộp. `GEMINI_API_KEY` không gửi qua chat, không commit: owner P11/P12 tự chạy "
-        "trên máy có key và gửi minh chứng đã che key.",
+        "trên máy có key theo [`p11-p12-gemini-runbook.md`](evidence/pa5-final/p11-p12-gemini-runbook.md) và gửi minh chứng "
+        "đã che key.",
         "",
         approval_table(),
         "## 6. Lỗi",
@@ -199,10 +200,14 @@ def report_block(total, per):
         "",
         f"Bản nộp `main` `{D.COMMIT}`, chạy lại toàn bộ ngày {D.TEST_DATE}, tester {D.TESTER}.",
         "",
-        f"- Số mục kiểm thử: **21** (20 UC + UC-C01 tính độc lập). Số ca: **72**.",
-        f"- Pass **{total['Pass']}**, Pass (API) **{total['Pass (API)']}**, Pass (test tự động) "
-        f"**{total['Pass (test tự động)']}**, Pass (một phần) **{total['Pass (một phần)']}**, Blocked **{total['Blocked']}**, "
-        f"Fail **{total['Fail']}**.",
+        f"| Chỉ số | Giá trị |",
+        f"|---|---|",
+        f"| Số use-case đã kiểm thử | **21** (20 UC + UC-C01 tính độc lập) |",
+        f"| Số ca kiểm thử | **72** |",
+        f"| Passed | **{total['Pass']}** |",
+        f"| Failed | **{total['Fail']}** |",
+        f"| Blocked (chưa chạy được, cần duyệt) | **{total['Blocked']}** |",
+        "",
         f"- Lỗi mới: {len(D.BUGS)} (đều Low, Open), không gắn ca Fail nào.",
         f"- Katalon: {D.KATALON_FINAL['result']} ({D.KATALON_FINAL['start']}, {D.KATALON_FINAL['duration']}).",
         "",
@@ -257,7 +262,23 @@ def put(ws, r, values, styles, wrap=True):
 
 
 def strip_md(s):
-    return s.replace("`", "")
+    return s.replace("`", "").replace("**", "")
+
+
+def numbered(expected):
+    """Expected viết bằng các ý ngăn bởi '; ' → danh sách đánh số như mẫu ("1. …\\n2. …"); bỏ qua '; ' trong ngoặc."""
+    parts, depth, cur = [], 0, ""
+    for k, ch in enumerate(expected):
+        depth += ch == "(" or 0
+        depth -= ch == ")" or 0
+        if ch == ";" and depth == 0 and expected[k + 1:k + 2] == " ":
+            parts.append(cur.strip())
+            cur = ""
+            continue
+        cur += ch
+    parts.append(cur.strip())
+    parts = [p for p in parts if p]
+    return parts[0] if len(parts) == 1 else "\n".join(f"{k}. {p}" for k, p in enumerate(parts, start=1))
 
 
 def write_cases_xlsx(design):
@@ -268,9 +289,13 @@ def write_cases_xlsx(design):
     ws.delete_rows(6, ws.max_row)
     ws["A1"] = "Project: CTMS — Coach Transportation Management System (BusTrip), Team 11"
     ws["A3"] = f"PA5 — 72 ca cho 21 mục kiểm thử, chạy lượt cuối trên bản nộp main {D.COMMIT} ngày {D.TEST_DATE}"
+    ws["A3"] = (f"PA5 — {len(D.FEATURES)} use-case, 72 ca; chạy trên bản nộp main {D.COMMIT} ngày {D.TEST_DATE}. "
+                "Loại ca trong Remark: N luồng chính, B giá trị biên, E lỗi/ngoại lệ, S quyền/bảo mật, C đồng thời")
+    per_count = Counter(feature_of(i) for i in D.ROWS)
     for n, (fid, en, vi, owner) in enumerate(D.FEATURES):
-        put(ws, 6 + n, [fid, f"{en} — {vi}", vi, f"UC Spec v2; owner {owner}" +
-                        ("; S03 include, tính độc lập" if fid == "UC-C01" else "")], row_style)
+        put(ws, 6 + n, [fid, f"{en} — {vi}", D.FEATURE_DESC[fid],
+                        f"Owner: {owner}; {per_count[fid]} ca" + ("; S03 include, tính độc lập" if fid == "UC-C01" else "")],
+            row_style)
 
     ws = wb["Test cases"]
     sec_style, row_style = style_from(ws, 2), style_from(ws, 3)
@@ -284,19 +309,20 @@ def write_cases_xlsx(design):
             if feature_of(i) != fid:
                 continue
             d = design[i]
-            steps = f"Tiền điều kiện: {strip_md(d['pre'])}\nBước: {strip_md(d['steps'])}"
-            remark = f"{d['kind']} | Owner: {owners[fid]} | Commit: {D.COMMIT if status != 'Blocked' else '-'}"
+            data, step_list = STEPS[i]
+            steps = (f"Tiền điều kiện: {strip_md(d['pre'])}\nDữ liệu: {data}\n" +
+                     "\n".join(f"{k}. {x}" for k, x in enumerate(step_list, start=1)))
+            remark = f"Loại · Mức: {d['kind']} | Owner: {owners[fid]} | Commit: {D.COMMIT}"
             if evidence:
                 remark += " | Evidence: docs/test/" + ", docs/test/".join(evidence)
             if bugs:
                 remark += " | Bug: " + ", ".join(bugs)
             if i in D.APPROVAL:
-                remark += " | Cần duyệt: " + D.APPROVAL[i][0]
-            blocked = status == "Blocked"
-            put(ws, r, [fid, i, NAMES[i], steps, strip_md(d["expected"]), strip_md(actual), status,
-                        None if blocked else D.TESTER, None if blocked else date, remark], row_style)
-            if not blocked:
-                ws.cell(row=r, column=9).number_format = "dd/mm/yyyy"
+                label = "Chưa xác minh" if status == "Blocked" else "Phạm vi"
+                remark += f" | {label}: {strip_md(D.APPROVAL[i][0])} ({strip_md(D.APPROVAL[i][1])})"
+            put(ws, r, [fid, i, NAMES[i], steps, numbered(strip_md(d["expected"])), strip_md(actual), status,
+                        D.TESTER, date, remark], row_style)
+            ws.cell(row=r, column=9).number_format = "dd/mm/yyyy"
             r += 1
     ws.freeze_panes = "C2"
     ws.auto_filter.ref = f"A1:J{r - 1}"
@@ -316,39 +342,51 @@ def write_report_xlsx(total, per):
         ("Project", "CTMS — Coach Transportation Management System (BusTrip), Team 11, PA5"),
         ("Build", f"main {D.COMMIT} (merge PR #77) — bản nộp"),
         ("Environment", "Windows 11, Docker Compose (nginx web, Spring Boot backend, PostgreSQL 16); stack dùng một lần "
-                        "team11-qa-final/-local/-katalon; Chrome 159; Katalon Studio 11.7.0"),
+                        "team11-qa-final/-local/-katalon/-close; Chrome 159; Katalon Studio 11.7.0"),
         ("Test data", "Fixture repo identity_accounts, trip_demo_runtime, booking_availability_runtime, pa5_trip_demo "
                       "(D = ngày mai giờ VN lúc seed = 22/12/2026); tài khoản thử sinh mỗi lượt; VNPay TMN/secret chỉ dùng cho QA"),
-        ("Scope", "21 mục kiểm thử (20 UC + UC-C01 tính độc lập), 72 ca"),
         ("Evidence", "docs/test/evidence/pa5-final/ (log runner, JSON, ảnh UI, snapshot DB, report Katalon)"),
     ]
     for n, (k, v) in enumerate(meta, start=1):
         if k:
             put(ws, n, [k, v], label_style, wrap=False)
     ws.cell(row=2, column=2).number_format = "dd/mm/yyyy"
-    put(ws, 11, ["Function ID", "Feature", "Total"] + D.STATUSES, head_style)
-    r = 12
+    first, last = 18, 18 + len(D.FEATURES) - 1  # bảng theo UC: tiêu đề hàng 17
+    tot_row = last + 1
+    # Các chỉ số PA5 yêu cầu, lấy bằng công thức từ bảng bên dưới để luôn khớp.
+    figures = [
+        ("Use cases tested", len(D.FEATURES), "số use-case đã kiểm thử (20 UC + UC-C01 tính độc lập)"),
+        ("Test cases", sum(total.values()), "tổng số ca kiểm thử"),
+        ("Passed", total["Pass"], "số ca đạt"),
+        ("Failed", total["Fail"], "số ca không đạt (mỗi ca phải có mã lỗi ở sheet Bug report)"),
+        ("Blocked", total["Blocked"], "chưa chạy được vì thiếu GEMINI_API_KEY — sheet Approval"),
+    ]
+    put(ws, 10, ["Summary", "Value", "Note"], head_style, wrap=False)
+    for n, (k, f, note) in enumerate(figures, start=11):
+        put(ws, n, [k, f, note], row_style, wrap=False)
+    put(ws, first - 1, ["Function ID", "Feature", "Total", "Passed", "Failed", "Blocked"], head_style)
+    r = first
     for fid, en, vi, owner in D.FEATURES:
         c = per[fid]
-        put(ws, r, [fid, f"{en} — {vi}", sum(c.values())] + [c[s] for s in D.STATUSES], row_style, wrap=False)
+        put(ws, r, [fid, f"{en} — {vi}", sum(c.values()), c["Pass"], c["Fail"], c["Blocked"]], row_style, wrap=False)
         r += 1
-    put(ws, r, ["Total", None] + [f"=SUM({col}12:{col}{r - 1})" for col in "CDEFGHI"], tot_style, wrap=False)
-    tot_row = r
+    # Ghi số (không dùng công thức) để trình xem không tính công thức vẫn hiện đúng; khớp được kiểm ở cuối hàm.
+    put(ws, r, ["Total", f"{len(D.FEATURES)} use-case", sum(total.values()), total["Pass"], total["Fail"], total["Blocked"]],
+        tot_style, wrap=False)
     r += 2
     put(ws, r, ["Defects", f"{len(D.BUGS)} lỗi mới mức Low (Open), không ca nào Fail — sheet Bug report"], label_style, wrap=False)
     r += 1
     put(ws, r, ["Katalon", f"{D.KATALON_FINAL['suite']} {D.KATALON_FINAL['start']}: {D.KATALON_FINAL['result']} — sheet Katalon"],
         label_style, wrap=False)
     r += 1
-    put(ws, r, ["Notes", "Ca khác Pass cần Trung Hiếu duyệt — sheet Approval. Pass (API): UI/dịch vụ ngoài chưa kiểm tay; "
-                "Pass (test tự động): mốc thời gian/nhánh không tạo được bằng luồng thật có unit test/IT; Blocked: thiếu "
-                "GEMINI_API_KEY."], label_style, wrap=False)
+    put(ws, r, ["Notes", "Ca cần Trung Hiếu duyệt (Blocked, Pass có giới hạn phạm vi) — sheet Approval."], label_style, wrap=False)
+    ws.column_dimensions["A"].width = 18
     ws.column_dimensions["B"].width = 62
-    for col in "CDEFGHI":
-        ws.column_dimensions[col].width = 14
-    # Đối chiếu công thức với số đếm.
-    expect = [72] + [total[s] for s in D.STATUSES]
-    assert [sum(per[f][s] for f in per) for s in D.STATUSES] == expect[1:]
+    for col in "CDEF":
+        ws.column_dimensions[col].width = 12
+    # Đối chiếu: tổng từng cột của bảng theo UC bằng số đếm Status của 72 dòng.
+    assert sum(total.values()) == 72
+    assert [sum(per[f][s] for f in per) for s in D.STATUSES] == [total[s] for s in D.STATUSES]
 
     ws = wb["Bug report"]
     head_style, row_style = style_from(ws, 1), style_from(ws, 2)
@@ -365,7 +403,7 @@ def write_report_xlsx(total, per):
         row_style)
 
     ap = wb.create_sheet("Approval")
-    put(ap, 1, ["Case ID", "Status", "Phần chưa kiểm runtime", "Lý do", "Người xử lý tiếp"], head_style)
+    put(ap, 1, ["Case ID", "Status", "Phần chưa xác minh", "Lý do", "Người xử lý tiếp"], head_style)
     for k, i in enumerate(sorted(D.APPROVAL, key=lambda i: (-D.STATUSES.index(D.ROWS[i][0]), i)), start=2):
         a, b, c = D.APPROVAL[i]
         put(ap, k, [i, D.ROWS[i][0], strip_md(a), strip_md(b), c], row_style)
@@ -379,7 +417,9 @@ def write_report_xlsx(total, per):
     put(kt, 4, ["Environment", D.KATALON_FINAL["env"]], label_style, wrap=False)
     put(kt, 5, ["Report", "docs/test/evidence/pa5-final/katalon/ (CSV, JUnit, HTML do Katalon xuất; đã che tên máy, IP)"],
         label_style, wrap=False)
-    put(kt, 7, ["Scenario", "Mapped TC", "Steps", "Checks", "Status", "Duration"], head_style)
+    put(kt, 6, ["Script", "tests/katalon/CTMS-Katalon (Test Cases/, Scripts/, Keywords/ctms/); hướng dẫn: README.md"],
+        label_style, wrap=False)
+    put(kt, 7, ["Scenario", "Mapped TC", "Test script steps", "Checks (Expected)", "Status", "Duration"], head_style)
     for k, (sid, m, s, e) in enumerate(D.KATALON, start=8):
         put(kt, k, [sid, m, s, e, "Passed", D.KATALON_FINAL["times"][sid]], row_style)
     for col, w in zip("ABCDEF", (14, 28, 48, 60, 10, 10)):

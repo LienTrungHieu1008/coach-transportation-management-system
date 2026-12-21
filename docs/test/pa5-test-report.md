@@ -19,7 +19,7 @@ cáo này, trong [`pa5-test-cases.md`](pa5-test-cases.md) và trong hai file Exc
 | Mục | Giá trị |
 |---|---|
 | Commit | `main` `f12d9af` (21/12/2026). Mã ứng dụng của nhánh bàn giao này giống hệt `f12d9af`; nhánh chỉ thêm tài liệu, script kiểm thử và Katalon |
-| Môi trường | Windows 11, Docker Compose `compose.yaml` (nginx web, backend Spring Boot, PostgreSQL 16, Flyway). Ba project dùng một lần: `team11-qa-final` (8092, runner API), `team11-qa-local` (8091, kiểm tay), `team11-qa-katalon` (8093, Katalon và kiểm tay) |
+| Môi trường | Windows 11, Docker Compose `compose.yaml` (nginx web, backend Spring Boot, PostgreSQL 16, Flyway). Bốn project dùng một lần: `team11-qa-final` (8092, runner API), `team11-qa-local` (8091, kiểm tay), `team11-qa-katalon` (8093, Katalon và kiểm tay), `team11-qa-close` (8094, lượt đóng ca: mốc giờ chính xác, provider AI giả, phiên và hold hết hạn trên UI) |
 | Dữ liệu | `identity_accounts.sql`, `trip_demo_runtime.sql`, `booking_availability_runtime.sql`, `pa5_trip_demo.sql`; D = ngày mai giờ VN lúc seed = 22/12/2026. Tài khoản thử sinh mỗi lượt, mật khẩu không commit |
 | VNPay | Bật với mã TMN và secret **chỉ dùng cho QA**; IPN và return được giả lập bằng chữ ký HMAC như `PaymentWorkflowIT` |
 | Công cụ | Runner Python gọi API thật; Chrome 159 cho bước UI; Katalon Studio 11.7.0 |
@@ -34,53 +34,53 @@ giá 100.005, Hold hết hạn, tạm đổi tên bảng `ticket`. Mỗi lần n
 
 Bản nộp `main` `f12d9af`, chạy lại toàn bộ ngày 21/12/2026, tester Đinh Đức Hiếu.
 
-- Số mục kiểm thử: **21** (20 UC + UC-C01 tính độc lập). Số ca: **72**.
-- Pass **61**, Pass (API) **3**, Pass (test tự động) **3**, Pass (một phần) **1**, Blocked **4**, Fail **0**.
+| Chỉ số | Giá trị |
+|---|---|
+| Số use-case đã kiểm thử | **21** (20 UC + UC-C01 tính độc lập) |
+| Số ca kiểm thử | **72** |
+| Passed | **68** |
+| Failed | **0** |
+| Blocked (chưa chạy được, cần duyệt) | **4** |
+
 - Lỗi mới: 4 (đều Low, Open), không gắn ca Fail nào.
 - Katalon: 8/8 Passed (21/12/2026 14:18:40, 2 phút 15,7 giây).
 
 Số liệu sinh từ cùng nguồn với bảng mục 4 của `pa5-test-cases.md` và hai file Excel; đối chiếu: tổng từng cột của bảng dưới bằng số đếm Status của 72 dòng.
 
-| Mục | Tên | Owner | Tổng | Pass | Pass (API) | Pass (test tự động) | Pass (một phần) | Blocked | Fail |
-|---|---|---|---|---|---|---|---|---|---|
-| UC-P01 | Register Account — Đăng ký tài khoản Passenger | Trung Hiếu | 3 | 3 | 0 | 0 | 0 | 0 | 0 |
-| UC-P02 | Log In — Đăng nhập, khôi phục và hết hạn phiên | Trung Hiếu | 4 | 3 | 1 | 0 | 0 | 0 | 0 |
-| UC-P03 | Log Out — Đăng xuất, vô hiệu phiên và CSRF | Trung Hiếu | 3 | 3 | 0 | 0 | 0 | 0 | 0 |
-| UC-P04 | Search Trips — Tìm chuyến theo Stop lên/xuống và ngày | Phương | 4 | 3 | 0 | 1 | 0 | 0 | 0 |
-| UC-P05 | View Trip Details — Xem chi tiết chuyến, giá chặng, điều kiện đặt | Phương | 4 | 4 | 0 | 0 | 0 | 0 | 0 |
-| UC-P06 | View Electronic Ticket and Booking History — Lịch sử Booking và vé điện tử | Huy | 3 | 3 | 0 | 0 | 0 | 0 | 0 |
-| UC-P07 | View Seat Availability — Tình trạng ghế theo Segment | Huy | 3 | 2 | 1 | 0 | 0 | 0 | 0 |
-| UC-P08 | Create Temporary Booking — Giữ chỗ 10 phút, tạo Booking Pending | Huy | 4 | 4 | 0 | 0 | 0 | 0 | 0 |
-| UC-P09 | Make Test Payment — Thanh toán VNPay Sandbox, IPN, phát vé | Huy | 3 | 2 | 1 | 0 | 0 | 0 | 0 |
-| UC-P10 | Cancel Booking — Hủy Booking và yêu cầu hoàn tiền | Huy | 3 | 2 | 0 | 1 | 0 | 0 | 0 |
-| UC-P11 | Get AI Trip Recommendations — Gợi ý chuyến bằng AI (Gemini) | Hoàng | 3 | 0 | 0 | 0 | 1 | 2 | 0 |
-| UC-P12 | Ask AI Customer Support — Hỏi đáp hỗ trợ khách hàng bằng AI | Hoàng | 4 | 2 | 0 | 0 | 0 | 2 | 0 |
-| UC-S01 | View Upcoming Departures — Chuyến sắp khởi hành và số vé | Phương | 3 | 3 | 0 | 0 | 0 | 0 | 0 |
-| UC-S02 | Look Up Booking — Staff tra cứu Booking/vé | Đức Hiếu | 4 | 4 | 0 | 0 | 0 | 0 | 0 |
-| UC-S03 | Check In Passenger — Staff check-in từng vé | Đức Hiếu | 5 | 4 | 0 | 1 | 0 | 0 | 0 |
-| UC-C01 | Validate Ticket for Check-in — Kiểm tra điều kiện check-in (S03 include) | Đức Hiếu | 3 | 3 | 0 | 0 | 0 | 0 | 0 |
-| UC-S04 | Update Trip Status — Khởi hành, hoàn thành, hủy chuyến | Trung Hiếu | 3 | 3 | 0 | 0 | 0 | 0 | 0 |
-| UC-A01 | Manage Vehicles and Seat Layout — Quản lý xe và sơ đồ ghế | Phương | 3 | 3 | 0 | 0 | 0 | 0 | 0 |
-| UC-A02 | Manage Routes and Stops — Quản lý tuyến và điểm dừng | Phương | 4 | 4 | 0 | 0 | 0 | 0 | 0 |
-| UC-A03 | Manage Schedules and Trip Instances — Lịch chạy và sinh chuyến | Phương | 3 | 3 | 0 | 0 | 0 | 0 | 0 |
-| UC-A04 | Review Bookings and Operations Overview — Tổng quan Booking (chỉ đọc) | Trung Hiếu | 3 | 3 | 0 | 0 | 0 | 0 | 0 |
-| **Tổng** | 21 mục | | **72** | **61** | **3** | **3** | **1** | **4** | **0** |
+| Mục | Tên | Owner | Tổng ca | Passed | Failed | Blocked |
+|---|---|---|---|---|---|---|
+| UC-P01 | Register Account — Đăng ký tài khoản Passenger | Trung Hiếu | 3 | 3 | 0 | 0 |
+| UC-P02 | Log In — Đăng nhập, khôi phục và hết hạn phiên | Trung Hiếu | 4 | 4 | 0 | 0 |
+| UC-P03 | Log Out — Đăng xuất, vô hiệu phiên và CSRF | Trung Hiếu | 3 | 3 | 0 | 0 |
+| UC-P04 | Search Trips — Tìm chuyến theo Stop lên/xuống và ngày | Phương | 4 | 4 | 0 | 0 |
+| UC-P05 | View Trip Details — Xem chi tiết chuyến, giá chặng, điều kiện đặt | Phương | 4 | 4 | 0 | 0 |
+| UC-P06 | View Electronic Ticket and Booking History — Lịch sử Booking và vé điện tử | Huy | 3 | 3 | 0 | 0 |
+| UC-P07 | View Seat Availability — Tình trạng ghế theo Segment | Huy | 3 | 3 | 0 | 0 |
+| UC-P08 | Create Temporary Booking — Giữ chỗ 10 phút, tạo Booking Pending | Huy | 4 | 4 | 0 | 0 |
+| UC-P09 | Make Test Payment — Thanh toán VNPay Sandbox, IPN, phát vé | Huy | 3 | 3 | 0 | 0 |
+| UC-P10 | Cancel Booking — Hủy Booking và yêu cầu hoàn tiền | Huy | 3 | 3 | 0 | 0 |
+| UC-P11 | Get AI Trip Recommendations — Gợi ý chuyến bằng AI (Gemini) | Hoàng | 3 | 1 | 0 | 2 |
+| UC-P12 | Ask AI Customer Support — Hỏi đáp hỗ trợ khách hàng bằng AI | Hoàng | 4 | 2 | 0 | 2 |
+| UC-S01 | View Upcoming Departures — Chuyến sắp khởi hành và số vé | Phương | 3 | 3 | 0 | 0 |
+| UC-S02 | Look Up Booking — Staff tra cứu Booking/vé | Đức Hiếu | 4 | 4 | 0 | 0 |
+| UC-S03 | Check In Passenger — Staff check-in từng vé | Đức Hiếu | 5 | 5 | 0 | 0 |
+| UC-C01 | Validate Ticket for Check-in — Kiểm tra điều kiện check-in (S03 include) | Đức Hiếu | 3 | 3 | 0 | 0 |
+| UC-S04 | Update Trip Status — Khởi hành, hoàn thành, hủy chuyến | Trung Hiếu | 3 | 3 | 0 | 0 |
+| UC-A01 | Manage Vehicles and Seat Layout — Quản lý xe và sơ đồ ghế | Phương | 3 | 3 | 0 | 0 |
+| UC-A02 | Manage Routes and Stops — Quản lý tuyến và điểm dừng | Phương | 4 | 4 | 0 | 0 |
+| UC-A03 | Manage Schedules and Trip Instances — Lịch chạy và sinh chuyến | Phương | 3 | 3 | 0 | 0 |
+| UC-A04 | Review Bookings and Operations Overview — Tổng quan Booking (chỉ đọc) | Trung Hiếu | 3 | 3 | 0 | 0 |
+| **Tổng** | 21 mục | | **72** | **68** | **0** | **4** |
 
 ### Ca cần duyệt
 
-| ID | Status | Phần chưa kiểm runtime | Lý do | Người xử lý tiếp |
+| ID | Status | Phần chưa xác minh | Lý do | Người xử lý tiếp |
 |---|---|---|---|---|
-| TC5-P11-01 | Blocked | Toàn bộ ca: câu hỏi hợp lệ nhận đúng 5 chuyến thật từ provider | Môi trường QA không có `GEMINI_API_KEY`; không gửi key qua chat hay repo | Hoàng chạy trên máy có key, gửi request/response đã che key |
-| TC5-P11-02 | Blocked | Toàn bộ ca: câu mơ hồ, yêu cầu đặt giúp, không có chuyến khớp | Như TC5-P11-01 | Hoàng |
-| TC5-P12-01 | Blocked | Câu hỏi FAQ tự do cần provider phân loại | Như TC5-P11-01 | Hoàng |
-| TC5-P12-03 | Blocked | Lỗi FAQ và câu hỏi ngoài FAQ với provider thật | Như TC5-P11-01 | Hoàng |
-| TC5-P11-03 | Pass (một phần) | Timeout > 10 giây và payload thật gửi Gemini | Cần provider thật | Hoàng |
-| TC5-P04-04 | Pass (test tự động) | Đúng mốc cutoff trước 1 giây / đúng giây | Cần đồng hồ điều khiển được; có test đồng hồ cố định trong CI | Trung Hiếu duyệt dùng test tự động làm minh chứng |
-| TC5-P10-02 | Pass (test tự động) | Đúng mốc 12:00:00 / 11:59:59 | Cần đồng hồ điều khiển được; có unit test `CancellationPolicyTests` | Trung Hiếu duyệt dùng test tự động làm minh chứng |
-| TC5-S03-02 | Pass (test tự động) | Booking Pending có vé; Trip Cancelled còn vé Valid | Luồng thật không tạo được: P09 chỉ phát vé khi Booking Confirmed, S04 hủy vé trước khi hủy Trip. Có unit test | Trung Hiếu duyệt dùng test tự động hoặc sửa Expected |
-| TC5-P02-04 | Pass (API) | Giao diện xóa dữ liệu bảo vệ khi phiên hết hạn | Phải chờ 30 phút thật trên trình duyệt; API đã kiểm đủ mốc | Trung Hiếu duyệt hoặc giao Hoàng kiểm tay |
-| TC5-P07-03 | Pass (API) | Đo tay trên giao diện mốc t0+9:59 / t0+10:00 | Cần canh giờ thật; API và DB đã kiểm trước và sau hạn | Trung Hiếu duyệt hoặc giao Huy kiểm tay |
-| TC5-P09-01 | Pass (API) | Thanh toán qua merchant VNPay Sandbox thật (redirect, IPN thật) | Stack QA dùng TMN/secret thử, IPN giả lập bằng chữ ký HMAC; không dùng tài khoản merchant thật | Huy gửi minh chứng lần chạy Sandbox ở PR #77 |
+| TC5-P11-01 | Blocked | Toàn bộ Expected: gợi ý đúng 5 chuyến thật từ provider | Môi trường QA không có `GEMINI_API_KEY`; không gửi key qua chat hay repo | Hoàng chạy trên máy có key theo runbook, gửi minh chứng đã che key |
+| TC5-P11-02 | Blocked | Toàn bộ Expected: câu mơ hồ, yêu cầu đặt giúp, không có chuyến khớp | Như TC5-P11-01 | Hoàng |
+| TC5-P12-01 | Blocked | Toàn bộ Expected: trả lời FAQ đã duyệt cho câu hỏi tự do | Như TC5-P11-01 | Hoàng |
+| TC5-P12-03 | Blocked | Toàn bộ Expected: câu ngoài FAQ, không bịa chính sách | Như TC5-P11-01 | Hoàng |
+| TC5-P09-01 | Pass | IPN do VNPay Sandbox gửi thật (stack QA tự ký IPN bằng secret thử) | Không có merchant VNPay Sandbox của nhóm trên máy QA; luồng hệ thống từ attempt đến phát vé đã chạy thật | Huy gửi minh chứng lần chạy Sandbox ở PR #77 |
 
 ### Lỗi (Bug report)
 
@@ -102,20 +102,21 @@ Suite `TS_PA5_P04_P07_S03`, bắt đầu 21/12/2026 14:18:40 (giờ VN), 2 phút
 
 | Kịch bản | Ca TC5 | Bước | Kiểm tra | Kết quả lượt cuối |
 |---|---|---|---|---|
-| KAT-P04-01 | TC5-P04-01 (PA4 TC-P04-01/02) | Tìm Demo Stop A → C ngày D | 2 chuyến 09:00 và 22:30, mỗi chuyến 250.000đ | Passed (12,6 s) |
-| KAT-P04-02 | TC5-P04-03 (PA4 TC-P04-05) | Chọn điểm đón = điểm trả, bấm Tìm chuyến | Form báo "Điểm đón và điểm trả phải khác nhau.", không sang trang kết quả | Passed (9,6 s) |
-| KAT-P04-03 | TC5-P04-03 (PA4 TC-P04-05) | Tìm C → A | "Đoạn đường chưa hợp lệ", nút Sửa tiêu chí, không hiện số chuyến | Passed (9,4 s) |
-| KAT-P07-01 | TC5-P07-01 (PA4 TC-P07-01) | Chuyến ngày A → B, mở tình trạng ghế | 6 ghế; A1, B2, C1, C2 trống; A2, B1 không khả dụng; "4 ghế còn trống" | Passed (12,6 s) |
-| KAT-P07-02 | TC5-P07-01 (PA4 TC-P07-02) | Chuyến ngày B → C (lên 11:00), mở tình trạng ghế | A2 trống (A–B không giao B–C), B1 không khả dụng (A–C) | Passed (11,9 s) |
-| KAT-S03-01 | TC5-S03-01, TC5-C01-01 | Staff đăng nhập, chọn chuyến T504, nhập mã vé hợp lệ, xác nhận | Thẻ xem lại đúng hành khách, ghế, Điểm lên; "Đã check-in" | Passed (26,7 s) |
-| KAT-S03-02 | TC5-S03-02, TC5-C01-02 | Nhập mã vé đã check-in (viết thường) | "Vé đã được check-in", có giờ check-in, không có nút xác nhận | Passed (25,7 s) |
-| KAT-S03-03 | TC5-S03-02, TC5-C01-02 | Nhập mã vé đã hủy, rồi mã không tồn tại | "Vé đã bị hủy"; "Không tìm thấy vé"; không có nút xác nhận | Passed (26,7 s) |
+| KAT-P04-01 | TC5-P04-01 (PA4 TC-P04-01/02) | 1. Mở trang chủ 2. Chọn Điểm xuất phát "Demo Stop A", Điểm trả "Demo Stop C" 3. Đặt ngày D 4. Bấm "Tìm chuyến" | "2 chuyến phù hợp"; chuyến 09:00 và 22:30, mỗi chuyến 250.000đ | Passed (12,6 s) |
+| KAT-P04-02 | TC5-P04-03 (PA4 TC-P04-05) | 1. Mở trang chủ 2. Chọn Điểm xuất phát và Điểm trả cùng là "Demo Stop A" 3. Bấm "Tìm chuyến" | Form báo "Điểm đón và điểm trả phải khác nhau.", không sang trang kết quả | Passed (9,6 s) |
+| KAT-P04-03 | TC5-P04-03 (PA4 TC-P04-05) | 1. Mở trang chủ 2. Chọn "Demo Stop C" → "Demo Stop A", ngày D 3. Bấm "Tìm chuyến" | "Đoạn đường chưa hợp lệ", nút "Sửa tiêu chí tìm kiếm", không hiện số chuyến | Passed (9,4 s) |
+| KAT-P07-01 | TC5-P07-01 (PA4 TC-P07-01) | 1. Tìm Demo Stop A → Demo Stop B ngày D 2. Bấm "Xem chi tiết" chuyến 09:00 3. Bấm "Xem tình trạng ghế" | 6 ghế; A1, B2, C1, C2 còn trống; A2, B1 không khả dụng; "4 ghế còn trống" | Passed (12,6 s) |
+| KAT-P07-02 | TC5-P07-01 (PA4 TC-P07-02) | 1. Tìm Demo Stop B → Demo Stop C ngày D 2. Mở chi tiết chuyến lên 11:00 3. Bấm "Xem tình trạng ghế" | A2 còn trống (hold A–B không giao B–C), B1 không khả dụng (hold A–C) | Passed (11,9 s) |
+| KAT-S03-01 | TC5-S03-01, TC5-C01-01 | 1. Staff đăng nhập 2. Mở Soát vé → Check-in, lọc ngày D, "Chọn chuyến" T504 3. Nhập mã vé hợp lệ, bấm "Kiểm tra vé" 4. Bấm "Xác nhận check-in" | Thẻ xem lại đúng hành khách, ghế, Điểm lên; sau xác nhận hiện "Đã check-in" | Passed (26,7 s) |
+| KAT-S03-02 | TC5-S03-02, TC5-C01-02 | 1. Staff chọn chuyến T504 2. Nhập mã vé đã check-in viết thường 3. Bấm "Kiểm tra vé" | "Vé đã được check-in", có giờ check-in, không có nút xác nhận | Passed (25,7 s) |
+| KAT-S03-03 | TC5-S03-02, TC5-C01-02 | 1. Staff chọn chuyến T504 2. Nhập mã vé đã hủy, bấm "Kiểm tra vé" 3. Nhập mã không tồn tại, bấm "Kiểm tra vé" | "Vé đã bị hủy"; "Không tìm thấy vé"; không có nút xác nhận | Passed (26,7 s) |
 
 <!-- PA5-FINAL-SUMMARY:END -->
 
 ## 3. Chạy lại (retest) kèm minh chứng
 
-Lượt 5 chạy lại toàn bộ trên `f12d9af`. Các ca từng mở ở bảng 70 ca của #68 đã được xử lý như sau:
+Lượt 5 chạy lại toàn bộ trên `f12d9af`; lượt đóng ca cùng ngày (stack `team11-qa-close`, cùng mã ứng dụng) chạy runtime
+các phần trước đó chỉ có test tự động hoặc chưa kiểm giao diện. Các ca từng mở ở bảng 70 ca của #68 đã được xử lý như sau:
 
 | Ca | Trạng thái ở #68 (19/12) | Lượt 5 (21/12, `f12d9af`) | Minh chứng |
 |---|---|---|---|
@@ -123,12 +124,12 @@ Lượt 5 chạy lại toàn bộ trên `f12d9af`. Các ca từng mở ở bản
 | TC5-A03-02 | Pass (một phần): thiếu xe trùng khung giờ | **Pass**: 409 `VEHICLE_TIME_CONFLICT`, không tạo một phần | [`a03/`](evidence/pa5-final/a03/) |
 | TC5-A03-03 | Pass (một phần): thiếu đổi xe/Route/giá, Confirmed, song song | **Pass**: Confirmed chặn mọi thay đổi; Trip trống đổi được; song song đúng một bên thắng | [`a03/`](evidence/pa5-final/a03/) |
 | TC5-S01-01 | Pass (một phần): thiếu nguồn vé không đọc được | **Pass**: 503 `TRIP_DATA_UNAVAILABLE`, không trả 0; UI số vé khớp DB, chuyển đúng Trip sang S03 | [`s01-unavailable/`](evidence/pa5-final/s01-unavailable/), [`s01-01-db-check.txt`](evidence/pa5-final/ui/s01-01-db-check.txt) |
-| TC5-P10-02 | Pass (một phần): thiếu đúng mốc 12:00:00 | **Pass (test tự động)**: runtime 12:02/11:58 đạt; mốc đúng giây có unit test | [`round2/`](evidence/pa5-final/round2/) |
-| TC5-S03-02 | Pass (một phần): 2 nhánh không tạo được | **Pass (test tự động)**: phần runtime và Katalon đạt; 2 nhánh có unit test | [`s02s03/`](evidence/pa5-final/s02s03/), [`katalon/`](evidence/pa5-final/katalon/) |
-| TC5-P11-03 | Pass (một phần) | Không đổi: cần provider thật | [`round2/`](evidence/pa5-final/round2/) |
+| TC5-P10-02 | Pass (một phần): thiếu đúng mốc 12:00:00 | **Pass**: còn 12:00:00.500 → được hủy, hoàn 58.500; còn 11:59:59.500 → 409 `CANCELLATION_NOT_ALLOWED`, Booking vẫn Confirmed | [`closeout/`](evidence/pa5-final/closeout/) |
+| TC5-S03-02 | Pass (một phần): 2 nhánh không tạo được | **Pass**: Booking Pending → 409 `BOOKING_NOT_CONFIRMED`; Trip Cancelled, vé Valid → 409 `TRIP_NOT_ACTIVE`; vé không đổi, 0 audit | [`closeout/`](evidence/pa5-final/closeout/), [`s02s03/`](evidence/pa5-final/s02s03/), [`katalon/`](evidence/pa5-final/katalon/) |
+| TC5-P11-03 | Pass (một phần) | **Pass**: provider giả trả lời sau 15 giây → 503 `AI_TIMEOUT` sau 10,0 giây; payload gửi provider không có PII; câu có PII → 422, không gọi provider | [`closeout/`](evidence/pa5-final/closeout/), [`round2/`](evidence/pa5-final/round2/) |
 | TC5-P11-01/02, TC5-P12-01/03 | Blocked | Không đổi: thiếu `GEMINI_API_KEY`. Hoàng chạy và gửi minh chứng đã che key | — |
-| 23 ca Pass (API) | Pass (API) | 16 ca thành **Pass** sau khi kiểm UI trên bản nộp: P01-01, P02-01, P03-01, P04-01/02/03, P05-01/02, P06-01, P07-01, P08-01, P10-01, S04-01, A01-01, A02-01, A03-01 (P04-03 qua Katalon). P05-03, P05-04, P12-04 là ca mức API, đạt đủ Expected nên thành **Pass**. P04-04 thành **Pass (test tự động)** vì mốc cutoff đúng giây chỉ có test trong CI. P02-04, P07-03, P09-01 giữ **Pass (API)** | [`ui/`](evidence/pa5-final/ui/), [`regression/`](evidence/pa5-final/regression/) |
-| TC5-P09-01 | Pass (API) | Không đổi: chưa có minh chứng VNPay Sandbox đủ luồng. Đã đề nghị Huy gửi minh chứng lần chạy ở PR #77; có minh chứng thì cập nhật thành Pass | [`round2/`](evidence/pa5-final/round2/) |
+| 23 ca Pass (API) | Pass (API) | 16 ca thành **Pass** sau khi kiểm UI trên bản nộp: P01-01, P02-01, P03-01, P04-01/02/03, P05-01/02, P06-01, P07-01, P08-01, P10-01, S04-01, A01-01, A02-01, A03-01 (P04-03 qua Katalon). P05-03, P05-04, P12-04 là ca mức API, đạt đủ Expected nên thành **Pass**. Lượt đóng ca: P04-04 **Pass** (giờ đóng bán −999 ms còn Trip, +20 ms không còn); P02-04 **Pass** (UI rảnh 29:55 vẫn dùng được, 30:01 báo hết phiên); P07-03 **Pass** (UI giữ ghế thật, t0+9:59 còn khóa, t0+10:00 trống) | [`ui/`](evidence/pa5-final/ui/), [`regression/`](evidence/pa5-final/regression/), [`closeout/`](evidence/pa5-final/closeout/) |
+| TC5-P09-01 | Pass (API) | **Pass**, phạm vi ghi ở cột Actual và mục "Ca cần duyệt": luồng hệ thống attempt → IPN → phát vé chạy thật, IPN do stack QA ký bằng secret thử. Chưa có lần chạy với merchant VNPay Sandbox thật; Huy gửi minh chứng ở PR #77 | [`round2/`](evidence/pa5-final/round2/) |
 | C01 | 1 ca trong S03 | Tính **độc lập**, đủ 3 ca: TC5-C01-01/02/03 đều Pass | [`c01/`](evidence/pa5-final/c01/) |
 
 Lỗi PA4 B01–B03 (sửa ở PR #20): hồi quy lượt 5 Pass. Thông báo lỗi tiếng Việt được KAT-P04-03 kiểm. Màn ghế xử lý 409
@@ -169,12 +170,12 @@ lượt 1. Bảng từng kịch bản (tên, mã TC5, bước, kết quả) ở 
 | Yêu cầu | Kết quả |
 |---|---|
 | Mỗi UC đã hiện thực ≥ 3 ca, có mã, điều kiện/dữ liệu, bước, Expected | 21 mục, 72 ca; mục 2 của `pa5-test-cases.md`, sheet Test cases |
-| Chạy toàn bộ, đủ Actual/Status/Tester/Tested Date | 68 ca chạy trên `f12d9af` ngày 21/12/2026; 4 ca Blocked ghi lý do, không có Tester/Date |
+| Chạy toàn bộ, đủ Actual/Status/Tester/Tested Date | 72/72 dòng đủ 4 cột. 68 Pass; 4 ca Blocked ghi lần thử (503 khi không có key) và lý do ở Actual |
 | Mỗi ca Failed dẫn tới mã lỗi | 0 ca Failed. 4 lỗi Low (B5-01…B5-04) gắn vào ca Pass đã phát hiện ra chúng |
 | Trang tổng kết, đối chiếu số liệu | Mục 2. Cùng nguồn `pa5_final_data.py`; script kiểm 72 ID khớp giữa thiết kế, kết quả và tên ca, và mọi link minh chứng tồn tại |
 | Ca bị chặn hoặc chạy một phần để duyệt | Mục 2 "Ca cần duyệt", `pa5-test-cases.md` mục 5, sheet Approval |
 | Katalon chạy lại trên bản chốt, có hướng dẫn và report xuất | Mục 4 |
-| TC5-P09-01 VNPay Sandbox | Chưa có minh chứng đủ luồng; giữ Pass (API), chờ Huy |
+| TC5-P09-01 VNPay Sandbox | Pass với IPN tự ký; phạm vi ghi ở Actual và "Ca cần duyệt"; chờ minh chứng Sandbox của Huy |
 | C01 | Tính độc lập, 3 ca |
 | Cùng mã ca, mã lỗi | `TC5-<UC>-<số>`, `KAT-…`, `B5-…` dùng chung ở md, xlsx, README Katalon |
 | Link minh chứng mở được | Link tương đối trong repo; `build_pa5_docs.py` dừng nếu thiếu file |
@@ -182,11 +183,12 @@ lượt 1. Bảng từng kịch bản (tên, mã TC5, bước, kết quả) ở 
 
 ## 6. Rủi ro và việc còn lại
 
-1. **4 ca Blocked (P11-01/02, P12-01/03) và P11-03 một phần:** cần provider Gemini thật. Hoàng chạy trên máy có key
+1. **4 ca Blocked (P11-01/02, P12-01/03):** cần provider Gemini thật. Hoàng chạy trên máy có key
    theo [`p11-p12-gemini-runbook.md`](evidence/pa5-final/p11-p12-gemini-runbook.md) và trả minh chứng đã che key. Nếu
    nộp trước khi có, giữ Blocked.
-2. **TC5-P09-01:** chờ minh chứng VNPay Sandbox của Huy. Chưa có thì giữ Pass (API).
-3. **Pass (test tự động) và Pass (API):** 6 ca chờ Trung Hiếu duyệt theo bảng "Ca cần duyệt".
+2. **TC5-P09-01:** chờ minh chứng VNPay Sandbox của Huy. Nếu Trung Hiếu không chấp nhận IPN tự ký, đổi thành Blocked.
+3. **Định dạng nộp:** PA5 yêu cầu thư mục `PA5-Group[ID]` nén thành `PA5-Group[ID].zip`. Bản ZIP của nhánh này là gói
+   kiểm thử để Trung Hiếu ghép vào bài nộp chung, không phải file nộp cuối.
 4. **Bốn lỗi Low B5-01…B5-04:** chưa mở ticket Jira vì không có ca Fail. Owner A02 (Phương) và A04 (Trung Hiếu) quyết
    có sửa trước khi nộp không. Nếu sửa thì chạy lại TC5-A02-01/02, TC5-A04-01.
 5. Nếu `main` đổi mã ứng dụng sau `f12d9af` trước khi nộp, cần chạy lại runner và Katalon trên commit mới.
