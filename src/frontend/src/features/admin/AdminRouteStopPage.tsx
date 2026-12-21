@@ -13,16 +13,24 @@ export function AdminRouteStopPage() {
   const [stopForm, setStopForm] = useState<StopInput>(emptyStop)
   const [routeForm, setRouteForm] = useState<RouteInput>(emptyRoute)
   const [message, setMessage] = useState('')
+  const [kpiState, setKpiState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [busy, setBusy] = useState(false)
 
   async function reload() {
-    const [nextStops, nextRoutes] = await Promise.all([adminApi.stops(), adminApi.routes()])
+    const [nextStops, nextRoutes] = await Promise.all([adminApi.stops(), adminApi.routes()]).catch(error => {
+      setKpiState('error')
+      throw error
+    })
+    setKpiState('ready')
     setStops(nextStops); setRoutes(nextRoutes)
   }
   useEffect(() => {
     void Promise.all([adminApi.stops(), adminApi.routes()])
-      .then(([nextStops, nextRoutes]) => { setStops(nextStops); setRoutes(nextRoutes) })
-      .catch(error => setMessage((error as Error).message))
+      .then(([nextStops, nextRoutes]) => { setStops(nextStops); setRoutes(nextRoutes); setKpiState('ready') })
+      .catch(error => {
+        setKpiState('error')
+        setMessage((error as Error).message)
+      })
   }, [])
 
   async function run(action: () => Promise<unknown>, success: string) {
@@ -52,6 +60,7 @@ export function AdminRouteStopPage() {
   const activeStopCount = stops.filter(stop => stop.active).length
   const activeRouteCount = routes.filter(route => route.active).length
 
+  const kpiPlaceholder = kpiState === 'loading' ? 'Đang tải…' : 'Chưa có dữ liệu'
   return (
     <section className="admin-shell" aria-label="Route and Stop management">
       <header className="adm-header">
@@ -66,19 +75,19 @@ export function AdminRouteStopPage() {
       <div className="adm-kpi-grid" aria-label="Thống kê tuyến và điểm dừng">
         <div className="adm-kpi-card is-info">
           <span className="adm-kpi-label">Tổng điểm dừng</span>
-          <strong className="adm-kpi-value">{stops.length}</strong>
+          <strong className="adm-kpi-value">{kpiState === 'ready' ? stops.length : kpiPlaceholder}</strong>
         </div>
         <div className="adm-kpi-card is-success">
           <span className="adm-kpi-label">Điểm dừng hoạt động</span>
-          <strong className="adm-kpi-value">{activeStopCount}</strong>
+          <strong className="adm-kpi-value">{kpiState === 'ready' ? activeStopCount : kpiPlaceholder}</strong>
         </div>
         <div className="adm-kpi-card is-accent">
           <span className="adm-kpi-label">Tổng số tuyến</span>
-          <strong className="adm-kpi-value">{routes.length}</strong>
+          <strong className="adm-kpi-value">{kpiState === 'ready' ? routes.length : kpiPlaceholder}</strong>
         </div>
         <div className="adm-kpi-card is-success">
           <span className="adm-kpi-label">Tuyến đang khai thác</span>
-          <strong className="adm-kpi-value">{activeRouteCount}</strong>
+          <strong className="adm-kpi-value">{kpiState === 'ready' ? activeRouteCount : kpiPlaceholder}</strong>
         </div>
       </div>
 

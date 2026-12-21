@@ -123,6 +123,7 @@ export function AdminScheduleTripPage({ onOpenRoutes }: { onOpenRoutes?: () => v
   const [preview, setPreview] = useState<{ input: GenerationInput; result: Preview } | null>(null)
   const previewRevision = useRef(0)
   const [message, setMessage] = useState('')
+  const [kpiState, setKpiState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [busy, setBusy] = useState(false)
   const [showRouteStop, setShowRouteStop] = useState(false)
   const [editDepartureTime, setEditDepartureTime] = useState('08:00')
@@ -135,7 +136,11 @@ export function AdminScheduleTripPage({ onOpenRoutes }: { onOpenRoutes?: () => v
     const [nextRoutes, nextVehicles, nextSchedules, nextTrips] = await Promise.all([
       apiRequest<Route[]>('/admin/routes'), apiRequest<Vehicle[]>('/admin/vehicles'),
       apiRequest<Schedule[]>('/admin/schedules'), apiRequest<Trip[]>('/admin/trips'),
-    ])
+    ]).catch(error => {
+      setKpiState('error')
+      throw error
+    })
+    setKpiState('ready')
     setRoutes(nextRoutes); setVehicles(nextVehicles); setSchedules(nextSchedules); setTrips(nextTrips)
     setGeneration(current => {
       if (!current.scheduleId) return current
@@ -152,8 +157,11 @@ export function AdminScheduleTripPage({ onOpenRoutes }: { onOpenRoutes?: () => v
     void Promise.all([apiRequest<Route[]>('/admin/routes'), apiRequest<Vehicle[]>('/admin/vehicles'),
       apiRequest<Schedule[]>('/admin/schedules'), apiRequest<Trip[]>('/admin/trips')])
       .then(([nextRoutes, nextVehicles, nextSchedules, nextTrips]) => {
-        setRoutes(nextRoutes); setVehicles(nextVehicles); setSchedules(nextSchedules); setTrips(nextTrips)
-      }).catch(error => setMessage((error as Error).message))
+        setRoutes(nextRoutes); setVehicles(nextVehicles); setSchedules(nextSchedules); setTrips(nextTrips); setKpiState('ready')
+      }).catch(error => {
+        setKpiState('error')
+        setMessage((error as Error).message)
+      })
   }, [])
 
   async function run(action: () => Promise<unknown>, success: string) {
@@ -242,6 +250,7 @@ export function AdminScheduleTripPage({ onOpenRoutes }: { onOpenRoutes?: () => v
     && JSON.stringify(generation) === JSON.stringify(preview.input)
 
   const activeRouteCount = routes.filter(route => route.active).length
+  const kpiPlaceholder = kpiState === 'loading' ? 'Đang tải…' : 'Chưa có dữ liệu'
   const activeVehicleCount = vehicles.filter(vehicle => vehicle.isActive).length
   const activeScheduleCount = schedules.filter(schedule => !schedule.retired).length
 
@@ -288,19 +297,19 @@ export function AdminScheduleTripPage({ onOpenRoutes }: { onOpenRoutes?: () => v
       <div className="adm-kpi-grid" aria-label="Tóm tắt vận hành">
         <div className="adm-kpi-card is-success">
           <span className="adm-kpi-label">Tuyến đang hoạt động</span>
-          <strong className="adm-kpi-value">{activeRouteCount}</strong>
+          <strong className="adm-kpi-value">{kpiState === 'ready' ? activeRouteCount : kpiPlaceholder}</strong>
         </div>
         <div className="adm-kpi-card is-info">
           <span className="adm-kpi-label">Xe sẵn sàng</span>
-          <strong className="adm-kpi-value">{activeVehicleCount}</strong>
+          <strong className="adm-kpi-value">{kpiState === 'ready' ? activeVehicleCount : kpiPlaceholder}</strong>
         </div>
         <div className="adm-kpi-card is-accent">
           <span className="adm-kpi-label">Lịch đang chạy</span>
-          <strong className="adm-kpi-value">{activeScheduleCount}</strong>
+          <strong className="adm-kpi-value">{kpiState === 'ready' ? activeScheduleCount : kpiPlaceholder}</strong>
         </div>
         <div className="adm-kpi-card is-info">
           <span className="adm-kpi-label">Tổng số chuyến</span>
-          <strong className="adm-kpi-value">{trips.length}</strong>
+          <strong className="adm-kpi-value">{kpiState === 'ready' ? trips.length : kpiPlaceholder}</strong>
         </div>
       </div>
 
