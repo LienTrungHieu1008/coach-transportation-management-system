@@ -289,12 +289,16 @@ it('clears ticket and ignores pending eligibility after choosing another trip', 
   renderPage()
   fireEvent.click(screen.getByRole('tab', { name: /Soát vé & check-in/ }))
   const panel = checkInPanel()
-  const [a, b] = await panel.findAllByRole('button', { name: 'Chọn chuyến' })
-  fireEvent.click(a)
+  // Selecting collapses the list to one Trip, so switching Trips goes through "Bỏ chọn chuyến".
+  const pick = async (index: number) => {
+    if (panel.queryByRole('button', { name: 'Bỏ chọn chuyến' })) fireEvent.click(panel.getByRole('button', { name: 'Bỏ chọn chuyến' }))
+    fireEvent.click((await panel.findAllByRole('button', { name: 'Chọn chuyến' }))[index])
+  }
+  await pick(0)
   fireEvent.change(panel.getByLabelText('Nhập mã vé'), { target: { value: 'TK-AAA1' } })
   fireEvent.click(panel.getByRole('button', { name: 'Kiểm tra vé' }))
   await waitFor(() => expect(calls(/check-in-eligibility/)).toHaveLength(1))
-  fireEvent.click(b)
+  await pick(1)
   expect(panel.getByLabelText<HTMLInputElement>('Nhập mã vé').value).toBe('')
   await act(async () => release(json(eligibility())))
   expect(panel.queryByRole('button', { name: 'Xác nhận check-in' })).toBeNull()
@@ -304,7 +308,7 @@ it('clears ticket and ignores pending eligibility after choosing another trip', 
   fireEvent.click(panel.getByRole('button', { name: 'Kiểm tra vé' }))
   await panel.findByRole('button', { name: 'Xác nhận check-in' })
   expect(calls(/check-in-eligibility/).at(-1)?.[0]).toContain(otherTripId)
-  fireEvent.click(a)
+  await pick(0)
   expect(panel.queryByRole('button', { name: 'Xác nhận check-in' })).toBeNull()
   expect(panel.getByLabelText<HTMLInputElement>('Nhập mã vé').value).toBe('')
 })

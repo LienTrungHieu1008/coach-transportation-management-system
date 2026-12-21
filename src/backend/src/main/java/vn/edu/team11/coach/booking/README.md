@@ -576,20 +576,6 @@ Kết quả trên là checkpoint trước khi tách PR; xem mô tả PR để bi
 
 ## CTMS-19 — P06: lịch sử Booking và vé điện tử (08/12/2026)
 
-Checkpoint mới này bổ sung P06 sau checkpoint CTMS-18/20 ở trên. Phạm vi là
-**backend, port và demo HTTP**, chưa gồm giao diện `my-bookings`. P06 không tạo vé,
-không cleanup, không gọi VNPay và không thay trạng thái khi đọc.
-
-### Người nhận bắt đầu từ đâu
-
-1. Đọc hai API dưới đây và schema `BookingHistory*` trong
-   [OpenAPI](../../../../../../../../../../docs/contracts/openapi.yaml).
-2. Dựng demo theo mục P09/P10 phía trên: DB tmpfs riêng, seed Account → Trip → Booking;
-   schema V1–V4 → P08 → P09 → P09 contract upgrade. P06 không thêm DDL/migration.
-3. Dùng phiên Passenger thử nghiệm, tạo Booking và thanh toán qua provider HTTP giả lập.
-4. Gọi danh sách → chi tiết → thử Passenger khác → thử lịch sử rỗng/lỗi đọc.
-5. Hoàng dùng JSON cho slot `my-bookings`; Đức Hiếu rà vé và ba ca P06.
-
 Code chính: [controller](api/BookingHistoryController.java),
 [application](application/BookingHistoryService.java),
 [truy vấn Booking](infrastructure/BookingRepository.java),
@@ -619,49 +605,14 @@ Reconciliation riêng. Giờ lên/xuống là snapshot, xuất ISO-8601 với of
 `seats[]` gồm `physicalSeatId`, `label`, `travellerName`, `fareAmountVnd`, `ticket`.
 `ticket` là null nếu chưa phát; nếu đã phát gồm `ticketCode`, `status`, `issuedAt`,
 `checkedInAt`. Vé CheckedIn đã dùng; vé Cancelled vẫn giữ mã và lịch sử. Không trả
-Staff ID, thông tin gateway hoặc liên hệ tài khoản qua P06.
+Staff ID hoặc thông tin gateway. Chỉ chi tiết của chủ đơn có `contactPhone` lưu khi đặt chỗ.
+Đơn cũ có thể trả null. Danh sách và port AI không trả số điện thoại.
 
 Payment summary dùng chung P09: tiền đã xác minh → Succeeded; chưa rõ → Unknown;
 còn lượt chưa kết thúc → Pending; sau đó trạng thái terminal đã lưu; chưa thử → null.
 Không suy Succeeded thành vé hợp lệ. `refundStatuses`/`reconciliationStatuses` là các
 trạng thái thực tế riêng, không có bản ghi tương ứng thì `["NotRequired"]`. Chi tiết
 `refunds`/`reconciliation` giữ từng nghĩa vụ/trường hợp, không gộp tiền dư vào giá vé.
-
-### Cách thử HTTP
-
-Dùng cùng API/provider của demo P09 trên loopback 18089/18090, có thể đổi port bằng
-các biến môi trường Compose hiện có. Phiên dưới đây chỉ có trong test classpath,
-không phải API đăng nhập production. `P09_DEMO_KEY` lấy từ môi trường, không commit.
-
-```bash
-API=http://127.0.0.1:18089
-curl -sS -c /tmp/p06-x.cookies -X POST \
-  -H "X-Demo-Key: $P09_DEMO_KEY" \
-  "$API/__demo/session?accountId=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1"
-curl -sS -c /tmp/p06-y.cookies -X POST \
-  -H "X-Demo-Key: $P09_DEMO_KEY" \
-  "$API/__demo/session?accountId=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2"
-
-curl -i -b /tmp/p06-x.cookies "$API/api/v1/bookings?page=0&size=20"
-curl -i -b /tmp/p06-x.cookies "$API/api/v1/bookings/$BOOKING_ID"
-curl -i -b /tmp/p06-y.cookies "$API/api/v1/bookings/$BOOKING_ID"
-```
-
-Lấy `BOOKING_ID` từ create P08 hoặc `items[]`, không đặt ID mới tùy ý. Tạo/thanh toán
-Booking theo curl P09 phía trên, nhớ CSRF cho các POST. GET P06 không cần CSRF.
-Khách X thấy Booking/vé của X; Y nhận 404 giống UUID không tồn tại; Y chưa có Booking
-nhận `items: []`. Không đăng nhập nhận 401. Query `?size=1&size=2` nhận 400.
-
-Sau khi ghép nhánh CTMS-20, có thể gọi P10 khi preview cho phép rồi đọc lại P06: Booking/
-Ticket Cancelled, mã vé cũ giữ nguyên và nghĩa vụ hoàn riêng. Chọn Trip còn **ít nhất
-12 giờ** tại Stop lên để thử hủy Confirmed. Trong lượt chạy đầu Trip 501 chỉ còn dưới
-12 giờ nên P10 từ chối đúng quy tắc; đã chuyển kịch bản sang Trip 503, không nới policy.
-Dùng control Clock/provider test của P09 để gửi tiền sau expiry: Payment Succeeded,
-không có Ticket mới, có ReviewRequired/Refund Pending. P06 không tự đổi Pending sang
-Expired nếu cleanup chưa chạy.
-
-Reset chỉ DB demo tmpfs theo hướng dẫn P09, không dùng `down -v` hoặc DB phát triển.
-Các điều khiển lỗi/thời gian và adapter đọc chéo bảng chỉ nằm trong tests/demo.
 
 ### Port và dependency còn lại
 
@@ -878,152 +829,6 @@ và check-in audit. Bản đối chiếu contract bên dưới bổ sung Ticket/
   giữ nguyên bốn GET PA4. P08 replay 201 theo review PR #26 là prerequisite CTMS-17
   riêng ở checkpoint này; đã được sửa trong cập nhật CTMS-17 bên dưới.
 
-### Dựng demo API riêng
-
-Chạy từ **root repo**, cần Docker Compose và Python 3 để đọc JSON trong các lệnh dưới.
-Runner `src/backend/src/test/java/vn/edu/team11/coach/booking/demo/PaymentApiDemo.java`
-và `DemoVnpayProvider.java` chỉ thuộc test classpath, không đóng vào JAR production.
-Demo dùng phiên Passenger thử nghiệm qua X-Demo-Key, **không phải login thật**:
-Account fixture vẫn disabled và không có mật khẩu sử dụng được.
-Các adapter đọc Trip/Identity bằng JDBC trong runner là doubles của demo, không phải
-implementation production hoặc bàn giao thay owner.
-
-```bash
-export P09_DEMO_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
-export P09_DEMO_API_PORT=18089
-export P09_DEMO_PROVIDER_PORT=18090
-export API="http://127.0.0.1:$P09_DEMO_API_PORT"
-export PROVIDER="http://127.0.0.1:$P09_DEMO_PROVIDER_PORT"
-mkdir -p /tmp/ctms18-api-demo
-
-docker compose -p team11-huy-p09-demo -f compose.p09-demo.yaml up -d
-docker compose -p team11-huy-p09-demo -f compose.p09-demo.yaml logs -f api
-```
-
-Dừng theo dõi logs bằng Ctrl+C sau `Started PaymentApiDemo`. API/provider chỉ publish
-loopback; PostgreSQL dùng tmpfs, không mở port DB. `P09_DEMO_DB_PASSWORD` đổi được
-qua môi trường, mật khẩu mặc định chỉ cho DB demo biệt lập này. Hai port bên host đổi
-bằng biến trên; port nội bộ giữ cố định. Chưa có UI.
-
-Runner nạp schema proposal và **Account → Trip PA5** trong cùng transaction trên DB
-mới; Booking được tạo qua API P08 phía dưới. Fixture PA5 lấy nguyên từ main `b95dd51`
-(`fixtures/pa5_trip_demo.sql`): 29/45/16/34 ghế, tổng 124, giữ UUID của Phương.
-Restart API giữ DB và không seed lặp; Clock được khởi tạo lại theo thời gian máy.
-Để lặp ca test expiry nên reset toàn bộ demo theo cuối mục này.
-
-### Luồng curl: session → Booking → attempt → kết quả → status
-
-```bash
-curl -fsS -c /tmp/ctms18-api-demo/cookies -H "X-Demo-Key: $P09_DEMO_KEY" \
-  -X POST "$API/__demo/session?accountId=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1"
-curl -fsS -b /tmp/ctms18-api-demo/cookies -c /tmp/ctms18-api-demo/cookies \
-  "$API/api/session/csrf" > /tmp/ctms18-api-demo/csrf.json
-export CSRF="$(python3 -c 'import json; print(json.load(open("/tmp/ctms18-api-demo/csrf.json"))["token"])')"
-curl -fsS -H "X-Demo-Key: $P09_DEMO_KEY" "$API/__demo/catalog"
-
-# Xe 16 ghế; chọn hai ghế đầu theo manifest PA5, chặng đầu đến cuối.
-cat > /tmp/ctms18-api-demo/selection.json <<'JSON'
-{"tripId":"21000000-0000-4000-8000-000000000503","fromStopId":"21000000-0000-4000-8000-000000000101","toStopId":"21000000-0000-4000-8000-000000000104","seats":[{"physicalSeatId":"21000000-0000-4000-8000-000000001075","travellerName":"Demo One"},{"physicalSeatId":"21000000-0000-4000-8000-000000001076","travellerName":"Demo Two"}]}
-JSON
-curl -fsS -b /tmp/ctms18-api-demo/cookies -H "X-CSRF-TOKEN: $CSRF" \
-  -H 'Content-Type: application/json' --data-binary @/tmp/ctms18-api-demo/selection.json \
-  "$API/api/v1/bookings/preview" > /tmp/ctms18-api-demo/preview.json
-python3 - <<'PY'
-import json
-p='/tmp/ctms18-api-demo/'
-s=json.load(open(p+'selection.json'))
-s['expectedTotalAmountVnd']=json.load(open(p+'preview.json'))['totalAmountVnd']
-json.dump(s,open(p+'create.json','w'))
-PY
-curl -fsS -b /tmp/ctms18-api-demo/cookies -H "X-CSRF-TOKEN: $CSRF" \
-  -H "Idempotency-Key: $(python3 -c 'import uuid; print(uuid.uuid4())')" \
-  -H 'Content-Type: application/json' --data-binary @/tmp/ctms18-api-demo/create.json \
-  "$API/api/v1/bookings" > /tmp/ctms18-api-demo/booking.json
-export BOOKING_ID="$(python3 -c 'import json; print(json.load(open("/tmp/ctms18-api-demo/booking.json"))["bookingId"])')"
-export PAYMENT_KEY="$(python3 -c 'import uuid; print(uuid.uuid4())')"
-
-curl -fsS -b /tmp/ctms18-api-demo/cookies -H "X-CSRF-TOKEN: $CSRF" \
-  -H "Idempotency-Key: $PAYMENT_KEY" -X POST \
-  "$API/api/v1/bookings/$BOOKING_ID/payment-attempts" > /tmp/ctms18-api-demo/attempt.json
-export REFERENCE="$(python3 -c 'import json; print(json.load(open("/tmp/ctms18-api-demo/attempt.json"))["reference"])')"
-export CHECKOUT_URL="$(python3 -c 'import json; print(json.load(open("/tmp/ctms18-api-demo/attempt.json"))["checkoutUrl"])')"
-curl -fsS "$CHECKOUT_URL"
-curl -fsS -H "X-Demo-Key: $P09_DEMO_KEY" -H 'Content-Type: application/json' \
-  --data "{\"reference\":\"$REFERENCE\",\"outcome\":\"success\",\"delivery\":\"duplicate\"}" "$PROVIDER/control"
-curl -fsS -b /tmp/ctms18-api-demo/cookies "$API/api/v1/bookings/$BOOKING_ID/payment-status"
-```
-
-Expected: create Booking/attempt 201, payment replay cùng key 200; Confirmed, hai Ticket
-Valid; provider trả lần đầu RspCode 00, lần lặp 02. Retry không đổi attempt/expiry;
-sau Confirmed checkoutUrl null. GET status không có contact/key/IP.
-
-### Cách thử các lỗi, expiry và recovery
-
-Tạo **Booking mới với ghế FREE khác** hoặc reset demo giữa các ca; không tái dùng
-Booking đã Confirmed để thử thành công lần đầu. Dùng catalog/P07 để lấy ghế xe 34
-(Trip `...000504`); không gửi ghế xe 16 cho xe 34.
-
-Điều khiển provider `POST $PROVIDER/control` với X-Demo-Key, JSON có reference:
-
-| Trường | Giá trị và tác dụng |
-|---|---|
-| outcome | success / failure / cancel / unknown |
-| delivery | send / duplicate / drop; drop giữ kết quả cho QueryDr, không gửi IPN; gửi lại bằng send để mô phỏng IPN trễ |
-| query | normal / error (503) / timeout / malformed; không đổi Pending thành Failed vì không rõ kết quả |
-| badSignature | Chuỗi `"true"`: IPN chữ ký sai, RspCode 97, không cập nhật tiền/vé |
-| amount | Chuỗi đơn vị VNPay VND×100; sai tiền trả 04, không xác nhận Booking |
-| transactionNo | Chuỗi số dương, dùng để thử trùng giao dịch hoặc tiền dư |
-
-Provider ký PAY/QueryDr thật bằng secret tổng hợp trong test, backend đi qua HTTP và
-bộ xác minh thật. Các control này không tồn tại trong production.
-
-```bash
-# Bỏ IPN nhưng provider đã ghi thành công.
-curl -fsS -H "X-Demo-Key: $P09_DEMO_KEY" -H 'Content-Type: application/json' \
-  --data "{\"reference\":\"$REFERENCE\",\"outcome\":\"success\",\"delivery\":\"drop\"}" "$PROVIDER/control"
-curl -fsS -b /tmp/ctms18-api-demo/cookies -H "X-CSRF-TOKEN: $CSRF" -X POST \
-  "$API/api/v1/bookings/$BOOKING_ID/payment-reconciliation"
-curl -fsS -H "X-Demo-Key: $P09_DEMO_KEY" -X POST "$API/__demo/recover"
-curl -fsS -b /tmp/ctms18-api-demo/cookies "$API/api/v1/bookings/$BOOKING_ID/payment-status"
-
-# Ca riêng: vừa tạo Booking/attempt mới, tăng Clock đúng 600 giây trước khi gửi success.
-curl -fsS -H "X-Demo-Key: $P09_DEMO_KEY" -X POST "$API/__demo/clock?seconds=600"
-```
-
-Clock demo đứng yên giữa các lệnh; advance nhận 0..86400 giây, không chỉnh lùi.
-Tại/sau expiry: có tiền thì Succeeded ở attempt, Booking không Confirmed, không Ticket,
-có ReviewRequired và đúng một Refund Pending toàn bộ tiền chưa phục vụ. Cleanup mặc
-định tắt để chứng minh không phụ thuộc job. `/__demo/recover` chạy worker trực tiếp,
-không chờ lịch. Timeout simulator chủ động trì hoãn response để tạo lỗi mạng; tests
-concurrency nghiệp vụ vẫn dùng latch/barrier, không sleep tạo race.
-
-Đóng terminal/mất cookie không xóa Booking; dùng cùng account tạo session thử lại rồi
-lấy CSRF mới. Gửi lại create attempt bằng **PAYMENT_KEY cũ** sau mất response: cùng ID,
-không tính thêm lượt. Một Pending chặn key mới; sau ba attempts kết thúc thì không tạo
-lượt thứ tư. Không mở attempt mới khi kết quả còn unknown.
-
-### Reset và bàn giao
-
-```bash
-docker compose -p team11-huy-p09-demo -f compose.p09-demo.yaml down
-docker compose -p team11-huy-p09-demo -f compose.p09-demo.yaml up -d
-```
-
-Tmpfs mất theo container DB; dựng lại tự migrate/seed và sinh ngày Trip mới. Không dùng
-`down -v`, không đụng project/volume phát triển. File JSON/cookie/log giữ ngoài source;
-không đưa cookie hoặc secret merchant vào PR.
-
-| Người nhận | Đầu ra / phần còn cần ghép |
-|---|---|
-| Trung Hiếu | Proposal P08/P09, callback matcher và OpenAPI; cần version migration, Identity contact adapter, session thật, merchant + IPN HTTPS |
-| Phương | Consumer `BookingInputs.PaymentTrips`; cần adapter khóa Trip→Vehicle trong transaction caller, facts P09 giữ hold cũ khi Vehicle inactive, đồng bộ đổi/hủy Trip |
-| Đức Hiếu | Ticket/audit DDL, mã TK, status, vé phát qua simulator và counts đúng chữ ký #35; cần ghép adapter S01/S02/S03, không đọc Succeeded như vé hợp lệ |
-| Hoàng | Năm API P09, key/replay/status trong OpenAPI; cần nối payment slot sau khi session/ports thật sẵn sàng, không có UI mới trong task này |
-
-Chưa nghiệm thu Sandbox merchant/IPN HTTPS thật, chưa tích hợp ports production,
-chưa đóng CTMS-18. Schema proposal không tự nạp khi khởi động ứng dụng production;
-recovery mặc định tắt. Không có fake-success fallback trong JAR production.
-
 ### Kết quả kiểm chứng bản 08/12/2026
 
 - Người chạy: **Codex trên máy Huy**, ngày **08/12/2026**; đây là thực thi tự động
@@ -1180,54 +985,6 @@ chỉ là port backend, không có HTTP S04 mới.
 | Đức Hiếu | Ticket Cancelled bị loại counts; audit check-in được giữ; cần adapter/check-in thật cùng protocol khóa để nghiệm thu S03/P10/S04 |
 | Trung Hiếu | Proposal P10 và nguồn tiền/refund idempotency; cần cấp version, ghép Identity context/session, caller S04 và review contract |
 
-### Demo/curl P10
-
-Dùng lại `compose.p09-demo.yaml`, project `team11-huy-p09-demo`, API 18089/provider 18090
-và biến môi trường/lệnh session/CSRF ở phần CTMS-18. Không có UI hay fake-success bean
-production. Demo nâng P09/P10 cũ bằng `booking_p09_contract_upgrade.sql`, rồi bổ sung bảng hủy nếu thiếu; Booking Confirmed cũ chưa có
-chứng cứ liên kết phát vé vẫn không được suy nguồn tiền tự động.
-
-Fixture riêng `fixtures/booking_p10_demo.sql` thêm hai Trip test, dùng lại xe/Stop/ghế
-của Phương; **không sửa** giá hoặc UUID bốn Trip PA5 chuẩn:
-
-| Trip test | Xe | Giá Stop0→Stop3 | Dùng cho |
-|---|---|---:|---|
-| `ca190000-0000-4000-8000-000000000701` | Xe 16 ghế PA5 | 150.000/ghế | Hai ghế trả 300.000, hoàn 270.000; thử biên 12 giờ |
-| `ca190000-0000-4000-8000-000000000702` | Xe 34 ghế PA5 | 33.335/ghế | Ba ghế tổng 100.005, hoàn 90.005 |
-
-Tạo Booking qua P08 rồi thanh toán qua provider demo như phần P09; giữ BOOKING_ID,
-API, CSRF và cookie jar. Dùng catalog/P07 lấy ID ghế đúng Trip, không tự tính fare ở client.
-Sau khi đã Confirmed:
-
-```bash
-curl -fsS -b /tmp/ctms18-api-demo/cookies -H "X-CSRF-TOKEN: $CSRF" -X POST \
-  "$API/api/v1/bookings/$BOOKING_ID/cancellation-preview" > /tmp/ctms18-api-demo/cancellation-preview.json
-python3 - <<'PY'
-import json
-p='/tmp/ctms18-api-demo/'
-q=json.load(open(p+'cancellation-preview.json'))
-json.dump({'confirmed':True,'expectedBookingStatus':q['bookingStatus'],
-           'expectedRefundAmountVnd':q['refundAmountVnd'],
-           'expectedCancellationChargeVnd':q['cancellationChargeVnd']},open(p+'cancel.json','w'))
-PY
-curl -fsS -b /tmp/ctms18-api-demo/cookies -H "X-CSRF-TOKEN: $CSRF" \
-  -H 'Content-Type: application/json' --data-binary @/tmp/ctms18-api-demo/cancel.json \
-  "$API/api/v1/bookings/$BOOKING_ID/cancel"
-curl -fsS -b /tmp/ctms18-api-demo/cookies "$API/api/v1/bookings/$BOOKING_ID/payment-status"
-```
-
-Gửi lại cùng cancel.json: cùng cancellationId/thời điểm/snapshot tiền, không thêm refund.
-P07 thấy ghế FREE nếu không có Booking khác chặn; payment-status giữ Succeeded và trả
-Ticket Cancelled. Nếu cần tìm case mới, reset đúng project như phần trước hoặc chọn
-Booking/ghế FREE khác; không xóa volume phát triển hoặc output đã thu thập.
-
-Clock demo khởi tạo UTC tới giây để tái hiện đúng mốc 12 giờ bằng `/__demo/clock?seconds=N`.
-Tạo/pay các Booking cần thử trước; tính N từ boardingTime − 12 giờ − serverTime; tại mốc
-preview eligible, thêm 1 giây thì không eligible. Clock không chỉnh lùi; reset demo để lặp.
-Ca CheckedIn chuẩn bị bằng fixture Ticket/audit trên DB demo, không gọi một API check-in
-fake. Đó không phải nghiệm thu adapter Staff. Hook S04 được thực thi qua caller test trong
-transaction PostgreSQL; không thêm endpoint S04 chỉ phục vụ demo.
-
 ### Kiểm chứng ngày 08/12/2026
 
 Người chạy: **Codex trên máy Huy**. Branch vẫn `CTMS-17-p08-hold-seat`, HEAD `f0252e6`
@@ -1274,7 +1031,7 @@ CTMS-20 Done. Không commit/push, gửi thông báo hoặc đổi Jira trong l�
 
 Huy phụ trách merchant Sandbox và IPN HTTPS. Lần thực thi này theo yêu cầu mới chỉ mô phỏng local; chưa xác minh merchant/IPN HTTPS và chưa nạp cấu hình thật. Không gửi HashSecret qua chat, log hoặc PR. Nạp `VNPAY_ENABLED`, `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_RETURN_URL` qua môi trường riêng. IPN đăng ký với merchant là `https://<host>/api/v1/payments/vnpay/ipn`; đây không phải tham số tự thêm vào PAY checkout. Return URL phải trỏ đúng môi trường frontend/backend đã thống nhất.
 
-Dùng HTTPS hiện có; local + tunnel chỉ là dự phòng. Tunnel chỉ proxy ứng dụng production, không proxy runner `p09-demo` hoặc `/__demo/**`. Không có credentials/IPN được nạp thì chỉ kiểm chứng kỹ thuật, chưa nghiệm thu Sandbox.
+Dùng HTTPS hiện có; local + tunnel chỉ là dự phòng. Tunnel chỉ proxy ứng dụng production, chỉ chuyển tiếp hai callback GET của VNPay. Không có credentials/IPN được nạp thì chỉ kiểm chứng kỹ thuật, chưa nghiệm thu Sandbox.
 
 Minh chứng giao dịch thật cần: commit, URL môi trường, thời điểm, reference, số tiền, kết quả xác minh IPN, Booking/Ticket và kết quả khách đọc lại sau đăng nhập. Lưu output ngoài source, loại secret/PII. Không coi Return hoặc checkout URL là bằng chứng đã nhận tiền.
 
@@ -1409,7 +1166,11 @@ Mẫu kết quả đầu mối gửi lại: refundId, sourceTransactionId, kết
 
 ### Giao diện hành khách P08 → P09 → P06/P10
 
-- Mở ứng dụng qua cùng một địa chỉ web trong suốt phiên thử. Đăng nhập, chọn ghế, xác nhận giữ chỗ rồi chọn **Chuyển sang thanh toán**.
-- Giữ nguyên cấu hình URL IPN và Return của backend. Đặt thêm `VNPAY_PAYMENT_UI_URL` thành địa chỉ frontend đúng origin với hậu tố `#payment`, ví dụ `http://localhost:8088/#payment`. Với môi trường dùng chung, dùng URL HTTPS frontend tin cậy. Biến trống giữ phản hồi JSON của Return.
-- Sau khi VNPay chuyển hướng, trình duyệt đọc trạng thái từ API với phiên hành khách. Nếu mở từ tab khác hoặc đăng nhập bằng tài khoản khác, vào **Đặt chỗ của tôi** để chọn lại Booking.
-- Vào chi tiết đặt chỗ để xem mã vé hoặc chọn **Xem điều kiện hủy**. Số tiền hiển thị lấy từ báo giá của backend. Theo dõi khoản hoàn riêng trong chi tiết sau khi hủy.
+1. Đăng nhập bằng Passenger, tìm chuyến, chọn ghế, xác nhận đặt chỗ và chuyển sang thanh toán.
+2. Tại VNPay Sandbox, thử quay lại bằng trình duyệt. Tiếp tục lượt cũ dùng lại khóa của đơn trong tab. Nếu kết quả chưa rõ, chọn **Kiểm tra lại thanh toán**. Hết hạn thì chọn chuyến khác.
+3. Hoàn tất thanh toán. Return hợp lệ trả 303 đến **Đặt chỗ của tôi** kèm `paymentRef`. Chỉ IPN hoặc đối soát đã xác minh mới có thể phát vé. Khi mất dữ liệu tab, frontend gọi `GET /api/v1/payments/{reference}/booking` bằng phiên Passenger. Sai chủ hoặc không tồn tại đều trả 404.
+4. Mở lại **Đặt chỗ của tôi → Xem chi tiết**. Kiểm tra đúng tuyến, mã đặt chỗ, nút **Sao chép**, số điện thoại lúc đặt, trạng thái và vé từng ghế. Xem báo giá trước khi xác nhận hủy.
+
+Đặt `VNPAY_PAYMENT_UI_URL=http://localhost:8088/#my-bookings` khi thử trên cùng máy và mở web bằng chính origin này. Môi trường dùng chung cần URL HTTPS frontend mà khách truy cập được. Hậu tố cũ `#payment` vẫn được chấp nhận. Để trống thì Return trả JSON.
+
+Giữ `VNPAY_RETURN_URL` trỏ đến callback HTTPS của backend. IPN đăng ký riêng với VNPay. Nếu dùng proxy trước backend, chỉ mở hai GET `/api/v1/payments/vnpay/{ipn,return}`, giữ nguyên query và chuyển tiếp 303 cùng Location cho trình duyệt. Ngrok miễn phí có thể yêu cầu bấm **Visit Site** lần đầu. Muốn quay về tự động ngay lần đầu, dùng tên miền HTTPS không có trang trung gian.

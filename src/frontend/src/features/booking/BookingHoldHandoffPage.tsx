@@ -1,8 +1,8 @@
 import { HoldTimer } from './BookingJourney'
-import { label, selectPayment } from './bookingApi'
+import { routeTitle, label, selectPayment } from './bookingApi'
 import { useCountdown } from './useCountdown'
 import { JourneyIcon } from '../journey/JourneyIcon'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { bookingHandoffApi, classifyHoldError } from '../../shared/booking/bookingHandoffApi'
 import { useBookingDraft } from '../../shared/booking/bookingDraftContext'
 import {
@@ -42,13 +42,19 @@ export function BookingHoldHandoffPage({ onReturnToSeats }: { onReturnToSeats: (
 
   const [preview, setPreview] = useState<BookingPreviewResponse | null>(null)
   const [busy, setBusy] = useState<'idle' | 'preview' | 'confirm'>('idle')
-  const [errorState, setErrorState] = useState<HoldErrorState | null>(null)
-
-  // Default the first seat's travellerName to the logged-in Passenger's fullName if empty.
+  const [showValidation, setShowValidation] = useState(false)
+  const [requestError, setErrorState] = useState<HoldErrorState | null>(null)
+  const alertRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (!draft || !session.user) return
-    const first = draft.seats[0]
-    if (first && !first.travellerName.trim()) {
+    alertRef.current?.scrollIntoView?.({ block: 'center' })
+  }, [requestError, showValidation])
+
+  const initialized = useRef(false)
+  useEffect(() => {
+    const first = draft?.seats[0]
+    if (initialized.current || !first || !session.user) return
+    initialized.current = true
+    if (!first.travellerName.trim()) {
       updateTravellerName(first.physicalSeatId, session.user.fullName)
     }
   }, [draft, session.user, updateTravellerName])
@@ -104,7 +110,7 @@ export function BookingHoldHandoffPage({ onReturnToSeats }: { onReturnToSeats: (
   if (!draft || draft.seats.length === 0) {
     return (
       <section className="page-section wrap booking-page">
-        <div className="empty-state">
+        <div className="booking-empty">
           <h2>Chưa có ghế nào được chọn</h2>
           <p>Hãy chọn chuyến và 1–{MAX_BOOKING_SEATS} ghế trống từ màn hình tình trạng ghế trước.</p>
           <div className="error-actions">
@@ -136,15 +142,16 @@ export function BookingHoldHandoffPage({ onReturnToSeats }: { onReturnToSeats: (
     return null
   }
 
+  const validationError = validateLocal()
+  const errorState = showValidation && validationError
+    ? { category: 'validation', title: 'Thiếu thông tin hành khách', message: validationError }
+    : requestError
+
   async function handlePreview() {
     if (!draft) return
-    const validationError = validateLocal()
+    setShowValidation(Boolean(validationError))
     if (validationError) {
-      setErrorState({
-        category: 'validation',
-        title: 'Thiếu thông tin hành khách',
-        message: validationError,
-      })
+      setErrorState(null)
       return
     }
 
@@ -206,7 +213,7 @@ export function BookingHoldHandoffPage({ onReturnToSeats }: { onReturnToSeats: (
       <div className="detail-heading">
         <div>
           <span className="section-kicker">Xem lại và giữ ghế</span>
-          <h1>{draft.routeName}</h1>
+          <h1>{routeTitle(draft.routeName)}</h1>
           <p>
             {draft.fromStopName} <JourneyIcon name="arrowRight" /> {draft.toStopName}
           </p>
@@ -215,7 +222,7 @@ export function BookingHoldHandoffPage({ onReturnToSeats }: { onReturnToSeats: (
       </div>
 
       {errorState && (
-        <div className="empty-state error-state" role="alert">
+        <div ref={alertRef} className="booking-alert" role="alert">
           <JourneyIcon name="alert" />
           <h2>{errorState.title}</h2>
           <p>{errorState.message}</p>

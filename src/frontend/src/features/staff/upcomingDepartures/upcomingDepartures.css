@@ -100,7 +100,7 @@
 .staff-departures-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
 .staff-departures-summary p { margin: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; }
 .staff-departures-summary p span { color: var(--color-muted-ink); font-size: .8rem; }
-.staff-departures-summary button, .staff-departures-state button { background: var(--color-surface); color: var(--color-navy); }
+.staff-departures-summary button, .staff-departures-state button, .staff-departures button.staff-departures-clear { background: var(--color-surface); color: var(--color-navy); }
 
 .staff-departures-selection {
   display: flex;
@@ -117,9 +117,8 @@
   overflow-wrap: anywhere;
 }
 
-.staff-departures-selection-label { display: block; color: var(--color-navy); font-size: .8rem; }
+.staff-departures-selection-label { display: block; color: var(--color-navy); font-size: .95rem; }
 .staff-departures-selection p { margin: 3px 0 0; font-size: .9rem; }
-.staff-departures-selection .staff-departures-selection-meta { color: var(--color-slate); font-size: .8rem; }
 .staff-departures-selection-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .staff-departures-list {
@@ -220,9 +219,6 @@
   .staff-departures-filters button[type='submit'], .staff-departures button.staff-departures-select { justify-self: stretch; }
 }
 
-.staff-departures-trip-search { display: grid; gap: 6px; margin-top: 16px; max-width: 520px; }
-.staff-departures-trip-search label { font-weight: 650; }
-.staff-departures-trip-search input { border: 1px solid var(--color-muted-ink); border-radius: 8px; padding: 10px 12px; background: var(--color-surface); width: 100%; }
 .staff-departures-trip-route h2, .staff-departures-trip-vehicle strong { font-size: 1.05rem; }
 .staff-departures-selection { flex-wrap: wrap; }
 .staff-departures-heading h2 { font-size: 1.25rem; margin: 0; }

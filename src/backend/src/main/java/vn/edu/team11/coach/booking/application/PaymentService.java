@@ -153,9 +153,20 @@ public class PaymentService {
         return accept(attempt, result) ? "00" : "02";
     }
 
-    public void verifyReturn(MultiValueMap<String, String> parameters) {
+    public UUID bookingFor(UUID account, String reference) {
+        if (!reference.matches("[A-Za-z0-9]{1,100}")) throw new BookingProblem("INVALID_REQUEST");
+        return read.execute(tx -> {
+            var attempt = repository.byReference(reference);
+            if (attempt == null || !account.equals(attempt.passenger())) throw new BookingProblem("PAYMENT_NOT_FOUND");
+            owned(account, attempt.booking(), false);
+            return attempt.booking();
+        });
+    }
+
+    public String verifyReturn(MultiValueMap<String, String> parameters) {
         var attempt = notification(parameters);
         gateway.verifyNotification(parameters, attempt.reference(), attempt.amount());
+        return attempt.reference();
     }
 
     private Attempt notification(MultiValueMap<String, String> parameters) {

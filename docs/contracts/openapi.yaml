@@ -550,6 +550,46 @@ paths:
         '500':
           $ref: '#/components/responses/PaymentError'
           description: INTERNAL_ERROR
+  /payments/{reference}/booking:
+    get:
+      tags: [Payment]
+      summary: Resolve an owned payment reference after VNPay Return
+      operationId: getOwnedPaymentBooking
+      x-use-cases: [UC-P09]
+      security:
+      - PassengerSession: []
+      parameters:
+      - name: reference
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[A-Za-z0-9]{1,100}$'
+      responses:
+        '200':
+          description: Booking belonging to the signed-in Passenger
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [bookingId]
+                properties:
+                  bookingId:
+                    $ref: '#/components/schemas/Uuid'
+        '400':
+          $ref: '#/components/responses/PaymentError'
+        '401':
+          $ref: '#/components/responses/PaymentError'
+        '403':
+          $ref: '#/components/responses/PaymentError'
+        '404':
+          description: PAYMENT_NOT_FOUND for unknown or foreign reference
+          $ref: '#/components/responses/PaymentError'
+        '503':
+          $ref: '#/components/responses/PaymentError'
   /bookings/{bookingId}/payment-status:
     get:
       tags:
@@ -800,6 +840,15 @@ paths:
           type: string
         description: Required for a successful payment.
       responses:
+        '303':
+          description: Redirect to configured frontend with verified paymentRef. No state change.
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
         '200':
           description: UI must read authenticated payment-status; no Booking/PII in
             redirect response
@@ -1817,11 +1866,15 @@ components:
       type: object
       required:
       - booking
+      - contactPhone
       - seats
       - refunds
       - reconciliation
       - serverTime
       properties:
+        contactPhone:
+          description: Phone snapshot at booking time, absent on legacy bookings
+          type: [string, 'null']
         booking:
           $ref: '#/components/schemas/BookingHistorySummary'
         seats:

@@ -134,6 +134,11 @@ describe('P07 → P08 seat-to-hold handoff with session, CSRF, and role guard', 
     const travellerInput = await screen.findByLabelText<HTMLInputElement>(/Hành khách ghế A1/)
     await waitFor(() => expect(travellerInput.value).toBe(passengerUser.fullName))
 
+    fireEvent.change(travellerInput, { target: { value: '' } })
+    expect(travellerInput.value).toBe('')
+    fireEvent.change(travellerInput, { target: { value: 'Trần Minh' } })
+    expect(travellerInput.value).toBe('Trần Minh')
+
     // Step 1: Preview
     fireEvent.click(screen.getByRole('button', { name: /Xem lại & tính giá/ }))
     expect(await screen.findByRole('heading', { name: 'Tóm tắt trước khi giữ ghế' })).toBeTruthy()
