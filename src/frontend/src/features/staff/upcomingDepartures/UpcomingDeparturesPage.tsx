@@ -72,6 +72,7 @@ export function UpcomingDeparturesPage({ onSelectTrip, onPickTrip, onClearTrip, 
   }, [])
   // After Staff clears a selection, keyboard focus returns to that Trip's button in the expanded list.
   const listRef = useRef<HTMLDivElement>(null)
+  const applyFiltersRef = useRef<HTMLButtonElement>(null)
   const focusAfterClear = useRef<string | null>(null)
   const deselect = () => {
     focusAfterClear.current = selectedTripId
@@ -81,7 +82,10 @@ export function UpcomingDeparturesPage({ onSelectTrip, onPickTrip, onClearTrip, 
     const tripId = focusAfterClear.current
     if (selectedTripId || !tripId) return
     focusAfterClear.current = null
-    listRef.current?.querySelector<HTMLButtonElement>(`[data-trip-id="${tripId}"] .staff-departures-select`)?.focus()
+    const target = listRef.current?.querySelector<HTMLButtonElement>(`[data-trip-id="${tripId}"] .staff-departures-select`)
+      ?? listRef.current?.querySelector<HTMLButtonElement>('.staff-departures-select')
+      ?? applyFiltersRef.current
+    target?.focus()
   }, [selectedTripId])
   const [formError, setFormError] = useState<string | null>(null)
   const [refresh, setRefresh] = useState(0)
@@ -129,6 +133,9 @@ export function UpcomingDeparturesPage({ onSelectTrip, onPickTrip, onClearTrip, 
     ?? (outsideStatusFilter?.tripId === selectedTripId ? outsideStatusFilter : undefined)
   // While a Trip is selected only that Trip is listed; clearing the selection shows the filtered list again.
   const listedItems = selectedTrip ? [selectedTrip] : visibleItems
+  const tripCount = outsideStatusFilter && selectedTrip?.tripId === outsideStatusFilter.tripId
+    ? '1 chuyến đang chọn ngoài bộ lọc'
+    : selectedTrip ? `Hiển thị 1/${visibleItems.length} chuyến` : `${visibleItems.length} chuyến`
 
   useEffect(() => {
     if (denied.current) return
@@ -270,7 +277,7 @@ export function UpcomingDeparturesPage({ onSelectTrip, onPickTrip, onClearTrip, 
         onChange={event => setDraft({ ...draft, status: event.target.value ? event.target.value as TripStatus : null })}>
         <option value="">Tất cả trạng thái</option>{(Object.keys(statusLabels) as TripStatus[]).map(status =>
           <option key={status} value={status}>{statusLabels[status]}</option>)}</select></div>
-      <button type="submit">Áp dụng bộ lọc</button>
+      <button ref={applyFiltersRef} type="submit">Áp dụng bộ lọc</button>
       <p className="staff-departures-hint">Tối đa 7 ngày tính cả ngày đầu và cuối. Gợi ý gồm các tuyến có chuyến trong khoảng ngày đã chọn, với mọi trạng thái.</p>
       {formError && <p className="staff-departures-form-error" role="alert">{formError}</p>}
     </form>
@@ -283,7 +290,7 @@ export function UpcomingDeparturesPage({ onSelectTrip, onPickTrip, onClearTrip, 
         <p>{view.status === 401 ? 'Vui lòng đăng nhập lại bằng tài khoản Staff.' : 'Vui lòng dùng tài khoản Staff được cấp quyền.'}</p>
         <button onClick={retry}>Thử lại</button></div>}
       {view.kind === 'ready' && <>
-        <div className="staff-departures-summary"><p><strong>{selectedTrip ? `Hiển thị 1/${visibleItems.length} chuyến` : `${visibleItems.length} chuyến`}</strong> <span>Cập nhật lúc {departure(view.data.serverTime)} (giờ hệ thống)</span></p><button onClick={retry}>Làm mới</button></div>
+        <div className="staff-departures-summary"><p><strong>{tripCount}</strong> <span>Cập nhật lúc {departure(view.data.serverTime)} (giờ hệ thống)</span></p><button onClick={retry}>Làm mới</button></div>
         {selectedTrip && <div className="staff-departures-selection">
           <div role="status">
             <strong className="staff-departures-selection-label"><span aria-hidden="true">✓ </span>Đã chọn chuyến</strong>

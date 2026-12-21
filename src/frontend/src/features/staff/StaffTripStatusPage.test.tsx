@@ -61,7 +61,7 @@ it.each([200, 409])('handles HTTP %i when staff starts a trip', async status => 
   expect(JSON.parse(request.body)).toEqual({ reviewedStatus: 'Scheduled', nextStatus: 'Departed' })
 })
 
-it.each(['change-trip', 'change-filter', 'unavailable'] as const)('refreshes a successful status update under the Scheduled filter: %s', async action => {
+it.each(['change-trip', 'clear-empty', 'change-filter', 'unavailable'] as const)('refreshes a successful status update under the Scheduled filter: %s', async action => {
   csrfManager.clearToken()
   let updated = false
   const fetcher = vi.fn(async (input: string, init: RequestInit) => {
@@ -74,7 +74,8 @@ it.each(['change-trip', 'change-filter', 'unavailable'] as const)('refreshes a s
     return Response.json({ ...details, tripId, selectedSegment: null })
   })
   mockPicker(fetcher, () => updated
-    ? action === 'unavailable' ? [otherDeparture] : [{ ...departure, status: 'Departed' }, otherDeparture]
+    ? action === 'unavailable' ? [otherDeparture]
+      : [{ ...departure, status: 'Departed' }, ...(action === 'clear-empty' ? [] : [otherDeparture])]
     : [departure, otherDeparture])
 
   render(<StaffTripStatusPage />)
@@ -94,6 +95,7 @@ it.each(['change-trip', 'change-filter', 'unavailable'] as const)('refreshes a s
     expect(screen.queryByText('Đã cập nhật trạng thái chuyến.')).toBeNull()
   } else {
     await picker.findByText('Chuyến đang thao tác đã chuyển sang trạng thái ngoài bộ lọc.')
+    expect(picker.getByText('1 chuyến đang chọn ngoài bộ lọc')).toBeTruthy()
     // The list stays collapsed on the Trip being worked on, even though it left the status filter.
     expect(picker.getAllByRole('article')[0].textContent).toContain(departure.tripCode)
     expect(screen.getByText('Đã cập nhật trạng thái chuyến.')).toBeTruthy()
@@ -102,9 +104,15 @@ it.each(['change-trip', 'change-filter', 'unavailable'] as const)('refreshes a s
       fireEvent.click(picker.getByRole('button', { name: 'Bỏ chọn chuyến' }))
       expect(picker.getAllByRole('article')).toHaveLength(1)
       expect(picker.getAllByRole('article')[0].textContent).toContain(otherDeparture.tripCode)
-      fireEvent.click(picker.getByRole('button', { name: 'Chọn chuyến' }))
+      const nextTrip = picker.getByRole('button', { name: 'Chọn chuyến' })
+      expect(document.activeElement).toBe(nextTrip)
+      fireEvent.click(nextTrip)
       expect(await screen.findByRole('button', { name: 'Khởi hành' })).toBeTruthy()
       expect(fetcher.mock.calls.some(([input]) => input === `/api/v1/trips/${otherDeparture.tripId}`)).toBe(true)
+    } else if (action === 'clear-empty') {
+      fireEvent.click(picker.getByRole('button', { name: 'Bỏ chọn chuyến' }))
+      expect(picker.getByText('Không có chuyến phù hợp')).toBeTruthy()
+      expect(document.activeElement).toBe(picker.getByRole('button', { name: 'Áp dụng bộ lọc' }))
     } else {
       fireEvent.change(picker.getByLabelText('Trạng thái chuyến'), { target: { value: 'Cancelled' } })
       fireEvent.click(picker.getByRole('button', { name: 'Áp dụng bộ lọc' }))
