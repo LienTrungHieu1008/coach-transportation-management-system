@@ -35,7 +35,8 @@ public class PaymentRepository {
     public record Transaction(UUID id, UUID attempt, long amount) {}
     public record Ticket(UUID ticketId, String ticketCode, UUID bookingSeatId, String status) {}
     public record Review(String reason, String status, Long affectedAmountVnd) {}
-    public record Refund(UUID refundId, long requestedAmountVnd, String status) {}
+    public record Refund(UUID refundId, long requestedAmountVnd, String status, String processing, Instant verifiedAt) {}
+    public record RefundDispatch(UUID id, String reference, String originalTransactionNo, long amount, Instant checkoutCreatedAt) {}
 
     public Booking booking(UUID id, boolean lock) {
         return jdbc.query("select * from booking where booking_id = ?" + (lock ? " for update" : ""),
@@ -103,7 +104,7 @@ public class PaymentRepository {
         String placeholders = String.join(",", Collections.nCopies(bookings.size(), "?"));
         jdbc.query("select * from refund_request where booking_id in (" + placeholders + ") order by created_at, refund_id",
                 (RowCallbackHandler) r -> values.get(r.getObject("booking_id", UUID.class)).add(
-                    new Refund(r.getObject("refund_id", UUID.class), r.getLong("requested_amount_vnd"), r.getString("status"))),
+                    refund(r)),
                 bookings.toArray());
         values.replaceAll((id, rows) -> List.copyOf(rows));
         return Collections.unmodifiableMap(values);
@@ -253,6 +254,10 @@ public class PaymentRepository {
     }
 
     public int ensureRefundObligation(UUID booking, UUID source, long target, String reason, Instant now) {
+        return ensureRefundObligation(booking, source, target, reason, now, false);
+    }
+
+    public int ensureRefundObligation(UUID booking, UUID source, long target, String reason, Instant now, boolean autoRefund) {
         if (!org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())
             throw new IllegalStateException("Refund obligation requires a transaction");
         Long paid = jdbc.queryForObject("""
@@ -266,9 +271,10 @@ public class PaymentRepository {
         if (remaining <= 0) return 0;
         return jdbc.update("""
                 insert into refund_request(refund_id, booking_id, source_transaction_id, requested_amount_vnd,
-                    reason, status, created_at, idempotency_key) values (?, ?, ?, ?, ?, 'Pending', ?, ?)
+                    reason, status, created_at, idempotency_key, auto_dispatch) values (?, ?, ?, ?, ?, 'Pending', ?, ?, ?)
                 on conflict (idempotency_key) do nothing
-                """, UUID.randomUUID(), booking, source, remaining, reason, ts(now), source + ":" + reason + ":" + target);
+                """, UUID.randomUUID(), booking, source, remaining, reason, ts(now), source + ":" + reason + ":" + target,
+                autoRefund && assigned == 0 && target < paid);
     }
 
     public List<Ticket> tickets(UUID booking) {
@@ -295,7 +301,46 @@ public class PaymentRepository {
 
     public List<Refund> refunds(UUID booking) {
         return jdbc.query("select * from refund_request where booking_id = ? order by created_at, refund_id", (r,n) ->
-                new Refund(r.getObject("refund_id", UUID.class), r.getLong("requested_amount_vnd"), r.getString("status")), booking);
+                refund(r), booking);
+    }
+
+    private static Refund refund(ResultSet r) throws SQLException {
+        String processing = "Manual";
+        if (r.getBoolean("auto_dispatch")) {
+            String providerStatus = r.getString("provider_refund_status");
+            if (r.getObject("dispatch_started_at") == null) processing = "Queued";
+            else if ("05".equals(providerStatus) || "06".equals(providerStatus)) processing = "Processing";
+            else processing = "Review";
+        }
+        return new Refund(r.getObject("refund_id", UUID.class), r.getLong("requested_amount_vnd"),
+                r.getString("status"), processing, time(r, "refund_verified_at"));
+    }
+
+    public RefundDispatch claimRefund(Instant now) {
+        return jdbc.query("""
+                with candidate as (
+                    select refund_id from refund_request
+                    where status = 'Pending' and auto_dispatch and dispatch_started_at is null
+                    order by created_at, refund_id limit 1 for update skip locked
+                )
+                update refund_request r set dispatch_started_at = ?
+                from candidate c, payment_transaction t, payment_attempt a
+                where r.refund_id = c.refund_id and r.source_transaction_id = t.transaction_id
+                    and t.attempt_id = a.attempt_id
+                returning r.refund_id, r.requested_amount_vnd, t.provider_transaction_id, a.reference, a.created_at
+                """, (r, n) -> new RefundDispatch(r.getObject("refund_id", UUID.class), r.getString("reference"),
+                r.getString("provider_transaction_id"), r.getLong("requested_amount_vnd"), time(r, "created_at")), ts(now))
+                .stream().findFirst().orElse(null);
+    }
+
+    public void recordRefund(UUID id, VnpayGateway.RefundResult result, Instant now) {
+        jdbc.update("""
+                update refund_request set status = ?, provider_refund_id = ?, provider_refund_status = ?,
+                    refund_verified_at = ?
+                where refund_id = ? and dispatch_started_at is not null
+                    and status = 'Pending' and provider_refund_status is null
+                """, result.outcome(), result.transactionNo(), result.providerStatus(),
+                "Completed".equals(result.outcome()) ? ts(now) : null, id);
     }
 
     public void requestQuery(UUID booking, Instant now) {

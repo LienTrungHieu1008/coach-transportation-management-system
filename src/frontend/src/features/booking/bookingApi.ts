@@ -13,7 +13,13 @@ export type Summary = {
   totalAmountVnd: number
   paymentStatus: string | null
 }
-type Refund = { refundId: string; status: string; requestedAmountVnd: number }
+type Refund = {
+  refundId: string
+  status: string
+  requestedAmountVnd: number
+  processing?: 'Manual' | 'Queued' | 'Processing' | 'Review'
+  verifiedAt?: string | null
+}
 type Review = { reason: string; status: string; affectedAmountVnd: number | null }
 export type Detail = {
   contactPhone: string | null

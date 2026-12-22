@@ -42,6 +42,12 @@ booking:
     query-url: ${VNPAY_QUERY_URL:https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
     return-url: ${VNPAY_RETURN_URL:}
     timeout: ${VNPAY_TIMEOUT:PT10S}
+    refund:
+      enabled: ${VNPAY_REFUND_ENABLED:false}
+      url: ${VNPAY_REFUND_URL:}
+      ip: ${VNPAY_REFUND_IP:}
+      interval: ${VNPAY_REFUND_INTERVAL:PT30S}
+      timeout: ${VNPAY_REFUND_TIMEOUT:PT10S}
 
   payment:
     recovery:

@@ -61,11 +61,7 @@ public final class VnpayGateway {
         fields.put("vnp_SecureHash", HexFormat.of().formatHex(sign(join(fields, "vnp_RequestId", "vnp_Version",
                 "vnp_Command", "vnp_TmnCode", "vnp_TxnRef", "vnp_TransactionDate", "vnp_CreateDate", "vnp_IpAddr", "vnp_OrderInfo"))));
         try {
-            var request = HttpRequest.newBuilder(properties.queryUrl()).timeout(properties.timeout())
-                    .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(fields))).build();
-            var response = http.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() != 200 || response.body().length() > 65536) throw new UnavailableException();
-            Map<String, String> result = json.readValue(response.body(), new TypeReference<Map<String, String>>() {});
+            Map<String, String> result = post(properties.queryUrl(), properties.timeout(), fields);
             String checksum = result.get("vnp_SecureHash");
             String data = join(result, "vnp_ResponseId", "vnp_Command", "vnp_ResponseCode", "vnp_Message", "vnp_TmnCode",
                     "vnp_TxnRef", "vnp_Amount", "vnp_BankCode", "vnp_PayDate", "vnp_TransactionNo", "vnp_TransactionType",
@@ -84,6 +80,75 @@ public final class VnpayGateway {
         } catch (java.io.IOException failure) {
             throw new UnavailableException();
         }
+    }
+
+    public record RefundResult(String outcome, String transactionNo, String providerStatus) {}
+
+    RefundResult refund(PaymentRepository.RefundDispatch refund, Instant asOf, PaymentConfiguration.Refund config) {
+        requireConfigured();
+        validateReference(refund.reference());
+        validateIp(config.ip());
+        String requestId = refund.id().toString().replace("-", "");
+        var fields = new TreeMap<String, String>();
+        fields.put("vnp_RequestId", requestId);
+        fields.put("vnp_Version", "2.1.0");
+        fields.put("vnp_Command", "refund");
+        fields.put("vnp_TmnCode", properties.tmnCode());
+        fields.put("vnp_TransactionType", "03");
+        fields.put("vnp_TxnRef", refund.reference());
+        fields.put("vnp_Amount", Long.toString(providerAmount(refund.amount())));
+        fields.put("vnp_TransactionNo", refund.originalTransactionNo());
+        fields.put("vnp_TransactionDate", TIMESTAMP.format(refund.checkoutCreatedAt().atZone(VIETNAM)));
+        fields.put("vnp_CreateBy", "BusTrip");
+        fields.put("vnp_CreateDate", TIMESTAMP.format(asOf.atZone(VIETNAM)));
+        fields.put("vnp_IpAddr", config.ip());
+        fields.put("vnp_OrderInfo", "Refund " + requestId);
+        fields.put("vnp_SecureHash", HexFormat.of().formatHex(sign(join(fields, "vnp_RequestId", "vnp_Version",
+                "vnp_Command", "vnp_TmnCode", "vnp_TransactionType", "vnp_TxnRef", "vnp_Amount", "vnp_TransactionNo",
+                "vnp_TransactionDate", "vnp_CreateBy", "vnp_CreateDate", "vnp_IpAddr", "vnp_OrderInfo"))));
+        try {
+            var result = post(config.url(), config.timeout(), fields);
+            verifyRefundSignature(result);
+            for (String key : new String[]{"vnp_Command", "vnp_TmnCode", "vnp_TxnRef", "vnp_Amount",
+                    "vnp_TransactionType", "vnp_OrderInfo"}) {
+                if (!fields.get(key).equals(result.get(key))) throw invalid(ResultError.INVALID_PARAMETERS);
+            }
+            required(result, "vnp_ResponseId", "[A-Za-z0-9]{1,32}");
+            String responseCode = required(result, "vnp_ResponseCode", "[0-9]{2}");
+            String status = required(result, "vnp_TransactionStatus", "[0-9]{2}");
+            if ("00".equals(responseCode) && "00".equals(status)) {
+                String transactionNo = required(result, "vnp_TransactionNo", "[1-9][0-9]{0,14}");
+                if (transactionNo.equals(refund.originalTransactionNo())) throw invalid(ResultError.INVALID_PARAMETERS);
+                LocalDateTime.parse(required(result, "vnp_PayDate", "[0-9]{14}"), TIMESTAMP);
+                return new RefundResult("Completed", transactionNo, status);
+            }
+            if ("09".equals(status) && ("00".equals(responseCode) || "95".equals(responseCode))) {
+                return new RefundResult("Failed", null, status);
+            }
+            return new RefundResult("Pending", null, status.equals("05") || status.equals("06") ? status : "Review");
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new UnavailableException();
+        } catch (java.io.IOException | java.time.DateTimeException failure) {
+            throw new UnavailableException();
+        }
+    }
+
+    private void verifyRefundSignature(Map<String, String> result) {
+        String checksum = required(result, "vnp_SecureHash", "[0-9a-fA-F]{128}");
+        String signed = join(result, "vnp_ResponseId", "vnp_Command", "vnp_ResponseCode", "vnp_Message", "vnp_TmnCode",
+                "vnp_TxnRef", "vnp_Amount", "vnp_BankCode", "vnp_PayDate", "vnp_TransactionNo", "vnp_TransactionType",
+                "vnp_TransactionStatus", "vnp_OrderInfo");
+        if (!MessageDigest.isEqual(sign(signed), HexFormat.of().parseHex(checksum))) throw invalid(ResultError.INVALID_SIGNATURE);
+    }
+
+    private Map<String, String> post(URI url, java.time.Duration timeout, Map<String, String> fields)
+            throws java.io.IOException, InterruptedException {
+        var request = HttpRequest.newBuilder(url).timeout(timeout)
+                .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(fields))).build();
+        var response = http.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() != 200 || response.body().length() > 65536) throw new UnavailableException();
+        return json.readValue(response.body(), new TypeReference<Map<String, String>>() {});
     }
 
     private static String join(Map<String, String> fields, String... keys) {
