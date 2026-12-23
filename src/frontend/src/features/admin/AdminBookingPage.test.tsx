@@ -13,6 +13,7 @@ it('filters bookings, opens the selected detail and returns to the filtered list
     if (path.includes('/overview')) return Response.json({
       bookingCount: 1, ticketCounts: { valid: 1, checkedIn: 0, cancelled: 0 },
       verifiedPaymentAmountVnd: 200000, transactionsRequiringReconciliation: 0,
+      pendingRefundAmountVnd: 200000, completedRefundAmountVnd: 100000, netCollectedAmountVnd: 100000,
     })
     if (path.includes('/routes')) return Response.json([])
     if (path.endsWith('/booking-1')) return Response.json({
