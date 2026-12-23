@@ -35,12 +35,12 @@ public record VnpayProperties(
         return enabled && tmnCode.matches("[A-Za-z0-9]{8}") && !hashSecret.isBlank() && returnUrl != null;
     }
 
-    private static boolean isSandboxHost(URI uri) {
+    static boolean isSandboxHost(URI uri) {
         return "sandbox.vnpayment.vn".equalsIgnoreCase(uri.getHost())
                 || "sandbox.vnpaytest.vn".equalsIgnoreCase(uri.getHost());
     }
 
-    private static void validateUrl(URI uri) {
+    static void validateUrl(URI uri) {
         if (uri == null || uri.getHost() == null || !"https".equals(uri.getScheme())
                 || uri.getRawUserInfo() != null || uri.getRawQuery() != null || uri.getRawFragment() != null) {
             throw new IllegalArgumentException("VNPay URLs must use HTTPS without credentials, query or fragment");

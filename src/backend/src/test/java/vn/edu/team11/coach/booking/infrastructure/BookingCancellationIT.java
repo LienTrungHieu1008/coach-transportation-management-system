@@ -1,6 +1,10 @@
 package vn.edu.team11.coach.booking.infrastructure;
 
 import java.net.URI;
+import java.net.InetSocketAddress;
+import com.sun.net.httpserver.HttpServer;
+import java.util.concurrent.atomic.AtomicInteger;
+import com.fasterxml.jackson.core.type.TypeReference;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -27,6 +31,7 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -98,6 +103,7 @@ class BookingCancellationIT {
     @Autowired PlatformTransactionManager transactions;
     @Autowired BookingHoldIT.Hooks hooks;
     @Autowired TestTrips trips;
+    @Autowired ObjectProvider<BookingInputs.CancellationTrips> cancellationTrips;
     @MockitoBean(name="bookingClock") Clock clock;
 
     @AfterAll void close() { jdbc.execute("drop schema booking_p10_test cascade"); }
@@ -352,11 +358,95 @@ class BookingCancellationIT {
         var result=cancel(b);
         assertThat(result.refundAmountVnd()).isEqualTo(270000);assertThat(result.cancellationChargeVnd()).isEqualTo(30000);
         assertThat(result.refundStatus()).isEqualTo("Pending");
+        assertThat(result.refunds().getFirst().processing()).isEqualTo("Manual");
         assertThat(jdbc.queryForList("select status from ticket",String.class)).containsOnly("Cancelled");
         var tx=new TransactionTemplate(transactions);tx.setReadOnly(true);
         var actual=tx.execute(t -> counts.getTicketCountsByTripIds(List.of(TRIP)));
         assertThat(actual.get(TRIP).confirmedIssuedTicketCount()).isZero();
     }
+    @ParameterizedTest
+    @ValueSource(strings = {"00", "06", "09", "BAD_AMOUNT", "BAD_SIGNATURE", "DROPPED_RESPONSE", "TIMEOUT"})
+    void refundDispatchVerifiesProviderAndNeverResends(String scenario) throws Exception {
+        UUID b = booking();
+        pay(b);
+        var repository = new PaymentRepository(jdbc);
+        var tx = new TransactionTemplate(transactions);
+        var service = new BookingCancellationService(new BookingRepository(jdbc), repository, cancellationTrips, clock, tripOperations, true);
+        var quote = cancellations.preview(PAX, b);
+        var cancelled = tx.execute(status -> service.cancel(PAX, b, confirmation(quote)));
+        assertThat(cancelled.refunds().getFirst().processing()).isEqualTo("Queued");
+        var requests = new AtomicInteger();
+        var releaseResponse = new CountDownLatch(1);
+        var received = new AtomicReference<Map<String, String>>();
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/refund", exchange -> {
+            try (exchange) {
+                received.set(json.readValue(exchange.getRequestBody(), new TypeReference<Map<String, String>>() {}));
+                requests.incrementAndGet();
+                if ("TIMEOUT".equals(scenario)) await(releaseResponse);
+                if ("DROPPED_RESPONSE".equals(scenario) || "TIMEOUT".equals(scenario)) return;
+                byte[] body = json.writeValueAsBytes(refundResponse(received.get(), scenario));
+                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseBody().write(body);
+            }
+        });
+        server.start();
+        try {
+            var config = new PaymentConfiguration.Refund(false,
+                    URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/refund"), "127.0.0.1", Duration.ofSeconds(2));
+            var properties = mock(VnpayProperties.class);
+            when(properties.configured()).thenReturn(true);
+            var gateway = new Inputs().cancellationGateway();
+            try (var workers = Executors.newFixedThreadPool(2)) {
+                var gate = new CountDownLatch(1);
+                var first = workers.submit(() -> { await(gate); new PaymentConfiguration.RefundJob(repository, gateway, properties, config, tx, clock).run(); });
+                var second = workers.submit(() -> { await(gate); new PaymentConfiguration.RefundJob(repository, gateway, properties, config, tx, clock).run(); });
+                gate.countDown();
+                first.get(10, TimeUnit.SECONDS);
+                second.get(10, TimeUnit.SECONDS);
+            }
+            new PaymentConfiguration.RefundJob(repository, gateway, properties, config, tx, clock).run();
+            assertThat(requests.get()).isEqualTo(1);
+            assertThat(received.get()).containsEntry("vnp_Amount", "27000000").containsEntry("vnp_TransactionType", "03")
+                    .containsEntry("vnp_RequestId", cancelled.refunds().getFirst().refundId().toString().replace("-", ""));
+            var result = repository.refunds(b).getFirst();
+            assertThat(result.status()).isEqualTo(switch (scenario) {
+                case "00" -> "Completed";
+                case "09" -> "Failed";
+                default -> "Pending";
+            });
+            if ("00".equals(scenario)) assertThat(result.verifiedAt()).isEqualTo(NOW);
+            else assertThat(result.verifiedAt()).isNull();
+        } finally {
+            releaseResponse.countDown();
+            server.stop(0);
+        }
+    }
+
+    private Map<String, String> refundResponse(Map<String, String> request, String scenario) {
+        var reply = new java.util.HashMap<>(request);
+        reply.put("vnp_ResponseId", "R123");
+        reply.put("vnp_ResponseCode", "00");
+        reply.put("vnp_Message", "Refund response");
+        reply.put("vnp_BankCode", "NCB");
+        reply.put("vnp_PayDate", "20261119070800");
+        reply.put("vnp_TransactionNo", "123456");
+        reply.put("vnp_TransactionStatus", scenario.matches("[0-9]{2}") ? scenario : "00");
+        if ("BAD_AMOUNT".equals(scenario)) reply.put("vnp_Amount", "1");
+        String signed = java.util.stream.Stream.of("vnp_ResponseId", "vnp_Command", "vnp_ResponseCode", "vnp_Message",
+                "vnp_TmnCode", "vnp_TxnRef", "vnp_Amount", "vnp_BankCode", "vnp_PayDate", "vnp_TransactionNo",
+                "vnp_TransactionType", "vnp_TransactionStatus", "vnp_OrderInfo").map(reply::get).collect(Collectors.joining("|"));
+        try {
+            var mac = Mac.getInstance("HmacSHA512");
+            mac.init(new SecretKeySpec(SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA512"));
+            reply.put("vnp_SecureHash", "BAD_SIGNATURE".equals(scenario) ? "bad"
+                    : HexFormat.of().formatHex(mac.doFinal(signed.getBytes(StandardCharsets.UTF_8))));
+            return reply;
+        } catch (java.security.GeneralSecurityException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
     @Test void wholeFareIsRoundedOnceAndExtraMoneyIsNotFare() {
         UUID b=booking(3,33335,A);var a=attempt(b);notify(a,"10001");notify(a,"10002");
         var q=cancellations.preview(PAX,b);

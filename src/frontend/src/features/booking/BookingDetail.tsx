@@ -252,10 +252,19 @@ const reasons: Record<string, string> = {
   TICKET_ALREADY_CHECKED_IN: 'Đặt chỗ có vé đã check-in.',
 }
 
+const refundProgress = {
+  Manual: 'Chờ hoàn ngoài ứng dụng',
+  Queued: 'Đang xử lý hoàn tiền',
+  Processing: 'Đang xử lý hoàn tiền',
+  Review: 'Cần đối soát hoàn tiền',
+}
+
 export function PaymentNotes({ refunds, reconciliation }: Pick<Detail, 'refunds' | 'reconciliation'>) {
   return <>
     {refunds.map(refund => <p key={refund.refundId}>Khoản hoàn {money(refund.requestedAmountVnd)} · {
-      refund.status === 'Pending' ? 'Chờ hoàn ngoài ứng dụng' : label(refund.status)
+      refund.status === 'Pending' ? refundProgress[refund.processing ?? 'Manual'] : label(refund.status)
+    }{refund.verifiedAt && ' · ' + time(refund.verifiedAt)
+    }{refund.status === 'Failed' && ' · Vui lòng liên hệ hỗ trợ.'
     }</p>)}
     {reconciliation.map((review, index) => <p key={index}>Đối soát · {review.status === 'Open' ? 'Đang xử lý' : label(review.status)}
       {review.affectedAmountVnd !== null && ' · ' + money(review.affectedAmountVnd)}</p>)}

@@ -9,6 +9,7 @@ import java.util.UUID;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.annotation.Isolation;
@@ -36,15 +37,17 @@ public class BookingCancellationService implements BookingOperationsPort, Bookin
     private final ObjectProvider<BookingInputs.CancellationTrips> trips;
     private final Clock clock;
     private final TripOperationsPort tripOperations;
+    private final boolean autoRefund;
 
     public BookingCancellationService(BookingRepository bookings, PaymentRepository payments,
             ObjectProvider<BookingInputs.CancellationTrips> trips, @Qualifier("bookingClock") Clock clock,
-            TripOperationsPort tripOperations) {
+            TripOperationsPort tripOperations, @Value("${booking.vnpay.refund.enabled:false}") boolean autoRefund) {
         this.bookings = bookings;
         this.payments = payments;
         this.trips = trips;
         this.clock = clock;
         this.tripOperations = tripOperations;
+        this.autoRefund = autoRefund;
     }
 
     public record Confirmation(boolean confirmed, BookingStatus expectedBookingStatus,
@@ -81,7 +84,7 @@ public class BookingCancellationService implements BookingOperationsPort, Bookin
         Instant cancelledAt = now();
         bookings.cancel(b, "Passenger", passenger, "PASSENGER_CANCELLATION", quote.paidFareAmountVnd(), quote.refundAmountVnd(), cancelledAt);
         if (quote.refundAmountVnd() > 0) payments.ensureRefundObligation(b.id(), b.fulfilledBy(), quote.refundAmountVnd(),
-                "PASSENGER_CANCELLATION", cancelledAt);
+                "PASSENGER_CANCELLATION", cancelledAt, autoRefund);
         check(b, quote, now());
         return result(b.id());
     }

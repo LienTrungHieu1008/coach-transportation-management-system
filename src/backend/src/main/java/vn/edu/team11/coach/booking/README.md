@@ -1174,3 +1174,11 @@ Mẫu kết quả đầu mối gửi lại: refundId, sourceTransactionId, kết
 Đặt `VNPAY_PAYMENT_UI_URL=http://localhost:8088/#my-bookings` khi thử trên cùng máy và mở web bằng chính origin này. Môi trường dùng chung cần URL HTTPS frontend mà khách truy cập được. Hậu tố cũ `#payment` vẫn được chấp nhận. Để trống thì Return trả JSON.
 
 Giữ `VNPAY_RETURN_URL` trỏ đến callback HTTPS của backend. IPN đăng ký riêng với VNPay. Nếu dùng proxy trước backend, chỉ mở hai GET `/api/v1/payments/vnpay/{ipn,return}`, giữ nguyên query và chuyển tiếp 303 cùng Location cho trình duyệt. Ngrok miễn phí có thể yêu cầu bấm **Visit Site** lần đầu. Muốn quay về tự động ngay lần đầu, dùng tên miền HTTPS không có trang trung gian.
+
+### CTMS-20 — Gửi hoàn một phần qua VNPay Sandbox
+
+Bản mở rộng dùng V13. Trước khi chạy thử, xác nhận merchant có quyền Refund và thống nhất phạm vi với Trung Hiếu. Mặc định `VNPAY_REFUND_ENABLED=false`. Khi bật trên Sandbox, cấu hình `VNPAY_REFUND_URL` theo API transaction của merchant và `VNPAY_REFUND_IP` bằng IP máy chủ gửi yêu cầu. Chu kỳ mặc định PT30S, timeout PT10S. Chỉ khoản 90% mới đủ điều kiện được đưa vào luồng tự động. Khoản lịch sử, S04, tiền thừa/muộn và khoản 90% làm tròn thành toàn phần vẫn theo quy trình thủ công.
+
+Worker commit dấu bắt đầu gửi trước khi thực hiện POST và dùng UUID của nghĩa vụ làm mã yêu cầu. Không đặt lại dấu này khi timeout, restart hoặc nhận kết quả mơ hồ. Hệ thống đối chiếu chữ ký, merchant, tham chiếu gốc, mã yêu cầu trong nội dung, số tiền, loại hoàn và mã giao dịch hoàn trước khi ghi nhận kết quả. Chỉ phản hồi hoàn cuối cùng hợp lệ mới ghi Completed. Mã trạng thái 05/06 vẫn là Pending.
+
+Tác vụ tự động không dùng kết quả tra giao dịch thanh toán để suy ra kết quả hoàn. Với khoản đã bắt đầu gửi nhưng còn Pending, đối soát trên cổng merchant bằng UUID khoản hoàn, giao dịch gốc và số tiền. Nhóm vận hành cần xác nhận kết quả ở VNPay trước khi xử lý bên ngoài. Không gửi thêm lệnh khi chưa rõ lệnh cũ đã đến VNPay hay chưa. Khi đổi merchant trên cùng DB, xử lý hàng chờ của merchant cũ trước khi bật lại tính năng vì giao dịch cũ chưa lưu mã merchant.
