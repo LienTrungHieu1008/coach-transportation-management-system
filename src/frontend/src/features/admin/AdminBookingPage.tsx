@@ -46,6 +46,7 @@ type Booking = {
 type Overview = {
   bookingCount: number; ticketCounts: { valid: number; checkedIn: number; cancelled: number }
   verifiedPaymentAmountVnd: number; transactionsRequiringReconciliation: number
+  pendingRefundAmountVnd: number; completedRefundAmountVnd: number; netCollectedAmountVnd: number
 }
 type Page = { items: Booking[]; hasNext: boolean }
 type Detail = {
@@ -160,6 +161,18 @@ export function AdminBookingPage() {
               <div className="adm-kpi-card is-accent">
                 <dt className="adm-kpi-label">Tiền thanh toán đã xác minh</dt>
                 <dd className="adm-kpi-value">{money.format(overview.verifiedPaymentAmountVnd)}</dd>
+              </div>
+              <div className="adm-kpi-card is-warning">
+                <dt className="adm-kpi-label">Tiền chờ hoàn</dt>
+                <dd className="adm-kpi-value">{money.format(overview.pendingRefundAmountVnd)}</dd>
+              </div>
+              <div className="adm-kpi-card">
+                <dt className="adm-kpi-label">Tiền đã hoàn</dt>
+                <dd className="adm-kpi-value">{money.format(overview.completedRefundAmountVnd)}</dd>
+              </div>
+              <div className="adm-kpi-card is-accent">
+                <dt className="adm-kpi-label">Tiền thu ròng sau hoàn</dt>
+                <dd className="adm-kpi-value">{money.format(overview.netCollectedAmountVnd)}</dd>
               </div>
               <div className={`adm-kpi-card ${overview.transactionsRequiringReconciliation > 0 ? 'is-warning' : ''}`}>
                 <dt className="adm-kpi-label">Giao dịch đã xác minh cần đối soát</dt>
