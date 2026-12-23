@@ -1,0 +1,15 @@
+{
+ "url": "/api/v1/trips?fromStopId=99999999-9999-4999-8999-999999999999&toStopId=22222222-2222-4222-8222-222222222222&boardingDate=2026-12-22",
+ "status": 422,
+ "cacheControl": "no-store",
+ "body": {
+  "fieldErrors": [
+   {
+    "field": "toStopId",
+    "message": "Boarding Stop must precede alighting Stop."
+   }
+  ],
+  "code": "INVALID_SEGMENT",
+  "message": "Boarding Stop must precede alighting Stop."
+ }
+}

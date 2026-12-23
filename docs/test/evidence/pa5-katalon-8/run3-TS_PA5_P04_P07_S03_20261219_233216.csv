@@ -1,0 +1,34 @@
+Suite/Test/Step Name,Browser,Description,Tag,Start time,End time,Duration,Status
+TS_PA5_P04_P07_S03,Chrome 159.0.8154.108,"CTMS-34: 8 WebUI scenarios for UC-P04 (3), UC-P07 (2) and UC-S03 (3) on one app commit. Needs profile local (setup/s03_setup.py).",,19-12-2026 23:32:21,19-12-2026 23:34:18,1m - 56.640s,PASSED
+,,,,,,,
+Test Cases/P04/KAT-P04-01,Chrome 159.0.8154.108,UC-P04 normal: search Demo Stop A to C on D lists the day and overnight Trips at 250.000d (PA4 TC-P04-02).,CTMS-33,19-12-2026 23:32:22,19-12-2026 23:32:47,24.825s,PASSED
+try,Chrome 159.0.8154.108,,,19-12-2026 23:32:22,19-12-2026 23:32:46,24.495s,PASSED
+Finally,Chrome 159.0.8154.108,,,19-12-2026 23:32:46,19-12-2026 23:32:47,0.186s,PASSED
+,,,,,,,
+Test Cases/P04/KAT-P04-02,Chrome 159.0.8154.108,UC-P04 negative: same boarding and alighting Stop is rejected on the form; no result page.,CTMS-33,19-12-2026 23:32:47,19-12-2026 23:32:53,6.703s,PASSED
+try,Chrome 159.0.8154.108,,,19-12-2026 23:32:47,19-12-2026 23:32:53,6.441s,PASSED
+Finally,Chrome 159.0.8154.108,,,19-12-2026 23:32:53,19-12-2026 23:32:53,0.214s,PASSED
+,,,,,,,
+Test Cases/P04/KAT-P04-03,Chrome 159.0.8154.108,UC-P04 negative: reversed Segment C to A shows INVALID_SEGMENT error (PA4 TC-P04-05).,CTMS-33,19-12-2026 23:32:53,19-12-2026 23:33:00,6.225s,PASSED
+try,Chrome 159.0.8154.108,,,19-12-2026 23:32:53,19-12-2026 23:32:59,5.984s,PASSED
+Finally,Chrome 159.0.8154.108,,,19-12-2026 23:32:59,19-12-2026 23:33:00,0.192s,PASSED
+,,,,,,,
+Test Cases/P07/KAT-P07-01,Chrome 159.0.8154.108,"UC-P07 normal: day Trip A to B seat map shows A1, B2, C1, C2 free and A2, B1 unavailable (PA4 TC-P07-01).",CTMS-33,19-12-2026 23:33:00,19-12-2026 23:33:24,24.460s,PASSED
+try,Chrome 159.0.8154.108,,,19-12-2026 23:33:00,19-12-2026 23:33:24,24.245s,PASSED
+Finally,Chrome 159.0.8154.108,,,19-12-2026 23:33:24,19-12-2026 23:33:24,0.162s,PASSED
+,,,,,,,
+Test Cases/P07/KAT-P07-02,Chrome 159.0.8154.108,"UC-P07 boundary: day Trip B to C reuses A2 held only on A to B, while B1 confirmed A to C stays unavailable (PA4 TC-P07-02).",CTMS-33,19-12-2026 23:33:24,19-12-2026 23:33:48,23.560s,PASSED
+try,Chrome 159.0.8154.108,,,19-12-2026 23:33:24,19-12-2026 23:33:47,23.368s,PASSED
+Finally,Chrome 159.0.8154.108,,,19-12-2026 23:33:47,19-12-2026 23:33:48,0.148s,PASSED
+,,,,,,,
+Test Cases/S03/KAT-S03-01,Chrome 159.0.8154.108,"UC-S03 basic flow with C01: valid Ticket reviewed (traveller, seat, boarding Stop) then confirmed; only this Ticket is Checked In (PA5 TC5-S03-01).",CTMS-31,19-12-2026 23:33:48,19-12-2026 23:33:58,10.435s,PASSED
+try,Chrome 159.0.8154.108,,,19-12-2026 23:33:48,19-12-2026 23:33:58,10.192s,PASSED
+Finally,Chrome 159.0.8154.108,,,19-12-2026 23:33:58,19-12-2026 23:33:58,0.156s,PASSED
+,,,,,,,
+Test Cases/S03/KAT-S03-02,Chrome 159.0.8154.108,UC-S03 A3: check-in again of an already Checked In Ticket shows the existing check-in time and no confirmation (PA5 TC5-S03-02).,CTMS-31,19-12-2026 23:33:58,19-12-2026 23:34:07,9.262s,PASSED
+try,Chrome 159.0.8154.108,,,19-12-2026 23:33:58,19-12-2026 23:34:07,9.028s,PASSED
+Finally,Chrome 159.0.8154.108,,,19-12-2026 23:34:07,19-12-2026 23:34:07,0.175s,PASSED
+,,,,,,,
+Test Cases/S03/KAT-S03-03,Chrome 159.0.8154.108,"UC-S03 A2/A4: invalid Tickets (cancelled by P10, unknown code) are rejected with specific messages and no confirmation (PA5 TC5-S03-02).",CTMS-31,19-12-2026 23:34:07,19-12-2026 23:34:18,10.655s,PASSED
+try,Chrome 159.0.8154.108,,,19-12-2026 23:34:07,19-12-2026 23:34:18,10.426s,PASSED
+Finally,Chrome 159.0.8154.108,,,19-12-2026 23:34:18,19-12-2026 23:34:18,0.176s,PASSED

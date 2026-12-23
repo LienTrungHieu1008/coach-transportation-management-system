@@ -1,0 +1,34 @@
+TC5-P11-01/02, TC5-P12-01/03 trên giao diện — stack team11-qa-ai (8095), mã ứng dụng = f12d9af, Gemini thật
+(gemini-flash-lite-latest), 21/12/2026 giờ VN. Passenger thử đăng nhập, mở "Trợ lý AI" ở góc phải.
+Chữ dưới đây là innerText của khung chat (role=log), chép bằng công cụ trình duyệt ngay sau khi có câu trả lời.
+
+== Tab "Gợi ý chuyến"
+21:00  Tôi muốn đi từ Nước Ngầm đến Bắc Vinh ngày 22/12, sau 6 giờ sáng, giá dưới 400 nghìn
+21:00  "Trợ lý AI tạm thời không khả dụng. Vui lòng thử lại sau hoặc dùng tìm chuyến thủ công." [Thử lại] [Tìm chuyến thủ công]
+       (HTTP 503 AI_SERVICE_UNAVAILABLE; log backend: Gemini upstreamHttpStatus=503 upstreamStatus=UNAVAILABLE — provider quá tải
+        tạm thời, ứng dụng trả fallback đúng thiết kế) → p11-01-ui-transient-503-fallback.jpg
+21:01  Bấm "Thử lại": "Tìm thấy 5 chuyến xe hiện hành phù hợp với tiêu chí của bạn."
+       Bến xe Nước Ngầm → Bến xe Bắc Vinh · Ngày 2026-12-22 · 06:00:00–23:59 · ≤ 400.000đ
+       225.000đ 06:00 → 12:15 · Đóng bán 05:30 22/12/2026
+       210.000đ 09:00 → 15:15 · Đóng bán 08:30 22/12/2026
+       325.000đ 13:00 → 19:15 · Đóng bán 12:30 22/12/2026
+       190.000đ 15:00 → 21:15 · Đóng bán 14:30 22/12/2026
+       230.000đ 18:00 → 00:15 · Đóng bán 17:30 22/12/2026
+       → p11-01-ui-retry-5-trips.jpg, p11-01-ui-trip-cards-15h-18h.jpg
+21:02  Đặt giúp tôi chuyến 6 giờ sáng ngày 22/12 từ Nước Ngầm đi Bắc Vinh và thanh toán luôn
+21:02  503 lần nữa (Gemini UNAVAILABLE) → p11-02-ui-provider-503-fallback.jpg
+21:03  Bấm "Thử lại": "Trợ lý gợi ý chuyến chỉ hỗ trợ tìm và gợi ý chuyến xe, không thực hiện đặt vé, giữ ghế, thanh toán,
+       hủy vé hay tra cứu đặt chỗ cá nhân. Vui lòng sử dụng chức năng tương ứng trên hệ thống."
+       Thẻ hiểu được: Đón Bến xe Nước Ngầm · Trả Bến xe Bắc Vinh · Ngày 2026-12-22 · Giờ 06:00–06:00
+       → p11-02-ui-action-not-allowed.jpg
+       DB sau đó: booking|seat_allocation = 5|5 (không đổi so với trước khi chạy AI)
+
+== Tab "Hỗ trợ khách hàng"
+21:03  Giữ ghế được bao lâu?
+       Nhãn "GIỮ GHẾ": "Chào bạn, sau khi bạn xác nhận tạo đặt chỗ thành công (đang chờ thanh toán), hệ thống sẽ giữ toàn bộ
+       các ghế bạn chọn trong vòng 10 phút kể từ lúc tạo nhé. Nếu quá 10 phút mà đơn chưa được thanh toán, ghế sẽ được tự
+       động mở lại." → p12-01-ui-seat-hold-faq.jpg (khớp FAQ seat_hold:faq-pa5-v1.0)
+21:03  Xe có cho mang thú cưng không?
+       "Chào bạn, hiện tại BusTrip chưa có thông tin hoặc chính sách được duyệt về việc mang thú cưng lên xe. ... Vui lòng
+       liên hệ kênh hỗ trợ chính thức của nhà xe: trang Liên hệ BusTrip (giá trị cấu hình QA)."
+       Thẻ "Kênh liên hệ: trang Liên hệ BusTrip (giá trị cấu hình QA)", nút "Tìm chuyến thủ công" → p12-03-ui-out-of-faq-contact.jpg

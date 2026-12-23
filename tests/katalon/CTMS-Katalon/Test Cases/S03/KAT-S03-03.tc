@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TestCaseEntity>
+   <description>UC-S03 A2/A4: invalid Tickets (cancelled by P10, unknown code) are rejected with specific messages and no confirmation (PA5 TC5-S03-02).</description>
+   <name>KAT-S03-03</name>
+   <tag>CTMS-31</tag>
+   <comment></comment>
+   <testCaseGuid>89b23960-a8aa-4775-9edd-d492b084fe91</testCaseGuid>
+</TestCaseEntity>

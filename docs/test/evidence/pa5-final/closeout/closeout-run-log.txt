@@ -1,0 +1,10 @@
+== closeout run 2026-12-21T07:59:38.651471+00:00 base=http://127.0.0.1:8094 run=d10e0e
+== closeout run 2026-12-21T07:59:46.548770+00:00 base=http://127.0.0.1:8094 run=4a9a53
+TC5-P04-04: PASS | giờ chạy Trip 501 dời trong DB thử để cutoff = 14:59:55 (khởi hành Stop đầu - 30 phút). Tìm Stop0→Stop3 lúc cutoff -999 ms → 200, có Trip 501; lúc cutoff +20 ms → 200, không còn Trip 501; chi tiết sau cutoff: allowed=False None
+TC5-P10-02: PASS | giờ chạy Trip 502 dời trong DB thử. Còn 12:00:00.500 trước giờ lên → eligible True, hoàn 58500; còn 11:59:59.500 → eligible False ['CANCELLATION_CUTOFF_PASSED'], hủy → 409 CANCELLATION_NOT_ALLOWED, Booking vẫn Confirmed; Booking có vé CheckedIn (đặt trong DB thử) → eligible False ['TICKET_ALREADY_CHECKED_IN']
+TC5-S03-02: FAIL | runner error: AssertionError: ('preview', 422, {'code': 'SEAT_NOT_IN_LAYOUT', 'message': 'Không thể hoàn tất yêu cầu giữ ghế.', 'fieldErrors': []})
+TC5-P11-03: PASS | provider giả trả lời sau 15 giây: câu hợp lệ → 503 AI_TIMEOUT sau 10.0 giây, gợi ý UC-P04; provider nhận 1 request, không chứa email/SĐT/họ tên tài khoản/mã Booking (rò: không); câu có email/SĐT → 422 AI_UNSAFE_INPUT, provider không nhận thêm request (tổng 1). Giới hạn 6 request/phút đã chạy ở lượt round2 cùng commit
+== summary: 3/4 Pass
+== closeout run 2026-12-21T08:00:36.098439+00:00 base=http://127.0.0.1:8094 run=f4e9a7
+TC5-S03-02: PASS | Booking có vé, đổi sang Pending trong DB thử: eligibility → 409 BOOKING_NOT_CONFIRMED, check-in → 409 BOOKING_NOT_CONFIRMED; Trip đổi Cancelled trong DB thử, vé vẫn Valid: eligibility → 409 TRIP_NOT_ACTIVE, check-in → 409 TRIP_NOT_ACTIVE; vé sau đó (trạng thái|đã check-in|số audit) = Valid|false|0 / Valid|false|0
+== summary: 1/1 Pass

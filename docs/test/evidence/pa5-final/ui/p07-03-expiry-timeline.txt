@@ -1,0 +1,19 @@
+TC5-P07-03 — hết hạn giữ chỗ trên giao diện, stack team11-qa-close (8094), mã ứng dụng = f12d9af, 21/12/2026 (giờ VN)
+Job dọn hold tắt (BOOKING_EXPIRY_CLEANUP_ENABLED=false); hold tạo bằng luồng thật, không sửa DB.
+
+Trip 503 (13:00 22/12, Nước Ngầm → Phủ Lý), ghế S11. Passenger thử giữ S11 lúc t0 = 15:01:15.
+Booking c40779ba-…: Pending, expires_at = 15:11:15.123.
+
+15:01:40 (t0+0:25)  Khách ẩn danh mở sơ đồ ghế: S11 "Không khả dụng", "Giữ đến 15:11:15 21/12/26", 15 ghế còn trống
+                    → p07-03-t0-0m25-held-until-151115.jpg
+15:11:14 (t0+9:59)  Bấm "Làm mới tình trạng ghế". Cây truy cập của trang sau khi tải xong (công cụ trình duyệt):
+                    "Ghế S11: Không khả dụng", "Giữ đến 15:11:15 21/12/26", "Cập nhật 15:11:14 21/12/26", "15 ghế còn trống"
+                    (không kịp chụp ảnh: trang tự xác minh lại đúng lúc hết hạn, một giây sau)
+15:11:15 (t0+10:00) Trang tự xác minh lại khi hết hạn: S11 "Còn trống", có nút "Chọn ghế S11", "16 ghế còn trống",
+                    "Cập nhật: 15:11:15 21/12/26" → p07-03-t0-10m00-s11-free-after-expiry.jpg
+
+DB lúc 15:11:27:
+ status  |       expires_at_vn        | tickets
+---------+----------------------------+---------
+ Pending | 2026-12-21 15:11:15.123269 |       0
+→ Booking vẫn Pending, không phát vé; ghế được trả về theo expiresAt, không phụ thuộc job dọn.

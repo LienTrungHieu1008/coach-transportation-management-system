@@ -1,0 +1,15 @@
+{
+ "url": "/api/v1/trips?fromStopId=abc&toStopId=33333333-3333-4333-8333-333333333333&boardingDate=2026-12-22",
+ "status": 400,
+ "cacheControl": "no-store",
+ "body": {
+  "fieldErrors": [
+   {
+    "field": "fromStopId",
+    "message": "Supply one valid value within the allowed range."
+   }
+  ],
+  "code": "INVALID_REQUEST",
+  "message": "Request parameters are invalid."
+ }
+}

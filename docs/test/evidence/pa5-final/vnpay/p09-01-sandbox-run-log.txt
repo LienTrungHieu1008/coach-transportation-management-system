@@ -1,0 +1,55 @@
+TC5-P09-01 — chạy với VNPay Sandbox thật, VNPay tự gọi IPN (21/12/2026, tester Đinh Đức Hiếu)
+
+Môi trường
+- Stack Compose dùng một lần team11-qa-vnp, cổng 127.0.0.1:8096, mã nguồn = main f12d9af
+  (nhánh nộp chỉ đổi tài liệu: git diff f12d9af HEAD -- src compose.yaml rỗng).
+- Fixture: identity_accounts, trip_demo_runtime, booking_availability_runtime, pa5_trip_demo.
+- VNPAY_ENABLED=true; TMN/secret = merchant VNPay Sandbox của nhóm; VNPAY_RETURN_URL = callback HTTPS của nhóm
+  (đọc từ file env của nhóm, không ghi giá trị ở đây). VNPAY_PAYMENT_UI_URL=http://127.0.0.1:8096/#my-bookings.
+- Checkout: https://sandbox.vnpayment.vn/paymentv2/vpcpay.html (mặc định của ứng dụng).
+- PAYMENT_RECOVERY_ENABLED=true (PT15S); BOOKING_EXPIRY_CLEANUP_ENABLED=false.
+- Tunnel: container ngrok/ngrok (image chính thức) chạy tên miền tĩnh của nhóm → web:80 của stack, authtoken của
+  nhóm truyền qua biến môi trường. Traffic policy chỉ cho GET /api/v1/payments/vnpay/ipn và /return; kiểm từ ngoài:
+  "/", "/api/v1/bookings", "/api/session/csrf", POST ipn → 404; GET ipn không chữ ký → 200 {"RspCode":"97"}.
+- Thẻ: thẻ test NCB do VNPay công bố cho Sandbox, OTP test. Không dùng thẻ thật.
+- Tài khoản Passenger sinh riêng cho lượt chạy (qa5.vnp.*@example.invalid).
+
+Lượt chính — BK-9B98C9DD26D941788BCD433631CDE294 (S01, S02, 450.000đ), attempt 1bd9119e62544ad8ac6bb477d1ca5ad8
+- 14:56:59Z  UI: Đặt chỗ của tôi → Xem chi tiết → "Tiếp tục thanh toán" → "Thanh toán qua VNPay" (ảnh p09-01-01).
+- Trình duyệt sang sandbox.vnpayment.vn "Chọn phương thức thanh toán (Test)" → Thẻ nội địa → NCB → thẻ test, OTP test
+  (ảnh p09-01-02 chụp cùng trang ở lượt thử trước, số thẻ đã che).
+- 14:57:24Z  VNPay ghi nhận thanh toán (vnp_PayDate 20261221215724 giờ VN).
+- 14:57:34Z  VNPay tự gọi IPN qua tunnel (log nginx của stack, đã che TMN và chữ ký):
+    "GET /api/v1/payments/vnpay/ipn?vnp_Amount=45000000&vnp_BankCode=NCB&vnp_BankTranNo=VNP15776327&vnp_CardType=ATM
+     &vnp_OrderInfo=Payment+1bd9119e62544ad8ac6bb477d1ca5ad8&vnp_PayDate=20261221215724&vnp_ResponseCode=00
+     &vnp_TmnCode=<TMN>&vnp_TransactionNo=15776327&vnp_TransactionStatus=00&vnp_TxnRef=1bd9119e62544ad8ac6bb477d1ca5ad8
+     &vnp_SecureHash=8746e323… HTTP/1.1" 200 55 "-" "VNPAY GATEWAY/2.0" "58.187.148.92"
+  Booking đã Confirmed, có 2 vé ngay sau IPN, trước khi trình duyệt quay về.
+- 14:58:16Z  Trình duyệt về Return URL qua tunnel (trang cảnh báo của ngrok miễn phí, bấm "Visit Site") → backend 303
+  → http://127.0.0.1:8096/?paymentRef=…#my-bookings. UI hiện hộp "Thanh toán thành công 450.000 ₫", Booking
+  "Đã xác nhận", "Đã nhận thanh toán", 2 vé điện tử S01, S02 phát hành 21:57 21/12/26 (ảnh p09-01-03, p09-01-04).
+- DB sau IPN và Return:
+    booking               BK-9B98C9DD…  Confirmed, total 450000
+    payment_attempt       Succeeded, result_unknown false, review_required false, query_count 0
+    payment_transaction   provider_transaction_id 15776327, amount 450000, paid_at 14:57:24+00, verified_at 14:57:34.78
+    ticket                2 vé Valid (ghế …1001 = S01, …1002 = S02), issued_at 14:57:34.79
+    payment_inbox         1 dòng
+- Kiểm thêm bằng chính query VNPay đã gửi (curl tới 127.0.0.1:8096):
+    [2026-12-21T14:58:57Z] gửi lặp IPN của VNPay       → {"RspCode":"02","Message":"Already confirmed"}
+    [2026-12-21T14:58:57Z] cùng query, vnp_Amount=100000 → {"RspCode":"97","Message":"Invalid signature"}
+    sau đó vẫn đúng 2 vé.
+
+Các lượt thử trước (tunnel chưa chạy; stack đã down -v, giao dịch Sandbox không ảnh hưởng lượt chính)
+- 3 lượt thanh toán thật bằng thẻ test (attempt 8dd12c72…, BK-2FE3D5D0…, 7f22d59e…). VNPay không gọi được IPN vì
+  tunnel tắt. Ở lượt thứ ba, QA chuyển tiếp nguyên query VNPay ký vào IPN → 00, lặp → 02, sửa số tiền → 97,
+  Booking Confirmed, 2 vé (mã GD 15776293). Kết quả này trùng với lượt chính.
+
+Quan sát querydr (không mở bug)
+- querydr tới https://sandbox.vnpayment.vn/merchant_webapi/api/transaction cho mọi reference ở các lượt thử trước đều
+  trả 99 "Unexpected error", kể cả reference đã thanh toán thành công. QA tự gọi lại theo đúng thứ tự chuỗi ký trong
+  tài liệu VNPay, thử IP 127.0.0.1, IP mẫu trong tài liệu, OrderInfo không khoảng trắng, miền sandbox.vnpaytest.vn:
+  đều 99. Chưa xác định được lỗi ở ứng dụng hay ở merchant Sandbox.
+- Hệ quả: nếu IPN không tới (tunnel tắt), đối soát tự động không cứu được; Booking đã trừ tiền test vẫn Pending.
+  Khi demo phải bật tunnel trước. Chuyển Huy kiểm tra quyền querydr của merchant.
+
+Dọn dẹp: xoá container team11-qa-ngrok và image ngrok/ngrok, docker compose -p team11-qa-vnp down -v.

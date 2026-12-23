@@ -1,0 +1,4 @@
+== AI run on 6bc6292 (app code = f12d9af), project team11-qa-ai, web 127.0.0.1:8095
+GEMINI_API_KEY: thật, lấy từ file env cục bộ ngoài repo (không ghi vào đây); GEMINI_MODEL=gemini-flash-lite-latest
+VNPAY_ENABLED=false; BOOKING_EXPIRY_CLEANUP_ENABLED=false; SUPPORT_CONTACT_CHANNEL="trang Liên hệ BusTrip (giá trị cấu hình QA)"
+Fixture: identity_accounts, trip_demo_runtime, booking_availability_runtime, pa5_trip_demo; seed 2026-12-21T13:52:57Z (D = 2026-12-22)

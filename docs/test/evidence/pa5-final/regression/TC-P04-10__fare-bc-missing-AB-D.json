@@ -1,0 +1,10 @@
+{
+ "url": "/api/v1/trips?fromStopId=22222222-2222-4222-8222-222222222222&toStopId=33333333-3333-4333-8333-333333333333&boardingDate=2026-12-22",
+ "status": 503,
+ "cacheControl": "no-store",
+ "body": {
+  "fieldErrors": [],
+  "code": "TRIP_DATA_UNAVAILABLE",
+  "message": "Trip information could not be verified. Please retry."
+ }
+}

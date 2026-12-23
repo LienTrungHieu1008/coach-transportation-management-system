@@ -1,0 +1,10 @@
+A04-01 UI on f12d9af (stack team11-qa-local, port 8091), 21/12/2026.
+#admin-bookings shows: Đặt chỗ 10 | Vé hợp lệ 1 | Vé đã check-in 1 | Vé đã hủy 5 | Tiền thanh toán đã xác minh 1.555.000 ₫ | Cần đối soát 0
+DB (psql, same stack):
+bookings|10
+ticket_CheckedIn|1
+ticket_Valid|1
+ticket_Cancelled|5
+paid_succeeded (payment_attempt Succeeded, sum amount_vnd)|1555000
+Detail BK-EAB99F11…: Đã hủy; 2 vé L16/L15 Đã hủy; Thanh toán Thành công 530.000 ₫ đã xác minh; Đối soát: không có;
+Hoàn tiền: yêu cầu 477.000 ₫, đã hoàn 0 ₫, Đang chờ; lý do hiển thị enum PASSENGER_CANCELLATION (chưa dịch, BUG-PA5-UI-05).

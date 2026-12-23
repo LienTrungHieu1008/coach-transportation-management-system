@@ -1,0 +1,17 @@
+[
+ {
+  "case": "TC5-A04-01",
+  "status": "Pass",
+  "actual": "overview 200: bookingCount 7=7 DB; vé Valid/CheckedIn/Cancelled 1/1/1 = DB 1/1/1; tiền đã xác minh 555000 = DB 555000; cần đối soát 0 = DB 0; Valid+CheckedIn = 2 = số vé của Booking Confirmed 2: True; lọc mã chữ thường → 1 Booking đúng: True; lọc Trip+Cancelled: True; lọc Trip+Succeeded: True; chi tiết Booking 2 vé: vé ['CheckedIn', 'Valid'], Payment Succeeded: True; Booking đã hủy: vé Cancelled, refunds 1 dòng: True; bookingStatus=Paid → 400 INVALID_REQUEST; id lạ → 404 BOOKING_NOT_FOUND; Cache-Control no-store: True. Phần UI chạy tay trong trình duyệt (xem log UI)."
+ },
+ {
+  "case": "TC5-A04-02",
+  "status": "Pass",
+  "actual": "PUT /api/v1/admin/bookings/{id} → 405; PATCH /api/v1/admin/bookings/{id} → 405; DELETE /api/v1/admin/bookings/{id} → 405; POST /api/v1/admin/bookings/{id}/cancel → 404; POST /api/v1/admin/bookings/{id}/seats → 404; POST /api/v1/admin/bookings/{id}/payments/approve → 404; POST /api/v1/admin/bookings/{id}/refunds → 404; POST /api/v1/admin/bookings → 405; hash booking/ticket/payment_attempt/refund/booking_seat trước = sau: True"
+ },
+ {
+  "case": "TC5-A04-03",
+  "status": "Pass",
+  "actual": "Staff GET …/overview → 403 ACCESS_DENIED; Staff GET …/bookings → 403 ACCESS_DENIED; Staff GET …/b61740f0-eacc-42d5-84a7-fcb0b3b3f186 → 403 ACCESS_DENIED; Passenger GET …/overview → 403 ACCESS_DENIED; Passenger GET …/bookings → 403 ACCESS_DENIED; Passenger GET …/b61740f0-eacc-42d5-84a7-fcb0b3b3f186 → 403 ACCESS_DENIED; Chưa đăng nhập GET …/overview → 401 UNAUTHENTICATED; Chưa đăng nhập GET …/bookings → 401 UNAUTHENTICATED; Chưa đăng nhập GET …/b61740f0-eacc-42d5-84a7-fcb0b3b3f186 → 401 UNAUTHENTICATED; body không có dữ liệu Booking/số liệu: True"
+ }
+]

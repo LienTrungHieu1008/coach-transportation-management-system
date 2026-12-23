@@ -1,0 +1,5 @@
+== C01 run 2026-12-21T03:58:17.936714+00:00 base=http://127.0.0.1:8092 run=e6491b
+TC5-C01-01: PASS | vé hợp lệ, gọi C01 2 lần → 200/200, eligible True/True, Stop lên Bến xe Nước Ngầm; hash vé/Booking/audit trước = sau: True
+TC5-C01-02: PASS | (HTTP, mã lỗi, gọi lần 2 giống lần 1) = {'vé đã check-in': (409, 'ALREADY_CHECKED_IN', True), 'vé đã hủy': (409, 'TICKET_NOT_VALID', True), 'vé Trip khác': (422, 'WRONG_TRIP', True)}; hash vé/Booking/audit trước = sau: True (C01 không ghi audit, không đổi trạng thái vé)
+TC5-C01-03: PASS | Passenger (chủ vé) 403 ACCESS_DENIED, Admin 403 ACCESS_DENIED, chưa đăng nhập 401 UNAUTHENTICATED; không lộ Stop lên/tên hành khách = True; Staff cùng vé → 200; hash vé/Booking/audit trước = sau: True
+== summary: 3/3 Pass

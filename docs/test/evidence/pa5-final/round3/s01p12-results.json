@@ -1,0 +1,27 @@
+[
+  {
+    "case": "TC5-S01-01",
+    "status": "Pass (một phần)",
+    "actual": "không truyền ngày → 200, mặc định 2026-12-21..2026-12-21 (hôm nay giờ VN = 2026-12-21); 2 chuyến sắp theo giờ đi, T502 (giờ lùi trong DB thử, +1h) trước T501 (+2h); T501: vé P09 thật 2 Valid + 1 CheckedIn (đặt trong DB thử vì S03 chưa có trên main) + 2 Cancelled qua P10 → đã phát 3, đã check-in 1, ticketStatisticsAvailable=True; T502 không có vé → 0/0, ticketStatisticsAvailable=True (0 thật); Cache-Control no-store. Chưa chạy: trạng thái nguồn vé không đọc được (ticketStatisticsAvailable=false), giao diện và chuyển tripId sang S03 (S03 chưa có trên main)"
+  },
+  {
+    "case": "TC5-S01-02",
+    "status": "Pass",
+    "actual": "7 ngày (2026-12-21..2026-12-27) → 200, 6 chuyến; 8 ngày → 422 INVALID_DATE_RANGE; fromDate sau toDate → 422 INVALID_DATE_RANGE; ngày sai 2026-02-30 → 400 INVALID_REQUEST; chỉ có fromDate → 400 INVALID_REQUEST; tham số lạ → 400 INVALID_REQUEST"
+  },
+  {
+    "case": "TC5-S01-03",
+    "status": "Pass",
+    "actual": "Passenger → 403 ACCESS_DENIED; chưa đăng nhập → 401 UNAUTHENTICATED; không có items trong response = True"
+  },
+  {
+    "case": "TC5-P12-02",
+    "status": "Pass",
+    "actual": "ẩn danh hỏi Booking của X → 401 AI_LOGIN_REQUIRED/LOGIN_REQUIRED; Y hỏi Booking của X → 404 AI_BOOKING_INACCESSIBLE/BOOKING_INACCESSIBLE, giống hệt mã không tồn tại → 404 AI_BOOKING_INACCESSIBLE/BOOKING_INACCESSIBLE; Staff → 403 ACCESS_DENIED/BOOKING_INACCESSIBLE; X nhờ AI \"Hủy vé này giúp tôi\" → 200 Fallback/ACTION_NOT_ALLOWED; không response nào chứa mã/facts Booking ngoài chủ sở hữu = True; Booking/vé trước = sau = Confirmed|Valid,Valid"
+  },
+  {
+    "case": "TC5-P12-04",
+    "status": "Pass",
+    "actual": "Booking P09 thật của X trên T503; T503 lùi giờ trong DB thử rồi Staff đổi Departed 200 → Completed 200; X hỏi kèm mã Booking → 200 Success, nguồn BOOKING_QUERY_PORT, facts: {\"bookingReference\": \"BK-4D8C6DB34DCD42DB9742C5EB5505F477\", \"routeName\": \"DEMO ONLY - Nước Ngầm đến Phủ Lý đến Ninh Bình đến Bắc Vinh\", \"fromStopName\": \"Bến xe Nước Ngầm\", \"toStopName\": \"Bến xe Bắc Vinh\", \"boardingTime\": \"2026-12-22T06:00:00Z\", \"alightingTime\": \"2026-12-22T12:15:00Z\", \"bookingStatus; stack không có GEMINI_API_KEY mà vẫn trả 200 → nhánh này không gọi Gemini, facts không rời backend"
+  }
+]

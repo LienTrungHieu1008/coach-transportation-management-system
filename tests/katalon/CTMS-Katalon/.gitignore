@@ -10,3 +10,6 @@ settings/internal/
 .cache/
 console.properties
 settings/
+
+# Profile with Staff test credentials and per-run S03 data, written by setup/s03_setup.py
+Profiles/local.glbl
